@@ -3,7 +3,7 @@
 import json
 from statistics import median
 
-from corpus import BASE, METRICS, sha
+from corpus import BASE, METRICS, sha, study_lock
 
 OUTPUT = BASE / "profiles" / "models-v2.json"
 THRESHOLDS = BASE / "research" / "threshold-results.json"
@@ -14,7 +14,7 @@ def export():
     benchmark = json.loads(THRESHOLDS.read_text())
     human = json.loads(HUMAN.read_text())
     for report in [benchmark, human]:
-        if report["cargo_lock_sha256"] != sha(BASE / "Cargo.lock"):
+        if report["cargo_lock_sha256"] != sha(study_lock()):
             raise ValueError("Recheck the analyzer version before exporting models")
     projects = benchmark["languages"].values()
     scales = [

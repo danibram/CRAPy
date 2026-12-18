@@ -23,6 +23,7 @@ from corpus import (
     members,
     sha,
     snapshot,
+    study_lock,
 )
 from language_profiles import LANGUAGES, save
 from review import OBSERVATIONS, rules, summarize, uncertainty
@@ -316,7 +317,7 @@ def run(check=False):
                     SOURCES,
                     STRICT_SOURCES,
                     PROFILE,
-                    BASE / "Cargo.lock",
+                    study_lock(),
                 )
             },
             "long_method": {

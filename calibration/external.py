@@ -6,7 +6,7 @@ from collections import Counter, defaultdict
 
 import numpy as np
 from check_v3 import losses
-from corpus import BASE, MANIFEST, Engine, manifest, sha
+from corpus import BASE, MANIFEST, Engine, manifest, sha, study_lock
 from external_data import (
     LOCK,
     archive,
@@ -265,8 +265,7 @@ def run():
 
         return {
             "inputs": {
-                p.name: sha(p)
-                for p in (LOCK, MANIFEST, V2, V3, PROFILE, BASE / "Cargo.lock")
+                p.name: sha(p) for p in (LOCK, MANIFEST, V2, V3, PROFILE, study_lock())
             },
             "header": engine.header,
             "rust": rust_study(scan, rust),

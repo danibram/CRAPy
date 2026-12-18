@@ -92,6 +92,15 @@ def annotate(case, report):
 
 if __name__ == "__main__":
     case = sys.argv[1]
+    if sys.argv[2:] == ["--inputs"]:
+        args = CASES[case]
+        print(f"path={args[0]}")
+        for key in ("config", "coverage"):
+            flag = f"--{key}"
+            if flag in args:
+                print(f"{key}={args[args.index(flag) + 1]}")
+        print("context=" + str("--context" in args).lower())
+        sys.exit(0)
     report, status = analyze(case)
     markdown = summary(report, status)
     if "GITHUB_STEP_SUMMARY" in os.environ:

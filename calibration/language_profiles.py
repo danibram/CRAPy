@@ -7,7 +7,16 @@ from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
 from check_v3 import GROUPS, losses
-from corpus import BASE, CACHE, MANIFEST, METRICS, manifest, measure_project, sha
+from corpus import (
+    BASE,
+    CACHE,
+    MANIFEST,
+    METRICS,
+    manifest,
+    measure_project,
+    sha,
+    study_lock,
+)
 from fit import prepare, read_project
 from scales_v3 import EXTRA, OUTPUT, V2
 from scipy.stats import spearmanr
@@ -25,7 +34,7 @@ def export():
     }
     if (
         source["manifest_sha256"] != sha(MANIFEST)
-        or source["lock_sha256"] != sha(BASE / "Cargo.lock")
+        or source["lock_sha256"] != sha(study_lock())
         or set(source["training"]) != training
         or json.loads(OUTPUT.read_text())["reference_sha256"] != sha(REFERENCE)
     ):
@@ -105,9 +114,7 @@ def holdouts():
             )
         )
     return {
-        "inputs": {
-            p.name: sha(p) for p in (PROFILE, OUTPUT, MANIFEST, BASE / "Cargo.lock")
-        },
+        "inputs": {p.name: sha(p) for p in (PROFILE, OUTPUT, MANIFEST, study_lock())},
         "projects": results,
     }
 

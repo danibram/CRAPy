@@ -11,7 +11,7 @@ from ai_review import VOTES as ORIGINAL_VOTES
 from ai_review import collect, comparison, original_key, panel
 from ballot import holdout, packet_contents
 from confirmation import KIT, PER_STRATUM, added, replay, sample_project, write_batches
-from corpus import BASE, MANIFEST, METRICS, Engine, manifest, sha
+from corpus import BASE, MANIFEST, METRICS, Engine, manifest, sha, study_lock
 from language_profiles import save
 from review import OBSERVATIONS, SEED, rules, summarize, uncertainty
 from review_data import REQUESTS
@@ -63,9 +63,7 @@ def prepare(check):
     record = {
         "study": key["study"],
         "key_sha256": key_digest(key),
-        "inputs": {
-            p.name: sha(p) for p in (MANIFEST, OBSERVATIONS, BASE / "Cargo.lock")
-        },
+        "inputs": {p.name: sha(p) for p in (MANIFEST, OBSERVATIONS, study_lock())},
         "checks": CHECKS,
         "reviewers": REVIEWERS,
         "projects": dict(Counter(c["project"] for c in key["cases"].values())),
