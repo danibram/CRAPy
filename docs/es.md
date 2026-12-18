@@ -17,7 +17,7 @@ Para instalar sin compiladores, descarga el [binario para tu sistema](https://gi
 
 ## Revisar cada pull request
 
-Guarda el [flujo de ejemplo](../README.md#use-in-github-actions) en `.github/workflows/crapy.yml`. Elige el directorio con `path`. La acción descarga el binario, comprueba su suma SHA-256 y añade anotaciones a GitHub Checks. Si quieres empezar solo con avisos, añade `fail-on-review: false`. Los análisis incompletos seguirán fallando.
+Guarda el [flujo de ejemplo](../README.md#use-in-github-actions) en `.github/workflows/crapy.yml`. Elige el directorio con `path`. La acción descarga el binario, comprueba su suma SHA-256 y añade anotaciones a GitHub Checks. Con `comment: per-commit` y el permiso `pull-requests: write`, el bot deja un comentario por cada revisión de la PR. Si prefieres que actualice un único comentario, usa `comment: true`. En las PR desde forks solo aparecen las comprobaciones. Si quieres empezar solo con avisos, añade `fail-on-review: false`. Los análisis incompletos seguirán fallando.
 
 ## Interpretar un resultado
 
@@ -33,7 +33,7 @@ La puntuación de salud estructural va de 0 a 100. Una cifra alta indica una est
 
 ## Ejemplos en pull requests
 
-Los [seis PR de demostración](../README.md#live-pull-requests) muestran el cambio, los informes de ambas versiones y el resultado en GitHub Actions. Tres comprobaciones fallan a propósito. Puedes ver qué ocurre al [perder cobertura en JavaScript](https://github.com/danibram/CRAPy/pull/2), [superar el límite de parámetros en Python](https://github.com/danibram/CRAPy/pull/4) o [añadir una función de Rust sin datos de cobertura](https://github.com/danibram/CRAPy/pull/5).
+En la [PR de Python](https://github.com/danibram/CRAPy/pull/4), el bot [detecta seis parámetros](https://github.com/danibram/CRAPy/pull/4#issuecomment-7838256289). El siguiente commit agrupa los campos de dirección y el bot [confirma que quedan cuatro](https://github.com/danibram/CRAPy/pull/4#issuecomment-7838296341). Las [seis PR de demostración](../README.md#live-pull-requests) conservan los dos comentarios y enlazan el cambio que resolvió cada aviso.
 
 ## Analizar tu proyecto
 

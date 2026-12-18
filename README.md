@@ -43,23 +43,29 @@ CRAPy checks complexity, parameters, length, nesting, boolean expressions and id
 
 ## Use in GitHub Actions
 
-Save this as `.github/workflows/crapy.yml`. Change `src` to the directory you want to check. The action downloads the matching binary, verifies its checksum and adds annotations and a job summary. Your runner needs no Rust installation.
+Save this as `.github/workflows/crapy.yml`. Change `src` to the directory you want to check. Open a PR and CRAPy comments on the functions that need review. Push a fix and it posts a new report. [See the first comment](https://github.com/danibram/CRAPy/pull/4#issuecomment-7838256289) and [the passing check](https://github.com/danibram/CRAPy/pull/4#issuecomment-7838296341) on a Python example.
 
 ```yaml
 name: CRAPy
 on: pull_request
 permissions:
   contents: read
+  pull-requests: write
 
 jobs:
   review:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
-      - uses: danibram/CRAPy@v0.2.1
+        with:
+          persist-credentials: false
+      - uses: danibram/CRAPy@action-v1.0.0
         with:
           path: src
+          comment: per-commit
 ```
+
+Use `comment: true` to update a single comment. For checks only, omit `comment` and `pull-requests: write`. PRs from forks get checks only.
 
 The check covers every function in the selected path, including unchanged code. For a gradual rollout, set `fail-on-review: false` under `with`. [Migration guide](docs/migration.md) · [Action options and outputs](docs/action.md)
 
@@ -84,16 +90,16 @@ Five parameters now trigger review. A passing function over 40 code lines gets a
 
 ## Live pull requests
 
-These [six demo PRs](https://github.com/danibram/CRAPy/pulls?q=is%3Apr+is%3Aopen+label%3Ademo) include before and after reports and commands to reproduce each result. The three red checks intentionally demonstrate exit codes 1 and 2.
+Follow each [demo PR](https://github.com/danibram/CRAPy/pulls?q=is%3Apr+is%3Aopen+label%3Ademo) from the first bot comment through the fix to the passing report. Go shows a nonblocking warning. The import cycle is informational.
 
-| Example | What changes | Result |
-| --- | --- | --- |
-| [#1 · TypeScript](https://github.com/danibram/CRAPy/pull/1) | Fix identical shipping branches | Pass |
-| [#2 · JavaScript](https://github.com/danibram/CRAPy/pull/2) | Lose coverage. CRAP rises from 3 to 12 against a cap of 10 | Review |
-| [#3 · Go](https://github.com/danibram/CRAPy/pull/3) | Add free shipping and cross an advisory complexity limit | Pass with a warning |
-| [#4 · Python](https://github.com/danibram/CRAPy/pull/4) | Add a sixth parameter | Review |
-| [#5 · Rust](https://github.com/danibram/CRAPy/pull/5) | Add a function missing from the required coverage report | Unverified |
-| [#6 · TypeScript](https://github.com/danibram/CRAPy/pull/6) | Introduce a circular import | Pass with context |
+| PR | First report | Code change | Final report |
+| --- | --- | --- | --- |
+| [#1 · TypeScript](https://github.com/danibram/CRAPy/pull/1) | [Identical pickup and delivery prices](https://github.com/danibram/CRAPy/pull/1#issuecomment-7838257710) | [Make pickup free](https://github.com/danibram/CRAPy/commit/4b95c0a679e219dac391839a0ead8cadd330d42c) | [No duplicate branches](https://github.com/danibram/CRAPy/pull/1#issuecomment-7838297577) |
+| [#2 · JavaScript](https://github.com/danibram/CRAPy/pull/2) | [CRAP 12, limit 10](https://github.com/danibram/CRAPy/pull/2#issuecomment-7838257669) | [Test all three discounts](https://github.com/danibram/CRAPy/commit/d3a72f800d7c3c2aee78ee42948c3d91007c3d7d) | [CRAP 3](https://github.com/danibram/CRAPy/pull/2#issuecomment-7838296875) |
+| [#3 · Go](https://github.com/danibram/CRAPy/pull/3) | [Complexity 3, warning above 2](https://github.com/danibram/CRAPy/pull/3#issuecomment-7838255677) | [Extract standard pricing](https://github.com/danibram/CRAPy/commit/f15ac3af7a4ba96065cbd99cb3f40c01b52d91a8) | [No warnings](https://github.com/danibram/CRAPy/pull/3#issuecomment-7838297091) |
+| [#4 · Python](https://github.com/danibram/CRAPy/pull/4) | [6 parameters, limit 5](https://github.com/danibram/CRAPy/pull/4#issuecomment-7838256289) | [Group address fields](https://github.com/danibram/CRAPy/commit/803a4a9d3ec3287a77d73da8fc7274ca20f370fc) | [4 parameters](https://github.com/danibram/CRAPy/pull/4#issuecomment-7838296341) |
+| [#5 · Rust](https://github.com/danibram/CRAPy/pull/5) | [Missing coverage for `can_ship`](https://github.com/danibram/CRAPy/pull/5#issuecomment-7838255854) | [Test reserved stock](https://github.com/danibram/CRAPy/commit/2284aeb25555f84cea1ee03d865b6fe4ce52d02a) | [CRAP 1 for both functions](https://github.com/danibram/CRAPy/pull/5#issuecomment-7838299088) |
+| [#6 · TypeScript](https://github.com/danibram/CRAPy/pull/6) | [Import cycle](https://github.com/danibram/CRAPy/pull/6#issuecomment-7838256262) | [Move the tax rate](https://github.com/danibram/CRAPy/commit/3e7b412e923505f84ca18d20fb4e106cd769e5df) | [No cycles](https://github.com/danibram/CRAPy/pull/6#issuecomment-7838297509) |
 
 ## Learn more
 
