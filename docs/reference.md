@@ -130,7 +130,7 @@ With `--json`, policy or coverage errors that stop the scan return only `verdict
 
 ## Call CRAPy from Rust
 
-For a Rust application next to a CRAPy checkout, add a path dependency to the application's `Cargo.toml`.
+Run `cargo add crapy` in your application to use the [published library](https://docs.rs/crapy). For a Rust application next to a CRAPy checkout, add a path dependency to the application's `Cargo.toml`.
 
 ```toml
 [dependencies]
