@@ -1,0 +1,28 @@
+name: CRAPy demo
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'examples/pull-requests/**'
+      - 'examples/review/shipping.ts'
+
+permissions:
+  contents: read
+
+jobs:
+  analyze:
+    if: github.event.pull_request.head.repo.full_name == github.repository && startsWith(github.head_ref, 'codex/demo-')
+    name: Analyze example
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: cargo build --locked --bin crapy
+      - name: Report the actual CLI verdict
+        env:
+          BRANCH: ${{ github.head_ref }}
+          CRAPY_BIN: target/debug/crapy
+        run: python3 .github/scripts/demo.py "${BRANCH#codex/demo-}"
