@@ -1,0 +1,708 @@
+{
+  "languages": {
+    "go": {
+      "baseline": {
+        "false_positives": 26,
+        "useful": 5
+      },
+      "candidate": {
+        "false_positives": 23,
+        "useful": 5
+      },
+      "final": {
+        "false_positives": 23,
+        "useful": 5
+      },
+      "projects": {
+        "grafana/loki": {
+          "baseline": {
+            "false_positives": 5,
+            "useful": 2
+          },
+          "candidate": {
+            "false_positives": 4,
+            "useful": 2
+          }
+        },
+        "hashicorp/consul": {
+          "baseline": {
+            "false_positives": 6,
+            "useful": 1
+          },
+          "candidate": {
+            "false_positives": 5,
+            "useful": 1
+          }
+        },
+        "klauspost/compress": {
+          "baseline": {
+            "false_positives": 8,
+            "useful": 1
+          },
+          "candidate": {
+            "false_positives": 8,
+            "useful": 1
+          }
+        },
+        "moby/moby": {
+          "baseline": {
+            "false_positives": 7,
+            "useful": 1
+          },
+          "candidate": {
+            "false_positives": 6,
+            "useful": 1
+          }
+        }
+      },
+      "rule": [
+        "code_lines",
+        41
+      ],
+      "selected": [
+        "code_lines",
+        41
+      ],
+      "split": "followup",
+      "status": "adopt"
+    },
+    "javascript": {
+      "baseline": {
+        "false_positives": 9,
+        "useful": 18
+      },
+      "candidate": {
+        "false_positives": 7,
+        "useful": 12
+      },
+      "final": {
+        "false_positives": 9,
+        "useful": 18
+      },
+      "projects": {
+        "google/blockly": {
+          "baseline": {
+            "false_positives": 3,
+            "useful": 5
+          },
+          "candidate": {
+            "false_positives": 3,
+            "useful": 3
+          }
+        },
+        "josdejong/mathjs": {
+          "baseline": {
+            "false_positives": 0,
+            "useful": 3
+          },
+          "candidate": {
+            "false_positives": 0,
+            "useful": 2
+          }
+        },
+        "knex/knex": {
+          "baseline": {
+            "false_positives": 2,
+            "useful": 6
+          },
+          "candidate": {
+            "false_positives": 2,
+            "useful": 4
+          }
+        },
+        "phaserjs/phaser": {
+          "baseline": {
+            "false_positives": 4,
+            "useful": 4
+          },
+          "candidate": {
+            "false_positives": 2,
+            "useful": 3
+          }
+        }
+      },
+      "rule": [
+        "cyclomatic",
+        3
+      ],
+      "selected": null,
+      "split": "followup",
+      "status": "lost_requests"
+    },
+    "python": {
+      "baseline": {
+        "false_positives": 25,
+        "useful": 9
+      },
+      "candidate": {
+        "false_positives": 19,
+        "useful": 7
+      },
+      "final": {
+        "false_positives": 25,
+        "useful": 9
+      },
+      "projects": {
+        "apache/airflow": {
+          "baseline": {
+            "false_positives": 2,
+            "useful": 6
+          },
+          "candidate": {
+            "false_positives": 2,
+            "useful": 4
+          }
+        },
+        "pypa/setuptools": {
+          "baseline": {
+            "false_positives": 9,
+            "useful": 0
+          },
+          "candidate": {
+            "false_positives": 6,
+            "useful": 0
+          }
+        },
+        "python-pillow/pillow": {
+          "baseline": {
+            "false_positives": 7,
+            "useful": 2
+          },
+          "candidate": {
+            "false_positives": 5,
+            "useful": 2
+          }
+        },
+        "python/mypy": {
+          "baseline": {
+            "false_positives": 7,
+            "useful": 1
+          },
+          "candidate": {
+            "false_positives": 6,
+            "useful": 1
+          }
+        }
+      },
+      "rule": [
+        "cognitive",
+        6
+      ],
+      "selected": null,
+      "split": "followup",
+      "status": "lost_requests"
+    },
+    "rust": {
+      "baseline": {
+        "false_positives": 13,
+        "useful": 7
+      },
+      "candidate": {
+        "false_positives": 9,
+        "useful": 6
+      },
+      "final": {
+        "false_positives": 9,
+        "useful": 6
+      },
+      "projects": {
+        "bevyengine/bevy": {
+          "baseline": {
+            "false_positives": 7,
+            "useful": 0
+          },
+          "candidate": {
+            "false_positives": 6,
+            "useful": 0
+          }
+        },
+        "diesel-rs/diesel": {
+          "baseline": {
+            "false_positives": 2,
+            "useful": 4
+          },
+          "candidate": {
+            "false_positives": 0,
+            "useful": 4
+          }
+        },
+        "starship/starship": {
+          "baseline": {
+            "false_positives": 4,
+            "useful": 3
+          },
+          "candidate": {
+            "false_positives": 3,
+            "useful": 2
+          }
+        }
+      },
+      "rule": [
+        "code_lines",
+        46
+      ],
+      "selected": [
+        "code_lines",
+        46
+      ],
+      "split": "test",
+      "status": "adopt"
+    },
+    "typescript": {
+      "baseline": {
+        "false_positives": 26,
+        "useful": 16
+      },
+      "candidate": {
+        "false_positives": 6,
+        "useful": 10
+      },
+      "final": {
+        "false_positives": 26,
+        "useful": 16
+      },
+      "projects": {
+        "excalidraw/excalidraw": {
+          "baseline": {
+            "false_positives": 5,
+            "useful": 6
+          },
+          "candidate": {
+            "false_positives": 3,
+            "useful": 5
+          }
+        },
+        "jupyterlab/jupyterlab": {
+          "baseline": {
+            "false_positives": 5,
+            "useful": 7
+          },
+          "candidate": {
+            "false_positives": 1,
+            "useful": 5
+          }
+        },
+        "pixijs/pixijs": {
+          "baseline": {
+            "false_positives": 8,
+            "useful": 0
+          },
+          "candidate": {
+            "false_positives": 2,
+            "useful": 0
+          }
+        },
+        "tinymce/tinymce": {
+          "baseline": {
+            "false_positives": 8,
+            "useful": 3
+          },
+          "candidate": {
+            "false_positives": 0,
+            "useful": 0
+          }
+        }
+      },
+      "rule": [
+        "cyclomatic",
+        5
+      ],
+      "selected": null,
+      "split": "typescript",
+      "status": "lost_requests"
+    }
+  },
+  "profile_sha256": "7686c7c94c1fdf07fb5ae0dcc664bd9458239a275f72c50794aa773d200503ee",
+  "protocol_sha256": "530739c65e813b7fd283f916b17752229c147963246f77f3b443a9b2ef167745",
+  "typescript_panel": {
+    "human_votes": 0,
+    "reasons": {
+      "data": 6,
+      "expression": 3,
+      "flow": 8,
+      "reuse": 24,
+      "size": 24
+    },
+    "reviewer_type": "ai",
+    "study": "c8db7ed8fdc839260bc658cddd9e170a2cb7826130e2bf163fdd3b363edf8564",
+    "tasks": {
+      "agreed": 54,
+      "split": 6
+    },
+    "votes": {
+      "continue": 115,
+      "review": 65
+    },
+    "votes_sha256": "af0714fe0588bf898e0e2a7e743e4394023f7589e330638d94e815a11fef60f7"
+  },
+  "workload": {
+    "angular/angular-cli": {
+      "baseline": 60,
+      "final": 60,
+      "functions": 4619,
+      "language": "typescript",
+      "parsed_files": 551,
+      "rejected_files": 9
+    },
+    "apache/airflow": {
+      "baseline": 171,
+      "final": 171,
+      "functions": 12452,
+      "language": "python",
+      "parsed_files": 1929,
+      "rejected_files": 0
+    },
+    "babel/babel": {
+      "baseline": 36,
+      "final": 36,
+      "functions": 4346,
+      "language": "typescript",
+      "parsed_files": 554,
+      "rejected_files": 6
+    },
+    "bevyengine/bevy": {
+      "baseline": 194,
+      "final": 119,
+      "functions": 12517,
+      "language": "rust",
+      "parsed_files": 784,
+      "rejected_files": 8
+    },
+    "bokeh/bokeh": {
+      "baseline": 17,
+      "final": 17,
+      "functions": 1965,
+      "language": "python",
+      "parsed_files": 353,
+      "rejected_files": 0
+    },
+    "denoland/deno_std": {
+      "baseline": 66,
+      "final": 66,
+      "functions": 4712,
+      "language": "typescript",
+      "parsed_files": 869,
+      "rejected_files": 0
+    },
+    "diesel-rs/diesel": {
+      "baseline": 18,
+      "final": 10,
+      "functions": 1860,
+      "language": "rust",
+      "parsed_files": 241,
+      "rejected_files": 1
+    },
+    "docker/cli": {
+      "baseline": 16,
+      "final": 16,
+      "functions": 2139,
+      "language": "go",
+      "parsed_files": 295,
+      "rejected_files": 0
+    },
+    "evanw/esbuild": {
+      "baseline": 19,
+      "final": 16,
+      "functions": 1530,
+      "language": "go",
+      "parsed_files": 96,
+      "rejected_files": 0
+    },
+    "excalidraw/excalidraw": {
+      "baseline": 54,
+      "final": 54,
+      "functions": 4017,
+      "language": "typescript",
+      "parsed_files": 362,
+      "rejected_files": 0
+    },
+    "go-delve/delve": {
+      "baseline": 18,
+      "final": 17,
+      "functions": 2302,
+      "language": "go",
+      "parsed_files": 196,
+      "rejected_files": 0
+    },
+    "golang/tools": {
+      "baseline": 10,
+      "final": 9,
+      "functions": 1782,
+      "language": "go",
+      "parsed_files": 230,
+      "rejected_files": 0
+    },
+    "google/blockly": {
+      "baseline": 20,
+      "final": 20,
+      "functions": 2431,
+      "language": "javascript",
+      "parsed_files": 256,
+      "rejected_files": 0
+    },
+    "grafana/loki": {
+      "baseline": 103,
+      "final": 92,
+      "functions": 8854,
+      "language": "go",
+      "parsed_files": 863,
+      "rejected_files": 0
+    },
+    "handsontable/handsontable": {
+      "baseline": 20,
+      "final": 20,
+      "functions": 4857,
+      "language": "javascript",
+      "parsed_files": 578,
+      "rejected_files": 0
+    },
+    "hashicorp/consul": {
+      "baseline": 99,
+      "final": 92,
+      "functions": 6413,
+      "language": "go",
+      "parsed_files": 685,
+      "rejected_files": 0
+    },
+    "helix-editor/helix": {
+      "baseline": 45,
+      "final": 27,
+      "functions": 3386,
+      "language": "rust",
+      "parsed_files": 108,
+      "rejected_files": 0
+    },
+    "jestjs/jest": {
+      "baseline": 23,
+      "final": 23,
+      "functions": 2604,
+      "language": "typescript",
+      "parsed_files": 342,
+      "rejected_files": 3
+    },
+    "josdejong/mathjs": {
+      "baseline": 8,
+      "final": 8,
+      "functions": 2681,
+      "language": "javascript",
+      "parsed_files": 658,
+      "rejected_files": 0
+    },
+    "jquery/jquery-ui": {
+      "baseline": 10,
+      "final": 10,
+      "functions": 1121,
+      "language": "javascript",
+      "parsed_files": 125,
+      "rejected_files": 1
+    },
+    "jupyterlab/jupyterlab": {
+      "baseline": 83,
+      "final": 83,
+      "functions": 8311,
+      "language": "typescript",
+      "parsed_files": 554,
+      "rejected_files": 0
+    },
+    "klauspost/compress": {
+      "baseline": 15,
+      "final": 15,
+      "functions": 1314,
+      "language": "go",
+      "parsed_files": 135,
+      "rejected_files": 0
+    },
+    "knex/knex": {
+      "baseline": 11,
+      "final": 11,
+      "functions": 1841,
+      "language": "javascript",
+      "parsed_files": 139,
+      "rejected_files": 1
+    },
+    "mermaid-js/mermaid": {
+      "baseline": 21,
+      "final": 21,
+      "functions": 866,
+      "language": "javascript",
+      "parsed_files": 82,
+      "rejected_files": 0
+    },
+    "moby/moby": {
+      "baseline": 28,
+      "final": 23,
+      "functions": 2217,
+      "language": "go",
+      "parsed_files": 325,
+      "rejected_files": 0
+    },
+    "networkx/networkx": {
+      "baseline": 250,
+      "final": 250,
+      "functions": 2163,
+      "language": "python",
+      "parsed_files": 282,
+      "rejected_files": 0
+    },
+    "nushell/nushell": {
+      "baseline": 215,
+      "final": 110,
+      "functions": 11612,
+      "language": "rust",
+      "parsed_files": 1097,
+      "rejected_files": 0
+    },
+    "parallax/jsPDF": {
+      "baseline": 14,
+      "final": 14,
+      "functions": 1440,
+      "language": "javascript",
+      "parsed_files": 52,
+      "rejected_files": 0
+    },
+    "phaserjs/phaser": {
+      "baseline": 92,
+      "final": 92,
+      "functions": 5508,
+      "language": "javascript",
+      "parsed_files": 1996,
+      "rejected_files": 0
+    },
+    "pixijs/pixijs": {
+      "baseline": 43,
+      "final": 43,
+      "functions": 2853,
+      "language": "typescript",
+      "parsed_files": 635,
+      "rejected_files": 0
+    },
+    "plotly/dash": {
+      "baseline": 11,
+      "final": 11,
+      "functions": 636,
+      "language": "python",
+      "parsed_files": 200,
+      "rejected_files": 0
+    },
+    "prisma/prisma": {
+      "baseline": 28,
+      "final": 28,
+      "functions": 2704,
+      "language": "typescript",
+      "parsed_files": 687,
+      "rejected_files": 5
+    },
+    "pypa/setuptools": {
+      "baseline": 31,
+      "final": 31,
+      "functions": 3186,
+      "language": "python",
+      "parsed_files": 233,
+      "rejected_files": 0
+    },
+    "python-pillow/Pillow": {
+      "baseline": 19,
+      "final": 19,
+      "functions": 1129,
+      "language": "python",
+      "parsed_files": 95,
+      "rejected_files": 0
+    },
+    "python/mypy": {
+      "baseline": 12,
+      "final": 12,
+      "functions": 4464,
+      "language": "python",
+      "parsed_files": 132,
+      "rejected_files": 0
+    },
+    "ratatui/ratatui": {
+      "baseline": 14,
+      "final": 10,
+      "functions": 1689,
+      "language": "rust",
+      "parsed_files": 79,
+      "rejected_files": 0
+    },
+    "rclone/rclone": {
+      "baseline": 112,
+      "final": 99,
+      "functions": 5915,
+      "language": "go",
+      "parsed_files": 350,
+      "rejected_files": 0
+    },
+    "scikit-learn/scikit-learn": {
+      "baseline": 189,
+      "final": 189,
+      "functions": 3550,
+      "language": "python",
+      "parsed_files": 272,
+      "rejected_files": 0
+    },
+    "sequelize/sequelize": {
+      "baseline": 12,
+      "final": 12,
+      "functions": 1587,
+      "language": "javascript",
+      "parsed_files": 81,
+      "rejected_files": 0
+    },
+    "sqlalchemy/sqlalchemy": {
+      "baseline": 136,
+      "final": 136,
+      "functions": 7895,
+      "language": "python",
+      "parsed_files": 217,
+      "rejected_files": 0
+    },
+    "starship/starship": {
+      "baseline": 18,
+      "final": 9,
+      "functions": 2541,
+      "language": "rust",
+      "parsed_files": 216,
+      "rejected_files": 0
+    },
+    "swagger-api/swagger-ui": {
+      "baseline": 19,
+      "final": 19,
+      "functions": 1448,
+      "language": "javascript",
+      "parsed_files": 376,
+      "rejected_files": 2
+    },
+    "sympy/sympy": {
+      "baseline": 98,
+      "final": 98,
+      "functions": 2744,
+      "language": "python",
+      "parsed_files": 106,
+      "rejected_files": 0
+    },
+    "tinymce/tinymce": {
+      "baseline": 70,
+      "final": 70,
+      "functions": 14960,
+      "language": "typescript",
+      "parsed_files": 1950,
+      "rejected_files": 2
+    },
+    "traefik/traefik": {
+      "baseline": 28,
+      "final": 25,
+      "functions": 2293,
+      "language": "go",
+      "parsed_files": 306,
+      "rejected_files": 0
+    },
+    "typescript-eslint/typescript-eslint": {
+      "baseline": 29,
+      "final": 29,
+      "functions": 3101,
+      "language": "typescript",
+      "parsed_files": 761,
+      "rejected_files": 3
+    }
+  }
+}

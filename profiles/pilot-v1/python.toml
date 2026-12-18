@@ -1,0 +1,9 @@
+# Experimental python limits from pilot-v1. See research/methodology.md.
+# Corpus SHA-256 e20d6238bdf03edc13654be70ebaff7ada058847aa7462265813c372dac55f23
+cyclomatic = 19
+cognitive = 30
+parameters = 14
+code_lines = 96
+nesting = 3
+max_boolean_operators = 2
+identical_branches = 0

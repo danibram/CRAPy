@@ -1,0 +1,3293 @@
+{
+  "bootstrap_draws": 5000,
+  "header": {
+    "policy": {
+      "clone_min_tokens": 40,
+      "code_lines": 60,
+      "cognitive": 15,
+      "cyclomatic": 10,
+      "exits": null,
+      "fan_out": null,
+      "identical_branches": 0,
+      "max_boolean_operators": 3,
+      "max_crap": null,
+      "max_halstead_difficulty": null,
+      "max_halstead_volume": null,
+      "min_maintainability": null,
+      "nesting": 4,
+      "parameters": 5,
+      "review_clones": false,
+      "review_cycles": false
+    },
+    "version": "0.2.0"
+  },
+  "inputs": {
+    "Cargo.lock": "e8605035509c7c78c7bf7f4d1ae12a7a36d781f5c12252cd6c8e9045772d95cf",
+    "human-lock.tsv": "f09d5fc83cff2ba989c58bac792987e9d634d61513fde313a20d0c08a57f5322",
+    "mlcq-lock.tsv": "cc72e7e4669a189934953f804346a2250eeccbdb69dd6e77e534d8d4f38cc4df",
+    "models-v2.json": "b6fab60807093f8a3a5962bcbb691af18e79d1f1dedef838ae0f8d935f17699e",
+    "models-v3.json": "f1cfaebc0938f48bb0b9e0e609018d6bd83268afae943f6a1200965b34a8adb9"
+  },
+  "outcomes": {
+    "long_method": {
+      "language": "java",
+      "models": {
+        "body_lines": {
+          "macro_mae": 0.2292893,
+          "pooled_ap": 0.978605
+        },
+        "combined": {
+          "against": {
+            "body_lines": {
+              "bootstrap_95": [
+                -0.0106434,
+                0.0033551
+              ],
+              "delta_mae": -0.0037027,
+              "improved": 96,
+              "worsened": 71
+            },
+            "counts": {
+              "bootstrap_95": [
+                -0.0032452,
+                0.0052261
+              ],
+              "delta_mae": 0.0009196,
+              "improved": 89,
+              "worsened": 78
+            },
+            "v2": {
+              "bootstrap_95": [
+                -0.0679429,
+                -0.0355084
+              ],
+              "delta_mae": -0.0513173,
+              "improved": 129,
+              "worsened": 54
+            },
+            "v3": {
+              "bootstrap_95": [
+                -0.0475218,
+                -0.0210263
+              ],
+              "delta_mae": -0.034331,
+              "improved": 114,
+              "worsened": 58
+            }
+          },
+          "macro_mae": 0.2255866,
+          "pooled_ap": 0.980097,
+          "positive_folds": {
+            "code_lines": 193,
+            "cognitive": 193,
+            "control_flow": 0,
+            "cyclomatic": 0,
+            "duplication": 0,
+            "expressions": 193,
+            "local_data": 0,
+            "max_boolean_operators": 0,
+            "nesting": 177,
+            "parameters": 193,
+            "size": 0
+          },
+          "refit": {
+            "intercept": -0.636397335,
+            "slopes": {
+              "code_lines": 0.345006724,
+              "cognitive": 0.033823446,
+              "control_flow": 0.0,
+              "cyclomatic": 0.0,
+              "duplication": 0.0,
+              "expressions": 0.299885735,
+              "local_data": 0.0,
+              "max_boolean_operators": 0.0,
+              "nesting": 0.005461276,
+              "parameters": 0.037039504,
+              "size": 0.0
+            }
+          }
+        },
+        "counts": {
+          "macro_mae": 0.224667,
+          "pooled_ap": 0.978145
+        },
+        "dimensions": {
+          "against": {
+            "body_lines": {
+              "bootstrap_95": [
+                0.0149936,
+                0.0455811
+              ],
+              "delta_mae": 0.0302138,
+              "improved": 64,
+              "worsened": 111
+            },
+            "counts": {
+              "bootstrap_95": [
+                0.0219766,
+                0.047517
+              ],
+              "delta_mae": 0.0348361,
+              "improved": 54,
+              "worsened": 121
+            },
+            "v2": {
+              "bootstrap_95": [
+                -0.0304869,
+                -0.0044977
+              ],
+              "delta_mae": -0.0174009,
+              "improved": 108,
+              "worsened": 75
+            },
+            "v3": {
+              "bootstrap_95": [
+                -0.0080278,
+                0.0074846
+              ],
+              "delta_mae": -0.0004145,
+              "improved": 94,
+              "worsened": 81
+            }
+          },
+          "macro_mae": 0.2595031,
+          "pooled_ap": 0.957829,
+          "positive_folds": {
+            "control_flow": 193,
+            "duplication": 193,
+            "expressions": 193,
+            "local_data": 193,
+            "size": 193
+          },
+          "refit": {
+            "intercept": -0.206952499,
+            "slopes": {
+              "control_flow": 0.600730916,
+              "duplication": 0.136356295,
+              "expressions": 0.388679076,
+              "local_data": 0.207797082,
+              "size": 1.23729202
+            }
+          }
+        },
+        "training_mean": {
+          "macro_mae": 0.4899968,
+          "pooled_ap": 0.438209
+        },
+        "v2": {
+          "macro_mae": 0.2769039,
+          "pooled_ap": 0.930742
+        },
+        "v3": {
+          "macro_mae": 0.2599176,
+          "pooled_ap": 0.943346
+        }
+      },
+      "observations": 397,
+      "project_mae": {
+        "alibaba/atlas": {
+          "body_lines": 0.2398509,
+          "combined": 0.2384255,
+          "counts": 0.200088,
+          "dimensions": 0.1973091,
+          "training_mean": 0.4116162,
+          "v2": 0.2100824,
+          "v3": 0.1440015
+        },
+        "alibaba/cobar": {
+          "body_lines": 0.1849898,
+          "combined": 0.0812598,
+          "counts": 0.1560396,
+          "dimensions": 0.0823309,
+          "training_mean": 0.5,
+          "v2": 0.1751464,
+          "v3": 0.0791156
+        },
+        "alibaba/druid": {
+          "body_lines": 0.4103293,
+          "combined": 0.4354265,
+          "counts": 0.422191,
+          "dimensions": 0.3332344,
+          "training_mean": 0.4116162,
+          "v2": 0.4180746,
+          "v3": 0.3995702
+        },
+        "alibaba/jvm-sandbox": {
+          "body_lines": 0.2609436,
+          "combined": 0.2899626,
+          "counts": 0.2749259,
+          "dimensions": 0.4395254,
+          "training_mean": 0.5909091,
+          "v2": 0.4714978,
+          "v3": 0.376406
+        },
+        "apache/accumulo": {
+          "body_lines": 0.2419761,
+          "combined": 0.256972,
+          "counts": 0.2505834,
+          "dimensions": 0.3585305,
+          "training_mean": 0.5566327,
+          "v2": 0.4116783,
+          "v3": 0.3654396
+        },
+        "apache/activemq": {
+          "body_lines": 0.2609436,
+          "combined": 0.2637059,
+          "counts": 0.2265694,
+          "dimensions": 0.4186134,
+          "training_mean": 0.5909091,
+          "v2": 0.2475948,
+          "v3": 0.4889448
+        },
+        "apache/activemq-artemis": {
+          "body_lines": 0.1849517,
+          "combined": 0.179379,
+          "counts": 0.1906938,
+          "dimensions": 0.2449722,
+          "training_mean": 0.5939086,
+          "v2": 0.298527,
+          "v3": 0.2046676
+        },
+        "apache/airavata": {
+          "body_lines": 0.2553194,
+          "combined": 0.2188178,
+          "counts": 0.2555302,
+          "dimensions": 0.2128031,
+          "training_mean": 0.4703892,
+          "v2": 0.2811114,
+          "v3": 0.1703306
+        },
+        "apache/ambari": {
+          "body_lines": 0.0554055,
+          "combined": 0.013357,
+          "counts": 0.0284982,
+          "dimensions": 0.0908618,
+          "training_mean": 0.5,
+          "v2": 0.0738058,
+          "v3": 0.0954004
+        },
+        "apache/ant": {
+          "body_lines": 0.371154,
+          "combined": 0.3778137,
+          "counts": 0.3405433,
+          "dimensions": 0.4401786,
+          "training_mean": 0.5909091,
+          "v2": 0.3815769,
+          "v3": 0.4200696
+        },
+        "apache/ant-ivy": {
+          "body_lines": 0.5521081,
+          "combined": 0.588899,
+          "counts": 0.5899339,
+          "dimensions": 0.6034037,
+          "training_mean": 0.5909091,
+          "v2": 0.6866723,
+          "v3": 0.5385374
+        },
+        "apache/apex-core": {
+          "body_lines": 0.2151146,
+          "combined": 0.2190174,
+          "counts": 0.2332274,
+          "dimensions": 0.2984348,
+          "training_mean": 0.4116162,
+          "v2": 0.3765907,
+          "v3": 0.4161286
+        },
+        "apache/apex-malhar": {
+          "body_lines": 0.0,
+          "combined": 0.0,
+          "counts": 0.0,
+          "dimensions": 0.0408525,
+          "training_mean": 0.4116162,
+          "v2": 0.0333623,
+          "v3": 0.1175847
+        },
+        "apache/aries": {
+          "body_lines": 0.3637725,
+          "combined": 0.4025747,
+          "counts": 0.3701346,
+          "dimensions": 0.4874524,
+          "training_mean": 0.5304569,
+          "v2": 0.5333371,
+          "v3": 0.4744705
+        },
+        "apache/aries-jax-rs-whiteboard": {
+          "body_lines": 0.0,
+          "combined": 0.0,
+          "counts": 0.0,
+          "dimensions": 0.1869653,
+          "training_mean": 0.4116162,
+          "v2": 0.0387158,
+          "v3": 0.262027
+        },
+        "apache/aries-rsa": {
+          "body_lines": 0.2185924,
+          "combined": 0.1752622,
+          "counts": 0.2029473,
+          "dimensions": 0.241296,
+          "training_mean": 0.5,
+          "v2": 0.1883181,
+          "v3": 0.1822012
+        },
+        "apache/asterixdb": {
+          "body_lines": 0.3873214,
+          "combined": 0.365124,
+          "counts": 0.372786,
+          "dimensions": 0.3975947,
+          "training_mean": 0.5311168,
+          "v2": 0.4003378,
+          "v3": 0.3669717
+        },
+        "apache/attic-polygene-java": {
+          "body_lines": 0.0325861,
+          "combined": 0.0632514,
+          "counts": 0.0120024,
+          "dimensions": 0.1203348,
+          "training_mean": 0.4116162,
+          "v2": 0.107409,
+          "v3": 0.0501154
+        },
+        "apache/batik": {
+          "body_lines": 0.1917497,
+          "combined": 0.1366865,
+          "counts": 0.1574987,
+          "dimensions": 0.0890904,
+          "training_mean": 0.4116162,
+          "v2": 0.1229641,
+          "v3": 0.0576344
+        },
+        "apache/beam": {
+          "body_lines": 0.1161646,
+          "combined": 0.123593,
+          "counts": 0.107063,
+          "dimensions": 0.221907,
+          "training_mean": 0.5304569,
+          "v2": 0.165457,
+          "v3": 0.237955
+        },
+        "apache/brooklyn-server": {
+          "body_lines": 0.1285332,
+          "combined": 0.158739,
+          "counts": 0.0805616,
+          "dimensions": 0.1919555,
+          "training_mean": 0.4116162,
+          "v2": 0.2230228,
+          "v3": 0.1892853
+        },
+        "apache/camel": {
+          "body_lines": 0.3102689,
+          "combined": 0.2578621,
+          "counts": 0.2921299,
+          "dimensions": 0.2418489,
+          "training_mean": 0.4126582,
+          "v2": 0.2325499,
+          "v3": 0.2929843
+        },
+        "apache/cassandra": {
+          "body_lines": 0.0,
+          "combined": 0.0454603,
+          "counts": 0.0086548,
+          "dimensions": 0.2608202,
+          "training_mean": 0.5909091,
+          "v2": 0.3175537,
+          "v3": 0.2782111
+        },
+        "apache/cayenne": {
+          "body_lines": 0.2813173,
+          "combined": 0.2001866,
+          "counts": 0.2155218,
+          "dimensions": 0.1840127,
+          "training_mean": 0.5,
+          "v2": 0.0493406,
+          "v3": 0.0966171
+        },
+        "apache/cloudstack": {
+          "body_lines": 0.4327578,
+          "combined": 0.3944447,
+          "counts": 0.4175286,
+          "dimensions": 0.3279932,
+          "training_mean": 0.4190231,
+          "v2": 0.317144,
+          "v3": 0.3613328
+        },
+        "apache/commons-beanutils": {
+          "body_lines": 0.0,
+          "combined": 0.0,
+          "counts": 0.0,
+          "dimensions": 0.0,
+          "training_mean": 0.5909091,
+          "v2": 0.1196693,
+          "v3": 0.0
+        },
+        "apache/commons-jcs": {
+          "body_lines": 0.4583463,
+          "combined": 0.4894587,
+          "counts": 0.4596418,
+          "dimensions": 0.6186825,
+          "training_mean": 0.5909091,
+          "v2": 0.5334436,
+          "v3": 0.5620948
+        },
+        "apache/commons-jxpath": {
+          "body_lines": 0.373728,
+          "combined": 0.3301271,
+          "counts": 0.3211811,
+          "dimensions": 0.2368483,
+          "training_mean": 0.4116162,
+          "v2": 0.2458703,
+          "v3": 0.2664795
+        },
+        "apache/commons-math": {
+          "body_lines": 0.0,
+          "combined": 0.0,
+          "counts": 0.0,
+          "dimensions": 0.0,
+          "training_mean": 0.4116162,
+          "v2": 0.0,
+          "v3": 0.0
+        },
+        "apache/commons-net": {
+          "body_lines": 0.1670751,
+          "combined": 0.1427468,
+          "counts": 0.1571157,
+          "dimensions": 0.2472778,
+          "training_mean": 0.5909091,
+          "v2": 0.2711296,
+          "v3": 0.2248197
+        },
+        "apache/cxf": {
+          "body_lines": 0.3990927,
+          "combined": 0.3571264,
+          "counts": 0.3927772,
+          "dimensions": 0.4144981,
+          "training_mean": 0.5939086,
+          "v2": 0.4350049,
+          "v3": 0.3590078
+        },
+        "apache/derby": {
+          "body_lines": 0.2308037,
+          "combined": 0.2221409,
+          "counts": 0.2310945,
+          "dimensions": 0.2867186,
+          "training_mean": 0.5304569,
+          "v2": 0.26676,
+          "v3": 0.2689068
+        },
+        "apache/directory-kerby": {
+          "body_lines": 0.4838104,
+          "combined": 0.610132,
+          "counts": 0.5568043,
+          "dimensions": 0.7506158,
+          "training_mean": 0.5909091,
+          "v2": 0.8696144,
+          "v3": 0.7633702
+        },
+        "apache/directory-ldap-api": {
+          "body_lines": 0.1038723,
+          "combined": 0.0951822,
+          "counts": 0.1047299,
+          "dimensions": 0.0985101,
+          "training_mean": 0.4479592,
+          "v2": 0.1372908,
+          "v3": 0.1063987
+        },
+        "apache/directory-server": {
+          "body_lines": 0.100145,
+          "combined": 0.1283,
+          "counts": 0.0851153,
+          "dimensions": 0.2694992,
+          "training_mean": 0.4116162,
+          "v2": 0.2113072,
+          "v3": 0.3725552
+        },
+        "apache/directory-studio": {
+          "body_lines": 0.371154,
+          "combined": 0.2770629,
+          "counts": 0.2926691,
+          "dimensions": 0.3417992,
+          "training_mean": 0.5909091,
+          "v2": 0.137359,
+          "v3": 0.2671966
+        },
+        "apache/drill": {
+          "body_lines": 0.2822752,
+          "combined": 0.2713676,
+          "counts": 0.2669568,
+          "dimensions": 0.2317939,
+          "training_mean": 0.4561069,
+          "v2": 0.2095981,
+          "v3": 0.2552332
+        },
+        "apache/eagle": {
+          "body_lines": 0.2661316,
+          "combined": 0.2701108,
+          "counts": 0.2599571,
+          "dimensions": 0.2414779,
+          "training_mean": 0.4116162,
+          "v2": 0.3336719,
+          "v3": 0.2682732
+        },
+        "apache/falcon": {
+          "body_lines": 0.0,
+          "combined": 0.0,
+          "counts": 0.0,
+          "dimensions": 0.0,
+          "training_mean": 0.5909091,
+          "v2": 0.036379,
+          "v3": 0.0
+        },
+        "apache/felix": {
+          "body_lines": 0.1547057,
+          "combined": 0.137832,
+          "counts": 0.1481367,
+          "dimensions": 0.1098355,
+          "training_mean": 0.4147583,
+          "v2": 0.1466846,
+          "v3": 0.1263911
+        },
+        "apache/fineract": {
+          "body_lines": 0.0,
+          "combined": 0.0,
+          "counts": 0.0,
+          "dimensions": 0.1988409,
+          "training_mean": 0.4116162,
+          "v2": 0.1556949,
+          "v3": 0.2439392
+        },
+        "apache/flink": {
+          "body_lines": 0.110805,
+          "combined": 0.1397303,
+          "counts": 0.125757,
+          "dimensions": 0.3420702,
+          "training_mean": 0.5909091,
+          "v2": 0.3416044,
+          "v3": 0.322557
+        },
+        "apache/flume": {
+          "body_lines": 0.1093982,
+          "combined": 0.073937,
+          "counts": 0.08672,
+          "dimensions": 0.0958398,
+          "training_mean": 0.4116162,
+          "v2": 0.111863,
+          "v3": 0.1048647
+        },
+        "apache/fluo": {
+          "body_lines": 0.4838104,
+          "combined": 0.6200074,
+          "counts": 0.5493931,
+          "dimensions": 0.5834588,
+          "training_mean": 0.5909091,
+          "v2": 0.9116345,
+          "v3": 0.6485989
+        },
+        "apache/fop": {
+          "body_lines": 0.1886431,
+          "combined": 0.2059036,
+          "counts": 0.193761,
+          "dimensions": 0.2153419,
+          "training_mean": 0.4158163,
+          "v2": 0.2346645,
+          "v3": 0.2669646
+        },
+        "apache/geode": {
+          "body_lines": 0.2419466,
+          "combined": 0.2726884,
+          "counts": 0.2651874,
+          "dimensions": 0.2700746,
+          "training_mean": 0.4428815,
+          "v2": 0.3018193,
+          "v3": 0.3206156
+        },
+        "apache/giraph": {
+          "body_lines": 0.3565614,
+          "combined": 0.3680128,
+          "counts": 0.3568051,
+          "dimensions": 0.3346861,
+          "training_mean": 0.4116162,
+          "v2": 0.3748241,
+          "v3": 0.374133
+        },
+        "apache/groovy": {
+          "body_lines": 0.373728,
+          "combined": 0.2597594,
+          "counts": 0.3421474,
+          "dimensions": 0.1921169,
+          "training_mean": 0.4116162,
+          "v2": 0.0863054,
+          "v3": 0.192309
+        },
+        "apache/hadoop": {
+          "body_lines": 0.2049914,
+          "combined": 0.1690317,
+          "counts": 0.185159,
+          "dimensions": 0.2599629,
+          "training_mean": 0.5,
+          "v2": 0.3070445,
+          "v3": 0.2377961
+        },
+        "apache/hadoop-common": {
+          "body_lines": 0.0,
+          "combined": 0.0,
+          "counts": 0.0,
+          "dimensions": 0.0,
+          "training_mean": 0.5909091,
+          "v2": 0.1399015,
+          "v3": 0.0
+        },
+        "apache/hadoop-mapreduce": {
+          "body_lines": 0.1696105,
+          "combined": 0.2507846,
+          "counts": 0.1626528,
+          "dimensions": 0.2597077,
+          "training_mean": 0.4116162,
+          "v2": 0.1685159,
+          "v3": 0.2000228
+        },
+        "apache/hbase": {
+          "body_lines": 0.0,
+          "combined": 0.0,
+          "counts": 0.0,
+          "dimensions": 0.0065871,
+          "training_mean": 0.4116162,
+          "v2": 0.0779507,
+          "v3": 0.0714409
+        },
+        "apache/hive": {
+          "body_lines": 0.2081653,
+          "combined": 0.1969171,
+          "counts": 0.2054807,
+          "dimensions": 0.2004868,
+          "training_mean": 0.4358534,
+          "v2": 0.2650436,
+          "v3": 0.2186255
+        },
+        "apache/ignite": {
+          "body_lines": 0.2246083,
+          "combined": 0.2214327,
+          "counts": 0.2128226,
+          "dimensions": 0.2883995,
+          "training_mean": 0.4428815,
+          "v2": 0.2459177,
+          "v3": 0.2751983
+        },
+        "apache/incubator-batchee": {
+          "body_lines": 0.3565614,
+          "combined": 0.380122,
+          "counts": 0.3754967,
+          "dimensions": 0.348035,
+          "training_mean": 0.4116162,
+          "v2": 0.4592572,
+          "v3": 0.4559511
+        },
+        "apache/incubator-brooklyn": {
+          "body_lines": 0.2530674,
+          "combined": 0.1955506,
+          "counts": 0.2136555,
+          "dimensions": 0.2490969,
+          "training_mean": 0.5,
+          "v2": 0.1770726,
+          "v3": 0.2991199
+        },
+        "apache/incubator-druid": {
+          "body_lines": 0.2503162,
+          "combined": 0.236632,
+          "counts": 0.2330982,
+          "dimensions": 0.1866662,
+          "training_mean": 0.5566327,
+          "v2": 0.2195294,
+          "v3": 0.1943027
+        },
+        "apache/incubator-gobblin": {
+          "body_lines": 0.5078241,
+          "combined": 0.5152165,
+          "counts": 0.5281979,
+          "dimensions": 0.6174082,
+          "training_mean": 0.5909091,
+          "v2": 0.6270493,
+          "v3": 0.5301271
+        },
+        "apache/incubator-hudi": {
+          "body_lines": 0.3242041,
+          "combined": 0.2944416,
+          "counts": 0.3263154,
+          "dimensions": 0.2948923,
+          "training_mean": 0.4116162,
+          "v2": 0.3156003,
+          "v3": 0.3038495
+        },
+        "apache/incubator-pinot": {
+          "body_lines": 0.2398509,
+          "combined": 0.2377943,
+          "counts": 0.1978706,
+          "dimensions": 0.2586462,
+          "training_mean": 0.4116162,
+          "v2": 0.1930256,
+          "v3": 0.3135652
+        },
+        "apache/incubator-sentry": {
+          "body_lines": 0.1816299,
+          "combined": 0.1449155,
+          "counts": 0.1350323,
+          "dimensions": 0.1846054,
+          "training_mean": 0.4703892,
+          "v2": 0.1434824,
+          "v3": 0.1832678
+        },
+        "apache/incubator-shardingsphere": {
+          "body_lines": 0.100145,
+          "combined": 0.1140651,
+          "counts": 0.0512594,
+          "dimensions": 0.071833,
+          "training_mean": 0.4116162,
+          "v2": 0.0,
+          "v3": 0.0501417
+        },
+        "apache/incubator-skywalking": {
+          "body_lines": 0.0650258,
+          "combined": 0.1035421,
+          "counts": 0.0631364,
+          "dimensions": 0.2644882,
+          "training_mean": 0.4116162,
+          "v2": 0.2282981,
+          "v3": 0.3989139
+        },
+        "apache/isis": {
+          "body_lines": 0.110805,
+          "combined": 0.0611631,
+          "counts": 0.0767868,
+          "dimensions": 0.0297446,
+          "training_mean": 0.5909091,
+          "v2": 0.0879168,
+          "v3": 0.0404563
+        },
+        "apache/jackrabbit-oak": {
+          "body_lines": 0.3009931,
+          "combined": 0.4316792,
+          "counts": 0.383161,
+          "dimensions": 0.6380427,
+          "training_mean": 0.5909091,
+          "v2": 0.7920362,
+          "v3": 0.6279331
+        },
+        "apache/james-project": {
+          "body_lines": 0.3633851,
+          "combined": 0.3298151,
+          "counts": 0.3524303,
+          "dimensions": 0.4237396,
+          "training_mean": 0.5954198,
+          "v2": 0.4353498,
+          "v3": 0.3487063
+        },
+        "apache/jclouds": {
+          "body_lines": 0.0,
+          "combined": 0.0,
+          "counts": 0.0,
+          "dimensions": 0.0,
+          "training_mean": 0.5909091,
+          "v2": 0.0,
+          "v3": 0.0
+        },
+        "apache/jmeter": {
+          "body_lines": 0.3799409,
+          "combined": 0.4262689,
+          "counts": 0.3914372,
+          "dimensions": 0.5434199,
+          "training_mean": 0.5,
+          "v2": 0.4876601,
+          "v3": 0.6391829
+        },
+        "apache/jspwiki": {
+          "body_lines": 0.1800282,
+          "combined": 0.1290754,
+          "counts": 0.1510677,
+          "dimensions": 0.109372,
+          "training_mean": 0.4126582,
+          "v2": 0.0498347,
+          "v3": 0.1270782
+        },
+        "apache/karaf-cellar": {
+          "body_lines": 0.0,
+          "combined": 0.0,
+          "counts": 0.0,
+          "dimensions": 0.0315023,
+          "training_mean": 0.4116162,
+          "v2": 0.0974811,
+          "v3": 0.0
+        },
+        "apache/kylin": {
+          "body_lines": 0.4103293,
+          "combined": 0.349447,
+          "counts": 0.3996243,
+          "dimensions": 0.1650913,
+          "training_mean": 0.4116162,
+          "v2": 0.25012,
+          "v3": 0.1198289
+        },
+        "apache/lens": {
+          "body_lines": 0.0735373,
+          "combined": 0.0061433,
+          "counts": 0.0042184,
+          "dimensions": 0.080191,
+          "training_mean": 0.4116162,
+          "v2": 0.0234223,
+          "v3": 0.1254002
+        },
+        "apache/logging-log4j2": {
+          "body_lines": 0.4583463,
+          "combined": 0.4415438,
+          "counts": 0.456845,
+          "dimensions": 0.5818501,
+          "training_mean": 0.5909091,
+          "v2": 0.512854,
+          "v3": 0.489624
+        },
+        "apache/lucene-solr": {
+          "body_lines": 0.2306789,
+          "combined": 0.2160232,
+          "counts": 0.2309282,
+          "dimensions": 0.2793174,
+          "training_mean": 0.4795673,
+          "v2": 0.2664463,
+          "v3": 0.2796732
+        },
+        "apache/manifoldcf": {
+          "body_lines": 0.0735373,
+          "combined": 0.1383569,
+          "counts": 0.0842299,
+          "dimensions": 0.2791233,
+          "training_mean": 0.4116162,
+          "v2": 0.2938888,
+          "v3": 0.3226611
+        },
+        "apache/maven-javadoc-plugin": {
+          "body_lines": 0.2166436,
+          "combined": 0.1511182,
+          "counts": 0.1890962,
+          "dimensions": 0.2339033,
+          "training_mean": 0.5909091,
+          "v2": 0.2402607,
+          "v3": 0.149816
+        },
+        "apache/maven-plugins": {
+          "body_lines": 0.4022722,
+          "combined": 0.3185227,
+          "counts": 0.3335696,
+          "dimensions": 0.3519934,
+          "training_mean": 0.5909091,
+          "v2": 0.2193924,
+          "v3": 0.2705465
+        },
+        "apache/nifi": {
+          "body_lines": 0.2011169,
+          "combined": 0.2026741,
+          "counts": 0.2100701,
+          "dimensions": 0.2711614,
+          "training_mean": 0.4428815,
+          "v2": 0.2834324,
+          "v3": 0.3072444
+        },
+        "apache/nifi-registry": {
+          "body_lines": 0.4583463,
+          "combined": 0.3767264,
+          "counts": 0.4130278,
+          "dimensions": 0.4865385,
+          "training_mean": 0.5909091,
+          "v2": 0.3941498,
+          "v3": 0.3728344
+        },
+        "apache/ofbiz": {
+          "body_lines": 0.0,
+          "combined": 0.0,
+          "counts": 0.0,
+          "dimensions": 0.0,
+          "training_mean": 0.4116162,
+          "v2": 0.0,
+          "v3": 0.0
+        },
+        "apache/ofbiz-framework": {
+          "body_lines": 0.0183478,
+          "combined": 0.007545,
+          "counts": 0.0125945,
+          "dimensions": 0.0498729,
+          "training_mean": 0.4703892,
+          "v2": 0.0517519,
+          "v3": 0.0553815
+        },
+        "apache/olingo-odata2": {
+          "body_lines": 0.6288227,
+          "combined": 0.615098,
+          "counts": 0.6280705,
+          "dimensions": 0.6579895,
+          "training_mean": 0.5909091,
+          "v2": 0.6406212,
+          "v3": 0.5431473
+        },
+        "apache/olingo-odata4": {
+          "body_lines": 0.002441,
+          "combined": 0.2033576,
+          "counts": 0.1876605,
+          "dimensions": 0.4603316,
+          "training_mean": 0.4116162,
+          "v2": 0.6923143,
+          "v3": 0.3160684
+        },
+        "apache/oodt": {
+          "body_lines": 0.2527861,
+          "combined": 0.1790354,
+          "counts": 0.1974793,
+          "dimensions": 0.1447783,
+          "training_mean": 0.4116162,
+          "v2": 0.0981209,
+          "v3": 0.2142469
+        },
+        "apache/oozie": {
+          "body_lines": 0.4299055,
+          "combined": 0.4480175,
+          "counts": 0.4308416,
+          "dimensions": 0.4705894,
+          "training_mean": 0.4116162,
+          "v2": 0.4341988,
+          "v3": 0.5531071
+        },
+        "apache/openjpa": {
+          "body_lines": 0.2412271,
+          "combined": 0.2286882,
+          "counts": 0.2523377,
+          "dimensions": 0.2500861,
+          "training_mean": 0.4703892,
+          "v2": 0.2349833,
+          "v3": 0.2833894
+        },
+        "apache/phoenix": {
+          "body_lines": 0.1799152,
+          "combined": 0.2033324,
+          "counts": 0.2272577,
+          "dimensions": 0.2618741,
+          "training_mean": 0.5,
+          "v2": 0.4296364,
+          "v3": 0.2337649
+        },
+        "apache/pig": {
+          "body_lines": 0.1682171,
+          "combined": 0.1898284,
+          "counts": 0.1438588,
+          "dimensions": 0.2253614,
+          "training_mean": 0.4137056,
+          "v2": 0.1735233,
+          "v3": 0.2793783
+        },
+        "apache/pivot": {
+          "body_lines": 0.0822227,
+          "combined": 0.0425355,
+          "counts": 0.0,
+          "dimensions": 0.0904147,
+          "training_mean": 0.4116162,
+          "v2": 0.0651504,
+          "v3": 0.0
+        },
+        "apache/poi": {
+          "body_lines": 0.2480227,
+          "combined": 0.2562733,
+          "counts": 0.2663139,
+          "dimensions": 0.3144525,
+          "training_mean": 0.4821429,
+          "v2": 0.4057523,
+          "v3": 0.2798191
+        },
+        "apache/pulsar": {
+          "body_lines": 0.2576008,
+          "combined": 0.3702141,
+          "counts": 0.2591389,
+          "dimensions": 0.3762998,
+          "training_mean": 0.5924051,
+          "v2": 0.5709086,
+          "v3": 0.5117467
+        },
+        "apache/qpid-broker-j": {
+          "body_lines": 0.1727987,
+          "combined": 0.1510078,
+          "counts": 0.1661804,
+          "dimensions": 0.1850751,
+          "training_mean": 0.4137056,
+          "v2": 0.1484815,
+          "v3": 0.2277807
+        },
+        "apache/qpid-jms": {
+          "body_lines": 0.2799146,
+          "combined": 0.2553169,
+          "counts": 0.3004192,
+          "dimensions": 0.1880459,
+          "training_mean": 0.4116162,
+          "v2": 0.351699,
+          "v3": 0.1660892
+        },
+        "apache/rocketmq": {
+          "body_lines": 0.2273012,
+          "combined": 0.1845935,
+          "counts": 0.1848007,
+          "dimensions": 0.1644688,
+          "training_mean": 0.4116162,
+          "v2": 0.1059662,
+          "v3": 0.2215773
+        },
+        "apache/rocketmq-externals": {
+          "body_lines": 0.1285332,
+          "combined": 0.1615897,
+          "counts": 0.113254,
+          "dimensions": 0.1756252,
+          "training_mean": 0.4116162,
+          "v2": 0.2268137,
+          "v3": 0.1130636
+        },
+        "apache/royale-compiler": {
+          "body_lines": 0.1485736,
+          "combined": 0.1284094,
+          "counts": 0.1103175,
+          "dimensions": 0.1453914,
+          "training_mean": 0.4116162,
+          "v2": 0.1438333,
+          "v3": 0.1444962
+        },
+        "apache/servicecomb-java-chassis": {
+          "body_lines": 0.4838104,
+          "combined": 0.4367706,
+          "counts": 0.4357303,
+          "dimensions": 0.5479673,
+          "training_mean": 0.5909091,
+          "v2": 0.3519609,
+          "v3": 0.4089265
+        },
+        "apache/servicemix-bundles": {
+          "body_lines": 0.1917497,
+          "combined": 0.1586819,
+          "counts": 0.1289363,
+          "dimensions": 0.0998943,
+          "training_mean": 0.4116162,
+          "v2": 0.1210282,
+          "v3": 0.0079243
+        },
+        "apache/shindig": {
+          "body_lines": 0.0,
+          "combined": 0.0,
+          "counts": 0.0,
+          "dimensions": 0.0,
+          "training_mean": 0.4116162,
+          "v2": 0.0,
+          "v3": 0.0
+        },
+        "apache/sis": {
+          "body_lines": 0.3565614,
+          "combined": 0.2314018,
+          "counts": 0.2905433,
+          "dimensions": 0.139272,
+          "training_mean": 0.4116162,
+          "v2": 0.0453398,
+          "v3": 0.1432959
+        },
+        "apache/storm": {
+          "body_lines": 0.0,
+          "combined": 0.0,
+          "counts": 0.0,
+          "dimensions": 0.0231591,
+          "training_mean": 0.4116162,
+          "v2": 0.2014369,
+          "v3": 0.0
+        },
+        "apache/struts": {
+          "body_lines": 0.2032704,
+          "combined": 0.14314,
+          "counts": 0.1496036,
+          "dimensions": 0.0278534,
+          "training_mean": 0.4116162,
+          "v2": 0.0778883,
+          "v3": 0.0
+        },
+        "apache/systemml": {
+          "body_lines": 0.1455813,
+          "combined": 0.1788776,
+          "counts": 0.1206175,
+          "dimensions": 0.2858094,
+          "training_mean": 0.5,
+          "v2": 0.2127024,
+          "v3": 0.1993984
+        },
+        "apache/tajo": {
+          "body_lines": 0.0,
+          "combined": 0.0,
+          "counts": 0.0,
+          "dimensions": 0.0,
+          "training_mean": 0.4116162,
+          "v2": 0.0,
+          "v3": 0.0
+        },
+        "apache/tika": {
+          "body_lines": 0.4838104,
+          "combined": 0.5663857,
+          "counts": 0.6016593,
+          "dimensions": 0.6558865,
+          "training_mean": 0.5909091,
+          "v2": 0.8351401,
+          "v3": 0.685799
+        },
+        "apache/tinkerpop": {
+          "body_lines": 0.0457237,
+          "combined": 0.0226887,
+          "counts": 0.0377594,
+          "dimensions": 0.1362,
+          "training_mean": 0.5909091,
+          "v2": 0.1553635,
+          "v3": 0.1259524
+        },
+        "apache/tomcat": {
+          "body_lines": 0.362834,
+          "combined": 0.3590134,
+          "counts": 0.3416508,
+          "dimensions": 0.4067188,
+          "training_mean": 0.5,
+          "v2": 0.3578872,
+          "v3": 0.4688928
+        },
+        "apache/tomee": {
+          "body_lines": 0.2958788,
+          "combined": 0.2480363,
+          "counts": 0.2899229,
+          "dimensions": 0.2168066,
+          "training_mean": 0.4703892,
+          "v2": 0.2885963,
+          "v3": 0.2501908
+        },
+        "apache/uima-uimaj": {
+          "body_lines": 0.0,
+          "combined": 0.0,
+          "counts": 0.0,
+          "dimensions": 0.0,
+          "training_mean": 0.5909091,
+          "v2": 0.0,
+          "v3": 0.0
+        },
+        "apache/vxquery": {
+          "body_lines": 0.2799146,
+          "combined": 0.2026827,
+          "counts": 0.2222163,
+          "dimensions": 0.0641173,
+          "training_mean": 0.4116162,
+          "v2": 0.0811617,
+          "v3": 0.0338942
+        },
+        "apache/wicket": {
+          "body_lines": 0.0,
+          "combined": 0.0,
+          "counts": 0.0,
+          "dimensions": 0.0,
+          "training_mean": 0.5909091,
+          "v2": 0.036379,
+          "v3": 0.0
+        },
+        "apache/xalan-j": {
+          "body_lines": 0.1621879,
+          "combined": 0.1753935,
+          "counts": 0.1495379,
+          "dimensions": 0.1341491,
+          "training_mean": 0.5,
+          "v2": 0.2204672,
+          "v3": 0.1352464
+        },
+        "apache/zeppelin": {
+          "body_lines": 0.3468262,
+          "combined": 0.3286134,
+          "counts": 0.3376735,
+          "dimensions": 0.3741043,
+          "training_mean": 0.5924051,
+          "v2": 0.2911319,
+          "v3": 0.4209873
+        },
+        "apache/zookeeper": {
+          "body_lines": 0.1079652,
+          "combined": 0.1121416,
+          "counts": 0.1355202,
+          "dimensions": 0.1586002,
+          "training_mean": 0.5,
+          "v2": 0.2622623,
+          "v3": 0.170955
+        },
+        "aws/amazon-kinesis-video-streams-parser-library": {
+          "body_lines": 0.0484971,
+          "combined": 0.1205984,
+          "counts": 0.1460357,
+          "dimensions": 0.2753347,
+          "training_mean": 0.4116162,
+          "v2": 0.4281042,
+          "v3": 0.324052
+        },
+        "aws/aws-toolkit-eclipse": {
+          "body_lines": 0.0,
+          "combined": 0.0,
+          "counts": 0.0,
+          "dimensions": 0.0,
+          "training_mean": 0.4116162,
+          "v2": 0.0,
+          "v3": 0.0
+        },
+        "eclipse/birt": {
+          "body_lines": 0.2213586,
+          "combined": 0.2654473,
+          "counts": 0.2507061,
+          "dimensions": 0.3448348,
+          "training_mean": 0.4626374,
+          "v2": 0.378406,
+          "v3": 0.3976368
+        },
+        "eclipse/californium": {
+          "body_lines": 0.1670751,
+          "combined": 0.1339749,
+          "counts": 0.1486272,
+          "dimensions": 0.2650267,
+          "training_mean": 0.5909091,
+          "v2": 0.2314809,
+          "v3": 0.281696
+        },
+        "eclipse/ceylon": {
+          "body_lines": 0.129492,
+          "combined": 0.1107159,
+          "counts": 0.1150184,
+          "dimensions": 0.0821584,
+          "training_mean": 0.4126582,
+          "v2": 0.1551921,
+          "v3": 0.1066302
+        },
+        "eclipse/che": {
+          "body_lines": 0.1625438,
+          "combined": 0.2042433,
+          "counts": 0.2077154,
+          "dimensions": 0.3343913,
+          "training_mean": 0.5406593,
+          "v2": 0.4254022,
+          "v3": 0.3153926
+        },
+        "eclipse/concierge": {
+          "body_lines": 0.4583463,
+          "combined": 0.4480232,
+          "counts": 0.4723898,
+          "dimensions": 0.5023076,
+          "training_mean": 0.5909091,
+          "v2": 0.5112921,
+          "v3": 0.5249273
+        },
+        "eclipse/dawnsci": {
+          "body_lines": 0.6109038,
+          "combined": 0.6432866,
+          "counts": 0.5779942,
+          "dimensions": 0.7553404,
+          "training_mean": 0.5909091,
+          "v2": 0.5337179,
+          "v3": 0.7009856
+        },
+        "eclipse/eclipse.jdt.ls": {
+          "body_lines": 0.2609436,
+          "combined": 0.3504335,
+          "counts": 0.3130002,
+          "dimensions": 0.5559691,
+          "training_mean": 0.5909091,
+          "v2": 0.6743791,
+          "v3": 0.5463798
+        },
+        "eclipse/elk": {
+          "body_lines": 0.4028678,
+          "combined": 0.3944536,
+          "counts": 0.3851391,
+          "dimensions": 0.3901524,
+          "training_mean": 0.5304569,
+          "v2": 0.4004824,
+          "v3": 0.3780852
+        },
+        "eclipse/gef-legacy": {
+          "body_lines": 0.3242041,
+          "combined": 0.3399484,
+          "counts": 0.3059424,
+          "dimensions": 0.2467972,
+          "training_mean": 0.4116162,
+          "v2": 0.3169401,
+          "v3": 0.3322325
+        },
+        "eclipse/hawkbit": {
+          "body_lines": 0.0,
+          "combined": 0.0,
+          "counts": 0.0,
+          "dimensions": 0.0,
+          "training_mean": 0.5909091,
+          "v2": 0.0580332,
+          "v3": 0.0
+        },
+        "eclipse/ice": {
+          "body_lines": 0.4103293,
+          "combined": 0.5830008,
+          "counts": 0.5658344,
+          "dimensions": 0.5067209,
+          "training_mean": 0.4116162,
+          "v2": 0.9729322,
+          "v3": 0.2640859
+        },
+        "eclipse/jetty.project": {
+          "body_lines": 0.3028859,
+          "combined": 0.3037155,
+          "counts": 0.2832504,
+          "dimensions": 0.3224427,
+          "training_mean": 0.4126582,
+          "v2": 0.2733846,
+          "v3": 0.360279
+        },
+        "eclipse/kapua": {
+          "body_lines": 0.3633524,
+          "combined": 0.3547042,
+          "counts": 0.3403056,
+          "dimensions": 0.3668925,
+          "training_mean": 0.5924051,
+          "v2": 0.4221012,
+          "v3": 0.3477042
+        },
+        "eclipse/kura": {
+          "body_lines": 0.4546375,
+          "combined": 0.5304813,
+          "counts": 0.5114826,
+          "dimensions": 0.7023177,
+          "training_mean": 0.5464377,
+          "v2": 0.7047771,
+          "v3": 0.7237142
+        },
+        "eclipse/lsp4j": {
+          "body_lines": 0.3009931,
+          "combined": 0.3247533,
+          "counts": 0.3220552,
+          "dimensions": 0.458615,
+          "training_mean": 0.5909091,
+          "v2": 0.4626836,
+          "v3": 0.4021585
+        },
+        "eclipse/milo": {
+          "body_lines": 0.3656716,
+          "combined": 0.3438163,
+          "counts": 0.3250879,
+          "dimensions": 0.4617812,
+          "training_mean": 0.5304569,
+          "v2": 0.1929025,
+          "v3": 0.5200507
+        },
+        "eclipse/n4js": {
+          "body_lines": 0.3478698,
+          "combined": 0.3614763,
+          "counts": 0.3984405,
+          "dimensions": 0.4233703,
+          "training_mean": 0.4137056,
+          "v2": 0.497158,
+          "v3": 0.4751809
+        },
+        "eclipse/openj9": {
+          "body_lines": 0.3234362,
+          "combined": 0.2841365,
+          "counts": 0.290927,
+          "dimensions": 0.2335688,
+          "training_mean": 0.4703892,
+          "v2": 0.1878682,
+          "v3": 0.2446204
+        },
+        "eclipse/org.aspectj": {
+          "body_lines": 0.1196458,
+          "combined": 0.0474002,
+          "counts": 0.0642121,
+          "dimensions": 0.0812236,
+          "training_mean": 0.5,
+          "v2": 0.0358613,
+          "v3": 0.0333492
+        },
+        "eclipse/orion.server": {
+          "body_lines": 0.2169475,
+          "combined": 0.2253103,
+          "counts": 0.2194184,
+          "dimensions": 0.3008157,
+          "training_mean": 0.4703892,
+          "v2": 0.3105031,
+          "v3": 0.2545093
+        },
+        "eclipse/packagedrone": {
+          "body_lines": 0.0457237,
+          "combined": 0.0861968,
+          "counts": 0.0722084,
+          "dimensions": 0.2312027,
+          "training_mean": 0.5909091,
+          "v2": 0.3308523,
+          "v3": 0.2358342
+        },
+        "eclipse/paho.mqtt.java": {
+          "body_lines": 0.5078241,
+          "combined": 0.4307096,
+          "counts": 0.4777767,
+          "dimensions": 0.5182583,
+          "training_mean": 0.5909091,
+          "v2": 0.4303759,
+          "v3": 0.4567173
+        },
+        "eclipse/reddeer": {
+          "body_lines": 0.0,
+          "combined": 0.0,
+          "counts": 0.0,
+          "dimensions": 0.0,
+          "training_mean": 0.5909091,
+          "v2": 0.0580332,
+          "v3": 0.0
+        },
+        "eclipse/smarthome": {
+          "body_lines": 0.2584173,
+          "combined": 0.2158098,
+          "counts": 0.2474287,
+          "dimensions": 0.2075577,
+          "training_mean": 0.5304569,
+          "v2": 0.3087558,
+          "v3": 0.2290468
+        },
+        "eclipse/tycho": {
+          "body_lines": 0.2052054,
+          "combined": 0.2158442,
+          "counts": 0.2004531,
+          "dimensions": 0.214376,
+          "training_mean": 0.5,
+          "v2": 0.2196734,
+          "v3": 0.236362
+        },
+        "eclipse/xtext-core": {
+          "body_lines": 0.408203,
+          "combined": 0.3899868,
+          "counts": 0.3945964,
+          "dimensions": 0.4000585,
+          "training_mean": 0.5,
+          "v2": 0.3947686,
+          "v3": 0.3861111
+        },
+        "eclipse/xtext-eclipse": {
+          "body_lines": 0.2053243,
+          "combined": 0.2019675,
+          "counts": 0.1884256,
+          "dimensions": 0.1292091,
+          "training_mean": 0.5,
+          "v2": 0.1397093,
+          "v3": 0.1523934
+        },
+        "eclipse/xtext-extras": {
+          "body_lines": 0.0384662,
+          "combined": 0.0,
+          "counts": 0.0151104,
+          "dimensions": 0.017877,
+          "training_mean": 0.4137056,
+          "v2": 0.0551149,
+          "v3": 0.0
+        },
+        "eclipse/xtext-idea": {
+          "body_lines": 0.1783942,
+          "combined": 0.2086153,
+          "counts": 0.199339,
+          "dimensions": 0.2170346,
+          "training_mean": 0.5,
+          "v2": 0.2612393,
+          "v3": 0.2868858
+        },
+        "eclipse/xtext-web": {
+          "body_lines": 0.3242041,
+          "combined": 0.3888873,
+          "counts": 0.3704938,
+          "dimensions": 0.2939475,
+          "training_mean": 0.4116162,
+          "v2": 0.5177723,
+          "v3": 0.2620455
+        },
+        "eclipse/xtext-xtend": {
+          "body_lines": 0.3547312,
+          "combined": 0.3261303,
+          "counts": 0.3312513,
+          "dimensions": 0.3888103,
+          "training_mean": 0.5,
+          "v2": 0.378786,
+          "v3": 0.3612257
+        },
+        "epam/ngb": {
+          "body_lines": 0.4720444,
+          "combined": 0.4086774,
+          "counts": 0.4606835,
+          "dimensions": 0.318779,
+          "training_mean": 0.4116162,
+          "v2": 0.2989456,
+          "v3": 0.3895561
+        },
+        "esri/arcgis-runtime-samples-android": {
+          "body_lines": 0.3242041,
+          "combined": 0.3855027,
+          "counts": 0.4230633,
+          "dimensions": 0.495358,
+          "training_mean": 0.4116162,
+          "v2": 0.5787831,
+          "v3": 0.530097
+        },
+        "esri/arcgis-runtime-samples-java": {
+          "body_lines": 0.100145,
+          "combined": 0.1911068,
+          "counts": 0.2061433,
+          "dimensions": 0.2944082,
+          "training_mean": 0.4116162,
+          "v2": 0.4500484,
+          "v3": 0.3883171
+        },
+        "esri/maps-app-android": {
+          "body_lines": 0.7435218,
+          "combined": 0.6670749,
+          "counts": 0.7302047,
+          "dimensions": 0.5141261,
+          "training_mean": 0.4116162,
+          "v2": 0.4293922,
+          "v3": 0.5331867
+        },
+        "facebook/buck": {
+          "body_lines": 0.0734442,
+          "combined": 0.0614991,
+          "counts": 0.0721063,
+          "dimensions": 0.101727,
+          "training_mean": 0.4821429,
+          "v2": 0.1518627,
+          "v3": 0.1066967
+        },
+        "google/binnavi": {
+          "body_lines": 0.0,
+          "combined": 0.023326,
+          "counts": 0.0265196,
+          "dimensions": 0.1599178,
+          "training_mean": 0.4116162,
+          "v2": 0.4038102,
+          "v3": 0.0475932
+        },
+        "google/caja": {
+          "body_lines": 0.0,
+          "combined": 0.0,
+          "counts": 0.0,
+          "dimensions": 0.0,
+          "training_mean": 0.5909091,
+          "v2": 0.0,
+          "v3": 0.0
+        },
+        "google/caliper": {
+          "body_lines": 0.4583463,
+          "combined": 0.4967628,
+          "counts": 0.4984187,
+          "dimensions": 0.5372976,
+          "training_mean": 0.5909091,
+          "v2": 0.6264422,
+          "v3": 0.5111028
+        },
+        "google/closure-compiler": {
+          "body_lines": 0.0,
+          "combined": 0.0,
+          "counts": 0.0,
+          "dimensions": 0.0,
+          "training_mean": 0.5909091,
+          "v2": 0.0,
+          "v3": 0.0
+        },
+        "google/conscrypt": {
+          "body_lines": 0.110805,
+          "combined": 0.1549809,
+          "counts": 0.1403985,
+          "dimensions": 0.2435942,
+          "training_mean": 0.5909091,
+          "v2": 0.4063394,
+          "v3": 0.2659382
+        },
+        "google/error-prone": {
+          "body_lines": 0.1589612,
+          "combined": 0.1732231,
+          "counts": 0.1355877,
+          "dimensions": 0.205843,
+          "training_mean": 0.4116162,
+          "v2": 0.2101846,
+          "v3": 0.1507975
+        },
+        "google/error-prone-javac": {
+          "body_lines": 0.1498823,
+          "combined": 0.1627893,
+          "counts": 0.1364145,
+          "dimensions": 0.1429479,
+          "training_mean": 0.4126582,
+          "v2": 0.2368157,
+          "v3": 0.0907533
+        },
+        "google/exoplayer": {
+          "body_lines": 0.2011681,
+          "combined": 0.2401187,
+          "counts": 0.2051107,
+          "dimensions": 0.3311085,
+          "training_mean": 0.5,
+          "v2": 0.3352005,
+          "v3": 0.3195216
+        },
+        "google/google-java-format": {
+          "body_lines": 0.0457237,
+          "combined": 0.0850424,
+          "counts": 0.0482287,
+          "dimensions": 0.2112072,
+          "training_mean": 0.5909091,
+          "v2": 0.2095544,
+          "v3": 0.2270771
+        },
+        "google/guava": {
+          "body_lines": 0.3608359,
+          "combined": 0.3312446,
+          "counts": 0.3682049,
+          "dimensions": 0.3462815,
+          "training_mean": 0.5924051,
+          "v2": 0.4551665,
+          "v3": 0.3650259
+        },
+        "google/j2objc": {
+          "body_lines": 0.1636448,
+          "combined": 0.1619547,
+          "counts": 0.1606553,
+          "dimensions": 0.1948137,
+          "training_mean": 0.4428815,
+          "v2": 0.2211818,
+          "v3": 0.193944
+        },
+        "google/nomulus": {
+          "body_lines": 0.3009931,
+          "combined": 0.218592,
+          "counts": 0.2341894,
+          "dimensions": 0.1959696,
+          "training_mean": 0.5909091,
+          "v2": 0.1245489,
+          "v3": 0.1669837
+        },
+        "google/sagetv": {
+          "body_lines": 0.0532998,
+          "combined": 0.0481742,
+          "counts": 0.0464893,
+          "dimensions": 0.1454561,
+          "training_mean": 0.4561069,
+          "v2": 0.1440855,
+          "v3": 0.1624764
+        },
+        "linkedin/ambry": {
+          "body_lines": 0.5189187,
+          "combined": 0.6106487,
+          "counts": 0.5960263,
+          "dimensions": 0.627512,
+          "training_mean": 0.4116162,
+          "v2": 0.6826235,
+          "v3": 0.672945
+        },
+        "linkedin/cruise-control": {
+          "body_lines": 0.3565614,
+          "combined": 0.3546684,
+          "counts": 0.343966,
+          "dimensions": 0.2886548,
+          "training_mean": 0.4116162,
+          "v2": 0.3249327,
+          "v3": 0.2122282
+        },
+        "microsoft/project-rome": {
+          "body_lines": 0.3089158,
+          "combined": 0.2787089,
+          "counts": 0.2687189,
+          "dimensions": 0.2857883,
+          "training_mean": 0.4116162,
+          "v2": 0.2257586,
+          "v3": 0.3958288
+        },
+        "microsoft/team-explorer-everywhere": {
+          "body_lines": 0.359582,
+          "combined": 0.3244309,
+          "counts": 0.3455523,
+          "dimensions": 0.3294149,
+          "training_mean": 0.4821429,
+          "v2": 0.3195818,
+          "v3": 0.317147
+        },
+        "oracle/graal": {
+          "body_lines": 0.0,
+          "combined": 0.0,
+          "counts": 0.0,
+          "dimensions": 0.0528419,
+          "training_mean": 0.5,
+          "v2": 0.0903045,
+          "v3": 0.0536994
+        },
+        "oracle/oci-java-sdk": {
+          "body_lines": 0.1517978,
+          "combined": 0.1100268,
+          "counts": 0.1446869,
+          "dimensions": 0.1995699,
+          "training_mean": 0.4703892,
+          "v2": 0.143736,
+          "v3": 0.1888117
+        },
+        "oracle/soda-for-java": {
+          "body_lines": 0.0,
+          "combined": 0.0,
+          "counts": 0.0,
+          "dimensions": 0.0,
+          "training_mean": 0.4116162,
+          "v2": 0.0,
+          "v3": 0.0
+        },
+        "oracle/visualvm": {
+          "body_lines": 0.3375408,
+          "combined": 0.4511367,
+          "counts": 0.3728396,
+          "dimensions": 0.6043581,
+          "training_mean": 0.5909091,
+          "v2": 0.6516275,
+          "v3": 0.6115591
+        },
+        "oracle/weblogic-kubernetes-operator": {
+          "body_lines": 0.2010614,
+          "combined": 0.1735017,
+          "counts": 0.1806889,
+          "dimensions": 0.1785619,
+          "training_mean": 0.5924051,
+          "v2": 0.2889355,
+          "v3": 0.1731058
+        },
+        "robolectric/robolectric": {
+          "body_lines": 0.5189187,
+          "combined": 0.5118903,
+          "counts": 0.5155282,
+          "dimensions": 0.4029885,
+          "training_mean": 0.4116162,
+          "v2": 0.4441125,
+          "v3": 0.4056488
+        },
+        "sap/olingo-jpa-processor-v4": {
+          "body_lines": 0.0457237,
+          "combined": 0.0226887,
+          "counts": 0.0377594,
+          "dimensions": 0.0423276,
+          "training_mean": 0.5909091,
+          "v2": 0.1553635,
+          "v3": 0.076501
+        },
+        "sap/sapmachine": {
+          "body_lines": 0.1994198,
+          "combined": 0.1918621,
+          "counts": 0.1936282,
+          "dimensions": 0.2257018,
+          "training_mean": 0.4744582,
+          "v2": 0.273159,
+          "v3": 0.2166937
+        },
+        "spring-projects/grails-ide": {
+          "body_lines": 0.1696105,
+          "combined": 0.083168,
+          "counts": 0.0929859,
+          "dimensions": 0.0259307,
+          "training_mean": 0.4116162,
+          "v2": 0.0,
+          "v3": 0.008859
+        },
+        "spring-projects/spring-boot": {
+          "body_lines": 0.6460176,
+          "combined": 0.6869589,
+          "counts": 0.6384523,
+          "dimensions": 0.7516029,
+          "training_mean": 0.5909091,
+          "v2": 0.7037356,
+          "v3": 0.6563611
+        },
+        "spring-projects/spring-data-commons": {
+          "body_lines": 0.5078241,
+          "combined": 0.5129023,
+          "counts": 0.525178,
+          "dimensions": 0.6323634,
+          "training_mean": 0.5909091,
+          "v2": 0.5901558,
+          "v3": 0.7111923
+        },
+        "spring-projects/spring-data-dev-tools": {
+          "body_lines": 0.0,
+          "combined": 0.0,
+          "counts": 0.0,
+          "dimensions": 0.0,
+          "training_mean": 0.5909091,
+          "v2": 0.036379,
+          "v3": 0.0
+        },
+        "spring-projects/spring-data-jdbc-ext": {
+          "body_lines": 0.1188578,
+          "combined": 0.0499762,
+          "counts": 0.0354518,
+          "dimensions": 0.1865698,
+          "training_mean": 0.4116162,
+          "v2": 0.0661053,
+          "v3": 0.1988362
+        },
+        "spring-projects/spring-framework": {
+          "body_lines": 0.0946717,
+          "combined": 0.0696081,
+          "counts": 0.086814,
+          "dimensions": 0.0478565,
+          "training_mean": 0.4428815,
+          "v2": 0.0476304,
+          "v3": 0.0408005
+        },
+        "spring-projects/spring-ide": {
+          "body_lines": 0.2609436,
+          "combined": 0.1853295,
+          "counts": 0.2009265,
+          "dimensions": 0.2755916,
+          "training_mean": 0.5909091,
+          "v2": 0.1170836,
+          "v3": 0.1910663
+        },
+        "spring-projects/spring-integration": {
+          "body_lines": 0.0,
+          "combined": 0.0226715,
+          "counts": 0.0086548,
+          "dimensions": 0.0192594,
+          "training_mean": 0.5909091,
+          "v2": 0.3175537,
+          "v3": 0.1585595
+        },
+        "spring-projects/spring-loaded": {
+          "body_lines": 0.1917497,
+          "combined": 0.1244352,
+          "counts": 0.1724934,
+          "dimensions": 0.1704151,
+          "training_mean": 0.4116162,
+          "v2": 0.1189581,
+          "v3": 0.2330934
+        },
+        "spring-projects/spring-security": {
+          "body_lines": 0.373728,
+          "combined": 0.3318074,
+          "counts": 0.3463184,
+          "dimensions": 0.337067,
+          "training_mean": 0.4116162,
+          "v2": 0.2828425,
+          "v3": 0.3614616
+        },
+        "tencent/qmui_android": {
+          "body_lines": 0.0,
+          "combined": 0.0,
+          "counts": 0.0,
+          "dimensions": 0.0,
+          "training_mean": 0.5909091,
+          "v2": 0.1196693,
+          "v3": 0.0
+        },
+        "tencent/tinker": {
+          "body_lines": 0.0,
+          "combined": 0.0,
+          "counts": 0.0,
+          "dimensions": 0.0027094,
+          "training_mean": 0.4116162,
+          "v2": 0.0231794,
+          "v3": 0.0333123
+        },
+        "uber/nullaway": {
+          "body_lines": 0.4103293,
+          "combined": 0.2905289,
+          "counts": 0.3511727,
+          "dimensions": 0.2340467,
+          "training_mean": 0.4116162,
+          "v2": 0.0513907,
+          "v3": 0.2036452
+        },
+        "vmware/hillview": {
+          "body_lines": 0.3400706,
+          "combined": 0.3277651,
+          "counts": 0.375567,
+          "dimensions": 0.3458016,
+          "training_mean": 0.4116162,
+          "v2": 0.4527638,
+          "v3": 0.4284583
+        },
+        "vmware/xenon": {
+          "body_lines": 0.7030294,
+          "combined": 0.6267123,
+          "counts": 0.6390159,
+          "dimensions": 0.3845036,
+          "training_mean": 0.4116162,
+          "v2": 0.3711326,
+          "v3": 0.3989616
+        },
+        "yandex/graphouse": {
+          "body_lines": 0.371154,
+          "combined": 0.367132,
+          "counts": 0.36505,
+          "dimensions": 0.5461173,
+          "training_mean": 0.5909091,
+          "v2": 0.4442021,
+          "v3": 0.4974235
+        }
+      },
+      "projects": 193,
+      "scope": "method"
+    },
+    "long_method_priority": {
+      "language": "csharp",
+      "models": {
+        "body_lines": {
+          "eligible_projects": 7,
+          "macro_ap": 0.776914,
+          "macro_mae": 0.1086848,
+          "pooled_ap": 0.47567
+        },
+        "combined": {
+          "against": {
+            "body_lines": {
+              "bootstrap_95": [
+                -0.0328127,
+                -0.0061987
+              ],
+              "delta_mae": -0.0171657,
+              "improved": 7,
+              "worsened": 1
+            },
+            "counts": {
+              "bootstrap_95": [
+                -0.0054794,
+                0.0008853
+              ],
+              "delta_mae": -0.0017945,
+              "improved": 5,
+              "worsened": 3
+            },
+            "v2": {
+              "bootstrap_95": [
+                -0.0387193,
+                -0.0161753
+              ],
+              "delta_mae": -0.0290889,
+              "improved": 7,
+              "worsened": 1
+            },
+            "v3": {
+              "bootstrap_95": [
+                -0.0261179,
+                -0.0083559
+              ],
+              "delta_mae": -0.0194136,
+              "improved": 7,
+              "worsened": 1
+            }
+          },
+          "eligible_projects": 7,
+          "macro_ap": 0.781962,
+          "macro_mae": 0.0915191,
+          "pooled_ap": 0.727251,
+          "positive_folds": {
+            "code_lines": 8,
+            "cognitive": 8,
+            "control_flow": 0,
+            "cyclomatic": 1,
+            "duplication": 8,
+            "expressions": 0,
+            "local_data": 8,
+            "max_boolean_operators": 8,
+            "nesting": 0,
+            "parameters": 0,
+            "size": 6
+          },
+          "refit": {
+            "intercept": -0.340630901,
+            "slopes": {
+              "code_lines": 0.114502622,
+              "cognitive": 0.063711748,
+              "control_flow": 0.0,
+              "cyclomatic": 0.0,
+              "duplication": 0.131525161,
+              "expressions": 0.0,
+              "local_data": 0.216718699,
+              "max_boolean_operators": 0.060666723,
+              "nesting": 0.0,
+              "parameters": 0.0,
+              "size": 0.017666306
+            }
+          }
+        },
+        "counts": {
+          "eligible_projects": 7,
+          "macro_ap": 0.806299,
+          "macro_mae": 0.0933135,
+          "pooled_ap": 0.746313
+        },
+        "dimensions": {
+          "against": {
+            "body_lines": {
+              "bootstrap_95": [
+                -0.0225046,
+                0.0206021
+              ],
+              "delta_mae": 0.0036354,
+              "improved": 2,
+              "worsened": 6
+            },
+            "counts": {
+              "bootstrap_95": [
+                0.0045177,
+                0.0287364
+              ],
+              "delta_mae": 0.0190066,
+              "improved": 1,
+              "worsened": 7
+            },
+            "v2": {
+              "bootstrap_95": [
+                -0.0144734,
+                0.0002126
+              ],
+              "delta_mae": -0.0082878,
+              "improved": 7,
+              "worsened": 1
+            },
+            "v3": {
+              "bootstrap_95": [
+                -0.0007494,
+                0.003822
+              ],
+              "delta_mae": 0.0013875,
+              "improved": 3,
+              "worsened": 5
+            }
+          },
+          "eligible_projects": 7,
+          "macro_ap": 0.621444,
+          "macro_mae": 0.1123202,
+          "pooled_ap": 0.563014,
+          "positive_folds": {
+            "control_flow": 8,
+            "duplication": 8,
+            "expressions": 8,
+            "local_data": 8,
+            "size": 8
+          },
+          "refit": {
+            "intercept": -0.175855299,
+            "slopes": {
+              "control_flow": 0.187775181,
+              "duplication": 0.310786265,
+              "expressions": 0.210971811,
+              "local_data": 0.299417424,
+              "size": 0.438648595
+            }
+          }
+        },
+        "training_mean": {
+          "eligible_projects": 7,
+          "macro_ap": 0.095676,
+          "macro_mae": 0.1771437,
+          "pooled_ap": 0.069405
+        },
+        "v2": {
+          "eligible_projects": 7,
+          "macro_ap": 0.635134,
+          "macro_mae": 0.120608,
+          "pooled_ap": 0.613139
+        },
+        "v3": {
+          "eligible_projects": 7,
+          "macro_ap": 0.639921,
+          "macro_mae": 0.1109327,
+          "pooled_ap": 0.590004
+        }
+      },
+      "observations": 2495,
+      "project_mae": {
+        "MonoGame/MonoGame": {
+          "body_lines": 0.149761,
+          "combined": 0.1379904,
+          "counts": 0.1372941,
+          "dimensions": 0.1646504,
+          "training_mean": 0.2159695,
+          "v2": 0.1697271,
+          "v3": 0.1640495
+        },
+        "OpenRA/OpenRA": {
+          "body_lines": 0.0948666,
+          "combined": 0.0873924,
+          "counts": 0.0879466,
+          "dimensions": 0.117842,
+          "training_mean": 0.1835522,
+          "v2": 0.1318254,
+          "v3": 0.1171589
+        },
+        "ShareX/ShareX": {
+          "body_lines": 0.0907716,
+          "combined": 0.0907848,
+          "counts": 0.0911646,
+          "dimensions": 0.1133169,
+          "training_mean": 0.1662915,
+          "v2": 0.1279999,
+          "v3": 0.1161092
+        },
+        "egordorichev/BurningKnight": {
+          "body_lines": 0.1128473,
+          "combined": 0.0877335,
+          "counts": 0.0901351,
+          "dimensions": 0.1102404,
+          "training_mean": 0.2141428,
+          "v2": 0.124895,
+          "v3": 0.1124213
+        },
+        "jellyfin/jellyfin": {
+          "body_lines": 0.0906329,
+          "combined": 0.0794043,
+          "counts": 0.0818471,
+          "dimensions": 0.0982194,
+          "training_mean": 0.1717699,
+          "v2": 0.1183751,
+          "v3": 0.0982223
+        },
+        "nozzlegear/ShopifySharp": {
+          "body_lines": 0.0404972,
+          "combined": 0.0361501,
+          "counts": 0.0326794,
+          "dimensions": 0.068811,
+          "training_mean": 0.1341886,
+          "v2": 0.0523183,
+          "v3": 0.0606906
+        },
+        "ppy/osu": {
+          "body_lines": 0.194771,
+          "combined": 0.1265828,
+          "counts": 0.1398843,
+          "dimensions": 0.1129622,
+          "training_mean": 0.1598365,
+          "v2": 0.1157337,
+          "v3": 0.1093197
+        },
+        "wieslawsoltes/Core2D": {
+          "body_lines": 0.0953308,
+          "combined": 0.086114,
+          "counts": 0.085557,
+          "dimensions": 0.112519,
+          "training_mean": 0.1713983,
+          "v2": 0.1239895,
+          "v3": 0.10949
+        }
+      },
+      "projects": 8,
+      "scope": "method"
+    },
+    "maintenance_difficulty": {
+      "language": "java",
+      "models": {
+        "body_lines": {
+          "macro_mae": 0.186786,
+          "pooled_spearman": 0.656834
+        },
+        "combined": {
+          "against": {
+            "body_lines": {
+              "bootstrap_95": [
+                -0.0626139,
+                -0.0197246
+              ],
+              "delta_mae": -0.0417713,
+              "improved": 5,
+              "worsened": 0
+            },
+            "counts": {
+              "bootstrap_95": [
+                -0.0184417,
+                -0.0013756
+              ],
+              "delta_mae": -0.0099087,
+              "improved": 4,
+              "worsened": 1
+            },
+            "v2": {
+              "bootstrap_95": [
+                -0.096619,
+                -0.0127347
+              ],
+              "delta_mae": -0.0524021,
+              "improved": 4,
+              "worsened": 1
+            },
+            "v3": {
+              "bootstrap_95": [
+                -0.0514675,
+                0.0025859
+              ],
+              "delta_mae": -0.0228562,
+              "improved": 4,
+              "worsened": 1
+            }
+          },
+          "macro_mae": 0.1450147,
+          "pooled_spearman": 0.706225,
+          "positive_folds": {
+            "code_lines": 4,
+            "cognitive": 5,
+            "control_flow": 0,
+            "cyclomatic": 0,
+            "duplication": 5,
+            "expressions": 0,
+            "local_data": 4,
+            "max_boolean_operators": 5,
+            "nesting": 0,
+            "parameters": 0,
+            "size": 2
+          },
+          "refit": {
+            "intercept": -0.033135066,
+            "slopes": {
+              "code_lines": 0.010727351,
+              "cognitive": 0.078264878,
+              "control_flow": 0.0,
+              "cyclomatic": 0.0,
+              "duplication": 0.162685935,
+              "expressions": 0.0,
+              "local_data": 0.057190555,
+              "max_boolean_operators": 0.040719915,
+              "nesting": 0.0,
+              "parameters": 0.0,
+              "size": 0.0
+            }
+          }
+        },
+        "counts": {
+          "macro_mae": 0.1549233,
+          "pooled_spearman": 0.699017
+        },
+        "dimensions": {
+          "against": {
+            "body_lines": {
+              "bootstrap_95": [
+                -0.060244,
+                -0.0097209
+              ],
+              "delta_mae": -0.0362136,
+              "improved": 4,
+              "worsened": 1
+            },
+            "counts": {
+              "bootstrap_95": [
+                -0.0206009,
+                0.0101727
+              ],
+              "delta_mae": -0.004351,
+              "improved": 3,
+              "worsened": 2
+            },
+            "v2": {
+              "bootstrap_95": [
+                -0.0814989,
+                -0.0155081
+              ],
+              "delta_mae": -0.0468444,
+              "improved": 5,
+              "worsened": 0
+            },
+            "v3": {
+              "bootstrap_95": [
+                -0.0383862,
+                -0.000394
+              ],
+              "delta_mae": -0.0172985,
+              "improved": 3,
+              "worsened": 2
+            }
+          },
+          "macro_mae": 0.1505723,
+          "pooled_spearman": 0.68221,
+          "positive_folds": {
+            "control_flow": 3,
+            "duplication": 5,
+            "expressions": 4,
+            "local_data": 4,
+            "size": 5
+          },
+          "refit": {
+            "intercept": 0.018260005,
+            "slopes": {
+              "control_flow": 0.0,
+              "duplication": 0.25689227,
+              "expressions": 0.033797558,
+              "local_data": 0.058583934,
+              "size": 0.16710673
+            }
+          }
+        },
+        "training_mean": {
+          "macro_mae": 0.2960503,
+          "pooled_spearman": -0.558293
+        },
+        "v2": {
+          "macro_mae": 0.1974168,
+          "pooled_spearman": 0.556823
+        },
+        "v3": {
+          "macro_mae": 0.1678709,
+          "pooled_spearman": 0.669284
+        }
+      },
+      "observations": 292,
+      "project_mae": {
+        "aoi": {
+          "body_lines": 0.2749197,
+          "combined": 0.1958421,
+          "counts": 0.2176087,
+          "dimensions": 0.2162299,
+          "training_mean": 0.4545679,
+          "v2": 0.3302825,
+          "v3": 0.272461
+        },
+        "argoUML": {
+          "body_lines": 0.1418852,
+          "combined": 0.1235175,
+          "counts": 0.1251113,
+          "dimensions": 0.1310473,
+          "training_mean": 0.2388984,
+          "v2": 0.1423359,
+          "v3": 0.1291244
+        },
+        "diarymanagement": {
+          "body_lines": 0.2466009,
+          "combined": 0.19391,
+          "counts": 0.2126143,
+          "dimensions": 0.1812753,
+          "training_mean": 0.2397584,
+          "v2": 0.1869849,
+          "v3": 0.1800676
+        },
+        "jsweet": {
+          "body_lines": 0.0678633,
+          "combined": 0.0586752,
+          "counts": 0.0548874,
+          "dimensions": 0.0748377,
+          "training_mean": 0.2891845,
+          "v2": 0.1344649,
+          "v3": 0.0999986
+        },
+        "junit4": {
+          "body_lines": 0.2026607,
+          "combined": 0.1531285,
+          "counts": 0.1643948,
+          "dimensions": 0.1494715,
+          "training_mean": 0.2578423,
+          "v2": 0.1930155,
+          "v3": 0.1577027
+        }
+      },
+      "projects": 5,
+      "scope": "file"
+    },
+    "perceived_difficulty": {
+      "language": "java",
+      "models": {
+        "body_lines": {
+          "macro_mae": 0.1912454,
+          "pooled_spearman": 0.578719
+        },
+        "combined": {
+          "against": {
+            "body_lines": {
+              "bootstrap_95": [
+                -0.062499,
+                -0.0219771
+              ],
+              "delta_mae": -0.0422381,
+              "improved": 5,
+              "worsened": 0
+            },
+            "counts": {
+              "bootstrap_95": [
+                -0.0069341,
+                -0.003756
+              ],
+              "delta_mae": -0.0050294,
+              "improved": 5,
+              "worsened": 0
+            },
+            "v2": {
+              "bootstrap_95": [
+                -0.094574,
+                -0.0194213
+              ],
+              "delta_mae": -0.0562034,
+              "improved": 5,
+              "worsened": 0
+            },
+            "v3": {
+              "bootstrap_95": [
+                -0.0591565,
+                -0.0047344
+              ],
+              "delta_mae": -0.0319455,
+              "improved": 5,
+              "worsened": 0
+            }
+          },
+          "macro_mae": 0.1490073,
+          "pooled_spearman": 0.664234,
+          "positive_folds": {
+            "code_lines": 3,
+            "cognitive": 5,
+            "control_flow": 0,
+            "cyclomatic": 0,
+            "duplication": 5,
+            "expressions": 0,
+            "local_data": 4,
+            "max_boolean_operators": 5,
+            "nesting": 0,
+            "parameters": 0,
+            "size": 1
+          },
+          "refit": {
+            "intercept": 0.033364843,
+            "slopes": {
+              "code_lines": 0.000394672,
+              "cognitive": 0.088809739,
+              "control_flow": 0.0,
+              "cyclomatic": 0.0,
+              "duplication": 0.100800689,
+              "expressions": 0.0,
+              "local_data": 0.042618012,
+              "max_boolean_operators": 0.029948148,
+              "nesting": 0.0,
+              "parameters": 0.0,
+              "size": 0.0
+            }
+          }
+        },
+        "counts": {
+          "macro_mae": 0.1540367,
+          "pooled_spearman": 0.659835
+        },
+        "dimensions": {
+          "against": {
+            "body_lines": {
+              "bootstrap_95": [
+                -0.0448902,
+                -0.0055651
+              ],
+              "delta_mae": -0.025429,
+              "improved": 4,
+              "worsened": 1
+            },
+            "counts": {
+              "bootstrap_95": [
+                0.0033405,
+                0.0202189
+              ],
+              "delta_mae": 0.0117797,
+              "improved": 0,
+              "worsened": 5
+            },
+            "v2": {
+              "bootstrap_95": [
+                -0.0678343,
+                -0.0112718
+              ],
+              "delta_mae": -0.0393944,
+              "improved": 5,
+              "worsened": 0
+            },
+            "v3": {
+              "bootstrap_95": [
+                -0.0336879,
+                0.0034151
+              ],
+              "delta_mae": -0.0151364,
+              "improved": 3,
+              "worsened": 2
+            }
+          },
+          "macro_mae": 0.1658163,
+          "pooled_spearman": 0.640809,
+          "positive_folds": {
+            "control_flow": 1,
+            "duplication": 5,
+            "expressions": 4,
+            "local_data": 4,
+            "size": 5
+          },
+          "refit": {
+            "intercept": 0.071680957,
+            "slopes": {
+              "control_flow": 0.0,
+              "duplication": 0.195271752,
+              "expressions": 0.081401266,
+              "local_data": 0.031648128,
+              "size": 0.129768869
+            }
+          }
+        },
+        "training_mean": {
+          "macro_mae": 0.2781245,
+          "pooled_spearman": -0.513317
+        },
+        "v2": {
+          "macro_mae": 0.2052107,
+          "pooled_spearman": 0.487297
+        },
+        "v3": {
+          "macro_mae": 0.1809527,
+          "pooled_spearman": 0.592726
+        }
+      },
+      "observations": 292,
+      "project_mae": {
+        "aoi": {
+          "body_lines": 0.2821476,
+          "combined": 0.2144506,
+          "counts": 0.2231343,
+          "dimensions": 0.24694,
+          "training_mean": 0.4251438,
+          "v2": 0.3327044,
+          "v3": 0.2874937
+        },
+        "argoUML": {
+          "body_lines": 0.1370652,
+          "combined": 0.1317621,
+          "counts": 0.135835,
+          "dimensions": 0.1406033,
+          "training_mean": 0.2111716,
+          "v2": 0.1415311,
+          "v3": 0.1345914
+        },
+        "diarymanagement": {
+          "body_lines": 0.2354715,
+          "combined": 0.1653886,
+          "counts": 0.1691594,
+          "dimensions": 0.1736792,
+          "training_mean": 0.2380944,
+          "v2": 0.1867301,
+          "v3": 0.168289
+        },
+        "jsweet": {
+          "body_lines": 0.1164375,
+          "combined": 0.0852655,
+          "counts": 0.0888483,
+          "dimensions": 0.1132057,
+          "training_mean": 0.2813556,
+          "v2": 0.1820329,
+          "v3": 0.1540073
+        },
+        "junit4": {
+          "body_lines": 0.1851049,
+          "combined": 0.1481695,
+          "counts": 0.1532063,
+          "dimensions": 0.1546535,
+          "training_mean": 0.2348572,
+          "v2": 0.183055,
+          "v3": 0.1603822
+        }
+      },
+      "projects": 5,
+      "scope": "file"
+    },
+    "self_reported_difficulty": {
+      "language": "java",
+      "models": {
+        "body_lines": {
+          "macro_mae": 0.1544784,
+          "pooled_spearman": -0.4806
+        },
+        "combined": {
+          "against": {
+            "body_lines": {
+              "bootstrap_95": [
+                -0.0056245,
+                0.0282645
+              ],
+              "delta_mae": 0.0109317,
+              "improved": 5,
+              "worsened": 5
+            },
+            "counts": {
+              "bootstrap_95": [
+                -0.0036837,
+                0.0296493
+              ],
+              "delta_mae": 0.0113079,
+              "improved": 7,
+              "worsened": 3
+            },
+            "v2": {
+              "bootstrap_95": [
+                8.76e-05,
+                0.0314269
+              ],
+              "delta_mae": 0.0140871,
+              "improved": 5,
+              "worsened": 5
+            },
+            "v3": {
+              "bootstrap_95": [
+                0.0039092,
+                0.0224212
+              ],
+              "delta_mae": 0.0132444,
+              "improved": 2,
+              "worsened": 8
+            }
+          },
+          "macro_mae": 0.1654101,
+          "pooled_spearman": -0.009113,
+          "positive_folds": {
+            "code_lines": 0,
+            "cognitive": 0,
+            "control_flow": 1,
+            "cyclomatic": 0,
+            "duplication": 10,
+            "expressions": 9,
+            "local_data": 0,
+            "max_boolean_operators": 4,
+            "nesting": 8,
+            "parameters": 9,
+            "size": 0
+          },
+          "refit": {
+            "intercept": 0.201493971,
+            "slopes": {
+              "code_lines": 0.0,
+              "cognitive": 0.0,
+              "control_flow": 0.0,
+              "cyclomatic": 0.0,
+              "duplication": 0.175834512,
+              "expressions": 0.063475055,
+              "local_data": 0.0,
+              "max_boolean_operators": 0.0,
+              "nesting": 0.024400123,
+              "parameters": 0.062190105,
+              "size": 0.0
+            }
+          }
+        },
+        "counts": {
+          "macro_mae": 0.1541022,
+          "pooled_spearman": 0.070081
+        },
+        "dimensions": {
+          "against": {
+            "body_lines": {
+              "bootstrap_95": [
+                -0.0107115,
+                0.023634
+              ],
+              "delta_mae": 0.0047796,
+              "improved": 7,
+              "worsened": 3
+            },
+            "counts": {
+              "bootstrap_95": [
+                -0.0143729,
+                0.0288775
+              ],
+              "delta_mae": 0.0051558,
+              "improved": 5,
+              "worsened": 5
+            },
+            "v2": {
+              "bootstrap_95": [
+                -0.0087104,
+                0.0297221
+              ],
+              "delta_mae": 0.007935,
+              "improved": 6,
+              "worsened": 4
+            },
+            "v3": {
+              "bootstrap_95": [
+                -0.0016853,
+                0.0181473
+              ],
+              "delta_mae": 0.0070923,
+              "improved": 5,
+              "worsened": 5
+            }
+          },
+          "macro_mae": 0.159258,
+          "pooled_spearman": 0.024448,
+          "positive_folds": {
+            "control_flow": 10,
+            "duplication": 10,
+            "expressions": 9,
+            "local_data": 0,
+            "size": 0
+          },
+          "refit": {
+            "intercept": 0.22076161,
+            "slopes": {
+              "control_flow": 0.142186518,
+              "duplication": 0.169042024,
+              "expressions": 0.08868387,
+              "local_data": 0.0,
+              "size": 0.0
+            }
+          }
+        },
+        "training_mean": {
+          "macro_mae": 0.1539136,
+          "pooled_spearman": -0.475807
+        },
+        "v2": {
+          "macro_mae": 0.1513231,
+          "pooled_spearman": 0.00396
+        },
+        "v3": {
+          "macro_mae": 0.1521657,
+          "pooled_spearman": 0.06679
+        }
+      },
+      "observations": 50,
+      "project_mae": {
+        "MyExpenses": {
+          "body_lines": 0.1655556,
+          "combined": 0.1792448,
+          "counts": 0.1398311,
+          "dimensions": 0.1649432,
+          "training_mean": 0.1655556,
+          "v2": 0.1505108,
+          "v3": 0.1482174
+        },
+        "antlr4-master": {
+          "body_lines": 0.1840003,
+          "combined": 0.2314751,
+          "counts": 0.159139,
+          "dimensions": 0.2514561,
+          "training_mean": 0.1840741,
+          "v2": 0.1632203,
+          "v3": 0.204131
+        },
+        "car-report": {
+          "body_lines": 0.0808642,
+          "combined": 0.1316888,
+          "counts": 0.0909047,
+          "dimensions": 0.1198865,
+          "training_mean": 0.0808642,
+          "v2": 0.0830974,
+          "v3": 0.1005035
+        },
+        "hibernate-orm": {
+          "body_lines": 0.1625008,
+          "combined": 0.1378239,
+          "counts": 0.1406335,
+          "dimensions": 0.1507391,
+          "training_mean": 0.1581481,
+          "v2": 0.1381305,
+          "v3": 0.1508643
+        },
+        "k-9": {
+          "body_lines": 0.102716,
+          "combined": 0.129071,
+          "counts": 0.1384467,
+          "dimensions": 0.1004882,
+          "training_mean": 0.102716,
+          "v2": 0.1184703,
+          "v3": 0.1048679
+        },
+        "opencms-core": {
+          "body_lines": 0.1764948,
+          "combined": 0.1756283,
+          "counts": 0.1845721,
+          "dimensions": 0.1741119,
+          "training_mean": 0.1754321,
+          "v2": 0.1846514,
+          "v3": 0.167918
+        },
+        "phoenix": {
+          "body_lines": 0.2532099,
+          "combined": 0.2402735,
+          "counts": 0.2414584,
+          "dimensions": 0.2422139,
+          "training_mean": 0.2532099,
+          "v2": 0.2451465,
+          "v3": 0.2357289
+        },
+        "pom": {
+          "body_lines": 0.120677,
+          "combined": 0.160274,
+          "counts": 0.1627548,
+          "dimensions": 0.1378532,
+          "training_mean": 0.1203704,
+          "v2": 0.1470219,
+          "v3": 0.1388362
+        },
+        "spring-batch": {
+          "body_lines": 0.107284,
+          "combined": 0.0870284,
+          "counts": 0.0891725,
+          "dimensions": 0.0752017,
+          "training_mean": 0.107284,
+          "v2": 0.0918703,
+          "v3": 0.0859741
+        },
+        "weka-dev": {
+          "body_lines": 0.1914815,
+          "combined": 0.1815935,
+          "counts": 0.1941095,
+          "dimensions": 0.1756863,
+          "training_mean": 0.1914815,
+          "v2": 0.1911112,
+          "v3": 0.1846156
+        }
+      },
+      "projects": 10,
+      "scope": "method"
+    },
+    "split_class": {
+      "language": "java",
+      "models": {
+        "body_lines": {
+          "macro_mae": 0.1748662,
+          "pooled_spearman": 0.635311
+        },
+        "combined": {
+          "against": {
+            "body_lines": {
+              "bootstrap_95": [
+                -0.071602,
+                -0.0281192
+              ],
+              "delta_mae": -0.0486702,
+              "improved": 5,
+              "worsened": 0
+            },
+            "counts": {
+              "bootstrap_95": [
+                -0.0322095,
+                -0.007407
+              ],
+              "delta_mae": -0.0213322,
+              "improved": 4,
+              "worsened": 1
+            },
+            "v2": {
+              "bootstrap_95": [
+                -0.1064659,
+                -0.0230001
+              ],
+              "delta_mae": -0.0611927,
+              "improved": 5,
+              "worsened": 0
+            },
+            "v3": {
+              "bootstrap_95": [
+                -0.0644348,
+                -0.0041182
+              ],
+              "delta_mae": -0.0318976,
+              "improved": 5,
+              "worsened": 0
+            }
+          },
+          "macro_mae": 0.1261959,
+          "pooled_spearman": 0.707934,
+          "positive_folds": {
+            "code_lines": 2,
+            "cognitive": 5,
+            "control_flow": 1,
+            "cyclomatic": 0,
+            "duplication": 5,
+            "expressions": 0,
+            "local_data": 4,
+            "max_boolean_operators": 4,
+            "nesting": 1,
+            "parameters": 0,
+            "size": 5
+          },
+          "refit": {
+            "intercept": -0.031541932,
+            "slopes": {
+              "code_lines": 0.0,
+              "cognitive": 0.062855852,
+              "control_flow": 0.0,
+              "cyclomatic": 0.0,
+              "duplication": 0.2326762,
+              "expressions": 0.0,
+              "local_data": 0.054951561,
+              "max_boolean_operators": 0.00951279,
+              "nesting": 0.0,
+              "parameters": 0.0,
+              "size": 0.064412476
+            }
+          }
+        },
+        "counts": {
+          "macro_mae": 0.1475281,
+          "pooled_spearman": 0.68199
+        },
+        "dimensions": {
+          "against": {
+            "body_lines": {
+              "bootstrap_95": [
+                -0.0672454,
+                -0.0276995
+              ],
+              "delta_mae": -0.0480067,
+              "improved": 5,
+              "worsened": 0
+            },
+            "counts": {
+              "bootstrap_95": [
+                -0.0322214,
+                -0.0056284
+              ],
+              "delta_mae": -0.0206687,
+              "improved": 4,
+              "worsened": 1
+            },
+            "v2": {
+              "bootstrap_95": [
+                -0.0957739,
+                -0.0277122
+              ],
+              "delta_mae": -0.0605291,
+              "improved": 5,
+              "worsened": 0
+            },
+            "v3": {
+              "bootstrap_95": [
+                -0.0550076,
+                -0.0090299
+              ],
+              "delta_mae": -0.031234,
+              "improved": 5,
+              "worsened": 0
+            }
+          },
+          "macro_mae": 0.1268595,
+          "pooled_spearman": 0.702809,
+          "positive_folds": {
+            "control_flow": 2,
+            "duplication": 5,
+            "expressions": 4,
+            "local_data": 5,
+            "size": 5
+          },
+          "refit": {
+            "intercept": -0.006377982,
+            "slopes": {
+              "control_flow": 0.000131894,
+              "duplication": 0.292833086,
+              "expressions": 0.027993452,
+              "local_data": 0.046689336,
+              "size": 0.173532477
+            }
+          }
+        },
+        "training_mean": {
+          "macro_mae": 0.2902234,
+          "pooled_spearman": -0.518126
+        },
+        "v2": {
+          "macro_mae": 0.1873886,
+          "pooled_spearman": 0.54743
+        },
+        "v3": {
+          "macro_mae": 0.1580935,
+          "pooled_spearman": 0.643657
+        }
+      },
+      "observations": 292,
+      "project_mae": {
+        "aoi": {
+          "body_lines": 0.3017966,
+          "combined": 0.2096133,
+          "counts": 0.2486065,
+          "dimensions": 0.2255493,
+          "training_mean": 0.4629638,
+          "v2": 0.3514005,
+          "v3": 0.2975045
+        },
+        "argoUML": {
+          "body_lines": 0.1495406,
+          "combined": 0.1207767,
+          "counts": 0.1421789,
+          "dimensions": 0.1231687,
+          "training_mean": 0.2306033,
+          "v2": 0.1380957,
+          "v3": 0.1278239
+        },
+        "diarymanagement": {
+          "body_lines": 0.1803486,
+          "combined": 0.1276524,
+          "counts": 0.1552355,
+          "dimensions": 0.1175785,
+          "training_mean": 0.2548924,
+          "v2": 0.150807,
+          "v3": 0.1283753
+        },
+        "jsweet": {
+          "body_lines": 0.0644106,
+          "combined": 0.0446986,
+          "counts": 0.0407151,
+          "dimensions": 0.0479587,
+          "training_mean": 0.2626082,
+          "v2": 0.1343477,
+          "v3": 0.1024762
+        },
+        "junit4": {
+          "body_lines": 0.1782345,
+          "combined": 0.1282387,
+          "counts": 0.1509046,
+          "dimensions": 0.1200422,
+          "training_mean": 0.240049,
+          "v2": 0.1622922,
+          "v3": 0.1342877
+        }
+      },
+      "projects": 5,
+      "scope": "file"
+    },
+    "verification_error": {
+      "language": "java",
+      "models": {
+        "body_lines": {
+          "macro_mae": 0.1392287,
+          "pooled_spearman": -0.379264
+        },
+        "combined": {
+          "against": {
+            "body_lines": {
+              "bootstrap_95": [
+                -0.0226219,
+                0.0184009
+              ],
+              "delta_mae": -0.001148,
+              "improved": 3,
+              "worsened": 7
+            },
+            "counts": {
+              "bootstrap_95": [
+                0.0005944,
+                0.0163128
+              ],
+              "delta_mae": 0.0069734,
+              "improved": 4,
+              "worsened": 5
+            },
+            "v2": {
+              "bootstrap_95": [
+                -0.0058578,
+                0.0142289
+              ],
+              "delta_mae": 0.0043334,
+              "improved": 3,
+              "worsened": 7
+            },
+            "v3": {
+              "bootstrap_95": [
+                -0.0181028,
+                0.0149388
+              ],
+              "delta_mae": -0.0015576,
+              "improved": 4,
+              "worsened": 6
+            }
+          },
+          "macro_mae": 0.1380807,
+          "pooled_spearman": 0.264418,
+          "positive_folds": {
+            "code_lines": 0,
+            "cognitive": 0,
+            "control_flow": 0,
+            "cyclomatic": 0,
+            "duplication": 8,
+            "expressions": 6,
+            "local_data": 0,
+            "max_boolean_operators": 1,
+            "nesting": 10,
+            "parameters": 9,
+            "size": 0
+          },
+          "refit": {
+            "intercept": 0.426647199,
+            "slopes": {
+              "code_lines": 0.0,
+              "cognitive": 0.0,
+              "control_flow": 0.0,
+              "cyclomatic": 0.0,
+              "duplication": 0.036944914,
+              "expressions": 0.025915,
+              "local_data": 0.0,
+              "max_boolean_operators": 0.0,
+              "nesting": 0.100089075,
+              "parameters": 0.047669682,
+              "size": 0.0
+            }
+          }
+        },
+        "counts": {
+          "macro_mae": 0.1311073,
+          "pooled_spearman": 0.342891
+        },
+        "dimensions": {
+          "against": {
+            "body_lines": {
+              "bootstrap_95": [
+                -0.0152744,
+                0.0155369
+              ],
+              "delta_mae": 0.0002223,
+              "improved": 6,
+              "worsened": 4
+            },
+            "counts": {
+              "bootstrap_95": [
+                -0.0046198,
+                0.023852
+              ],
+              "delta_mae": 0.0083436,
+              "improved": 5,
+              "worsened": 5
+            },
+            "v2": {
+              "bootstrap_95": [
+                -0.003395,
+                0.0184917
+              ],
+              "delta_mae": 0.0057037,
+              "improved": 5,
+              "worsened": 5
+            },
+            "v3": {
+              "bootstrap_95": [
+                -0.0093586,
+                0.0094224
+              ],
+              "delta_mae": -0.0001873,
+              "improved": 6,
+              "worsened": 4
+            }
+          },
+          "macro_mae": 0.139451,
+          "pooled_spearman": 0.152414,
+          "positive_folds": {
+            "control_flow": 10,
+            "duplication": 8,
+            "expressions": 9,
+            "local_data": 0,
+            "size": 0
+          },
+          "refit": {
+            "intercept": 0.440324702,
+            "slopes": {
+              "control_flow": 0.349544915,
+              "duplication": 0.040948861,
+              "expressions": 0.048689586,
+              "local_data": 0.0,
+              "size": 0.0
+            }
+          }
+        },
+        "training_mean": {
+          "macro_mae": 0.1391934,
+          "pooled_spearman": -0.376793
+        },
+        "v2": {
+          "macro_mae": 0.1337473,
+          "pooled_spearman": 0.297997
+        },
+        "v3": {
+          "macro_mae": 0.1396383,
+          "pooled_spearman": 0.142428
+        }
+      },
+      "observations": 50,
+      "project_mae": {
+        "MyExpenses": {
+          "body_lines": 0.1325309,
+          "combined": 0.0599417,
+          "counts": 0.0570511,
+          "dimensions": 0.089257,
+          "training_mean": 0.1325309,
+          "v2": 0.0912937,
+          "v3": 0.106213
+        },
+        "antlr4-master": {
+          "body_lines": 0.1704733,
+          "combined": 0.1756964,
+          "counts": 0.1326973,
+          "dimensions": 0.1991952,
+          "training_mean": 0.1704733,
+          "v2": 0.1442247,
+          "v3": 0.2060866
+        },
+        "car-report": {
+          "body_lines": 0.1262346,
+          "combined": 0.12941,
+          "counts": 0.1144094,
+          "dimensions": 0.1179451,
+          "training_mean": 0.1262346,
+          "v2": 0.1053235,
+          "v3": 0.1233182
+        },
+        "hibernate-orm": {
+          "body_lines": 0.1601679,
+          "combined": 0.1207884,
+          "counts": 0.1166698,
+          "dimensions": 0.1328221,
+          "training_mean": 0.1598148,
+          "v2": 0.1306144,
+          "v3": 0.1537101
+        },
+        "k-9": {
+          "body_lines": 0.0669753,
+          "combined": 0.0761457,
+          "counts": 0.0787023,
+          "dimensions": 0.0594619,
+          "training_mean": 0.0669753,
+          "v2": 0.07203,
+          "v3": 0.064343
+        },
+        "opencms-core": {
+          "body_lines": 0.1858642,
+          "combined": 0.185984,
+          "counts": 0.185984,
+          "dimensions": 0.182059,
+          "training_mean": 0.1858642,
+          "v2": 0.1841779,
+          "v3": 0.1763845
+        },
+        "phoenix": {
+          "body_lines": 0.2127366,
+          "combined": 0.2202526,
+          "counts": 0.2204119,
+          "dimensions": 0.2259562,
+          "training_mean": 0.2127366,
+          "v2": 0.2143313,
+          "v3": 0.2113333
+        },
+        "pom": {
+          "body_lines": 0.0526132,
+          "combined": 0.1016036,
+          "counts": 0.1023245,
+          "dimensions": 0.0937131,
+          "training_mean": 0.0526132,
+          "v2": 0.090508,
+          "v3": 0.0756003
+        },
+        "spring-batch": {
+          "body_lines": 0.1275926,
+          "combined": 0.1693084,
+          "counts": 0.160628,
+          "dimensions": 0.1537053,
+          "training_mean": 0.1275926,
+          "v2": 0.1591679,
+          "v3": 0.1254792
+        },
+        "weka-dev": {
+          "body_lines": 0.1570988,
+          "combined": 0.1416761,
+          "counts": 0.142195,
+          "dimensions": 0.1403949,
+          "training_mean": 0.1570988,
+          "v2": 0.1458013,
+          "v3": 0.1539148
+        }
+      },
+      "projects": 10,
+      "scope": "method"
+    }
+  },
+  "ridge": 0.01,
+  "seed": 437
+}

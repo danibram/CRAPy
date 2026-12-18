@@ -1,0 +1,477 @@
+mod cohesion;
+mod coverage;
+mod dimensions;
+pub use dimensions::Dimension;
+mod engine;
+mod experimental;
+pub use experimental::Experimental;
+mod graph;
+mod health;
+mod scoring;
+mod syntax;
+pub use scoring::{Contribution, Estimate, HealthModel};
+
+use big_code_analysis::FuncSpace;
+use coverage::Reports as CoverageReports;
+pub use engine::scan as measure_source;
+use ignore::WalkBuilder;
+use serde::{Deserialize, Serialize};
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::{Path, PathBuf};
+
+#[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct LengthWarning {
+    pub code_lines: usize,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub min_cyclomatic: Option<usize>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub min_cognitive: Option<usize>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub min_nesting: Option<usize>,
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Policy {
+    pub cyclomatic: usize,
+    pub cognitive: usize,
+    pub parameters: usize,
+    pub code_lines: usize,
+    pub nesting: usize,
+    pub max_boolean_operators: usize,
+    pub identical_branches: usize,
+    pub exits: Option<usize>,
+    pub fan_out: Option<usize>,
+    pub min_maintainability: Option<u32>,
+    pub max_crap: Option<u32>,
+    pub max_halstead_volume: Option<u32>,
+    pub max_halstead_difficulty: Option<u32>,
+    pub clone_min_tokens: usize,
+    pub review_clones: bool,
+    pub review_cycles: bool,
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub warn: BTreeMap<String, usize>,
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub length_warnings: BTreeMap<String, LengthWarning>,
+}
+
+impl Default for Policy {
+    fn default() -> Self {
+        Self {
+            cyclomatic: 10,
+            cognitive: 15,
+            parameters: 5,
+            code_lines: 60,
+            nesting: 4,
+            max_boolean_operators: 3,
+            identical_branches: 0,
+            exits: None,
+            fan_out: None,
+            min_maintainability: None,
+            max_crap: None,
+            max_halstead_volume: None,
+            max_halstead_difficulty: None,
+            clone_min_tokens: 40,
+            review_clones: false,
+            review_cycles: false,
+            warn: BTreeMap::new(),
+            length_warnings: BTreeMap::new(),
+        }
+    }
+}
+
+#[derive(Default, Debug, Serialize)]
+pub struct Function {
+    pub verdict: &'static str,
+    #[serde(serialize_with = "serialize_health")]
+    pub structural_health: f64,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub health_points_lost: Vec<Contribution>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub health_dimensions: Vec<Dimension>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub applied_health_model: Option<&'static str>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub estimates: Vec<Estimate>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub experimental: Option<Experimental>,
+    pub smells: Vec<&'static str>,
+    pub identical_branches: usize,
+    pub identical_branch_lines: Vec<usize>,
+    pub max_boolean_line: Option<usize>,
+    pub name: String,
+    pub line: usize,
+    pub end: usize,
+    pub cyclomatic: usize,
+    pub cyclomatic_modified: usize,
+    pub cognitive: usize,
+    pub parameters: usize,
+    pub exits: usize,
+    pub max_boolean_operators: usize,
+    pub code_lines: usize,
+    pub nesting: usize,
+    pub calls: usize,
+    pub fan_out: usize,
+    pub tokens: usize,
+    pub maintainability: Option<f64>,
+    pub halstead_volume: Option<f64>,
+    pub halstead_effort: Option<f64>,
+    pub halstead_difficulty: Option<f64>,
+    pub line_coverage: Option<f64>,
+    pub statement_coverage: Option<f64>,
+    pub crap: Option<f64>,
+    #[serde(skip)]
+    fingerprint: Option<String>,
+}
+
+fn serialize_health<S: serde::Serializer>(value: &f64, serializer: S) -> Result<S::Ok, S::Error> {
+    if value.fract() == 0.0 {
+        serializer.serialize_u8(*value as u8)
+    } else {
+        serializer.serialize_f64(*value)
+    }
+}
+
+impl Function {
+    pub fn body_fingerprint(&self) -> Option<&str> {
+        self.fingerprint.as_deref()
+    }
+
+    fn evidence_line(&self, metric: &str) -> usize {
+        match metric {
+            "max_boolean_operators" => self.max_boolean_line,
+            "identical_branches" => self.identical_branch_lines.first().copied(),
+            _ => None,
+        }
+        .unwrap_or(self.line)
+    }
+}
+
+#[derive(Debug, Serialize)]
+pub struct FileReport {
+    pub path: String,
+    pub language: String,
+    pub engine: &'static str,
+    pub grammar_version: &'static str,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub syntax_adaptations: Vec<&'static str>,
+    pub lines: usize,
+    pub imports: BTreeSet<String>,
+    pub cohesion: Vec<cohesion::Cohesion>,
+    pub todo_comments: usize,
+    pub functions: Vec<Function>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub estimates: Vec<Estimate>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub bca: Option<FuncSpace>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub objective_estimates: Vec<Estimate>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct Finding {
+    pub file: String,
+    pub line: usize,
+    pub function: String,
+    pub metric: &'static str,
+    pub value: f64,
+    pub bound: &'static str,
+    pub limit: f64,
+}
+
+#[derive(Default, Debug, Serialize)]
+pub struct Summary {
+    pub languages: BTreeMap<String, usize>,
+    pub files: usize,
+    pub functions: usize,
+    pub lines: usize,
+    pub todo_comments: usize,
+    pub functions_with_coverage: usize,
+    pub duplicate_functions: Option<usize>,
+    pub flagged_functions: usize,
+    pub distributions: BTreeMap<&'static str, Distribution>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct Distribution {
+    pub measured: usize,
+    pub mean: f64,
+    pub p95: f64,
+    pub min: f64,
+    pub max: f64,
+}
+
+#[derive(Debug, Serialize)]
+pub struct Report {
+    pub engine: &'static str,
+    pub health_model: &'static str,
+    pub version: &'static str,
+    pub verdict: &'static str,
+    pub policy: Policy,
+    pub summary: Summary,
+    pub findings: Vec<Finding>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub warnings: Vec<Finding>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub clones: Vec<Vec<String>>,
+    #[serde(skip_serializing_if = "graph::Modules::is_empty")]
+    pub modules: graph::Modules,
+    pub errors: Vec<String>,
+    pub files: Vec<FileReport>,
+}
+
+impl Report {
+    pub fn with_context(mut self) -> Self {
+        self.modules = graph::analyze(&self.files);
+        self.clones = clone_groups(&self.files, &self.policy);
+        self.summary.duplicate_functions = Some(self.clones.iter().map(Vec::len).sum());
+        self
+    }
+
+    pub fn exit_code(&self) -> u8 {
+        match self.verdict {
+            "continue" => 0,
+            "review" => 1,
+            _ => 2,
+        }
+    }
+}
+
+fn distribution(mut values: Vec<f64>) -> Option<Distribution> {
+    values.sort_by(f64::total_cmp);
+    let measured = values.len();
+    let max = *values.last()?;
+    Some(Distribution {
+        measured,
+        min: values[0],
+        mean: values.iter().sum::<f64>() / measured as f64,
+        p95: values[(measured * 95).div_ceil(100) - 1],
+        max,
+    })
+}
+
+fn summarize(files: &[FileReport]) -> Summary {
+    let mut s = Summary {
+        files: files.len(),
+        ..Default::default()
+    };
+    for f in files {
+        *s.languages.entry(f.language.clone()).or_default() += 1;
+        s.lines += f.lines;
+        s.todo_comments += f.todo_comments;
+    }
+    let functions = files.iter().flat_map(|f| &f.functions).collect::<Vec<_>>();
+    s.functions = functions.len();
+    s.functions_with_coverage = functions.iter().filter(|f| f.crap.is_some()).count();
+    macro_rules! metric {
+        ($name:ident, $get:expr) => {
+            if let Some(stats) = distribution(functions.iter().filter_map($get).collect()) {
+                s.distributions.insert(stringify!($name), stats);
+            }
+        };
+    }
+    macro_rules! counts {
+        ($($name:ident),*) => { $(metric!($name,|f| Some(f.$name as f64));)* };
+    }
+    counts!(
+        cyclomatic,
+        cyclomatic_modified,
+        cognitive,
+        parameters,
+        code_lines,
+        nesting,
+        max_boolean_operators,
+        identical_branches,
+        exits,
+        calls,
+        fan_out,
+        tokens
+    );
+    metric!(structural_health, |f| Some(f.structural_health));
+    metric!(maintainability, |f| f.maintainability);
+    metric!(line_coverage, |f| f.line_coverage);
+    metric!(statement_coverage, |f| f.statement_coverage);
+    metric!(halstead_volume, |f| f.halstead_volume);
+    metric!(halstead_effort, |f| f.halstead_effort);
+    metric!(halstead_difficulty, |f| f.halstead_difficulty);
+    metric!(crap, |f| f.crap);
+    s
+}
+
+fn clone_groups(files: &[FileReport], p: &Policy) -> Vec<Vec<String>> {
+    let mut clones = BTreeMap::<_, Vec<_>>::new();
+    for file in files {
+        for f in &file.functions {
+            let at = format!("{}:{} {}", file.path, f.line, f.name);
+            if f.tokens >= p.clone_min_tokens
+                && let Some(hash) = &f.fingerprint
+            {
+                clones.entry((&file.language, hash)).or_default().push(at);
+            }
+        }
+    }
+    clones.into_values().filter(|v| v.len() > 1).collect()
+}
+
+fn evaluate(report: &mut Report, model: HealthModel) {
+    let mut flagged = 0;
+    for file in &mut report.files {
+        health::score_file(file, &report.policy, model);
+        let length = report
+            .policy
+            .length_warnings
+            .get(match file.language.as_str() {
+                "tsx" => "typescript",
+                language => language,
+            });
+        for f in &mut file.functions {
+            let before = report.findings.len();
+            health::evaluate(
+                f,
+                &report.policy,
+                length,
+                &file.path,
+                &mut report.findings,
+                &mut report.warnings,
+                &mut report.errors,
+            );
+            flagged += usize::from(report.findings.len() > before);
+        }
+    }
+    report.summary = summarize(&report.files);
+    report.summary.flagged_functions = flagged;
+    if report.summary.functions == 0 {
+        report.errors.push("No supported functions found".into());
+    }
+    report.verdict = health::verdict(!report.errors.is_empty(), !report.findings.is_empty());
+}
+
+fn discover(root: &Path, errors: &mut Vec<String>) -> Vec<PathBuf> {
+    let mut paths = Vec::new();
+    let walker = WalkBuilder::new(root)
+        .require_git(false)
+        .git_global(false)
+        .git_exclude(false)
+        .parents(false)
+        .filter_entry(|e| {
+            e.depth() == 0
+                || !matches!(
+                    e.file_name().to_str(),
+                    Some(
+                        "node_modules"
+                            | "target"
+                            | "dist"
+                            | "build"
+                            | "coverage"
+                            | "vendor"
+                            | "__pycache__"
+                    )
+                )
+        })
+        .build();
+    for entry in walker {
+        match entry {
+            Err(e) => errors.push(e.to_string()),
+            Ok(e) if e.file_type().is_some_and(|t| t.is_file()) && engine::supported(e.path()) => {
+                paths.push(e.into_path())
+            }
+            _ => {}
+        }
+    }
+    paths.sort();
+    paths
+}
+
+fn scan_sources(
+    root: &Path,
+    paths: Vec<PathBuf>,
+    coverage: &mut CoverageReports,
+    errors: &mut Vec<String>,
+) -> Vec<FileReport> {
+    let directory = root.is_dir();
+    let mut files = Vec::new();
+    for path in paths {
+        let display = if directory {
+            path.strip_prefix(root).unwrap_or(&path)
+        } else {
+            &path
+        };
+        let name = display.to_string_lossy().to_string();
+        let scanned = std::fs::read_to_string(&path)
+            .map_err(|e| e.to_string())
+            .and_then(|code| {
+                std::panic::catch_unwind(|| engine::scan(&name, &code))
+                    .map_err(|_| "Analyzer failed while processing source".to_string())?
+            });
+        match scanned {
+            Ok(mut file) => {
+                if let Err(e) = coverage.apply(&path, &mut file) {
+                    errors.push(format!("{name}: {e}"));
+                }
+                files.push(file)
+            }
+            Err(e) => errors.push(format!("{name}: {e}")),
+        }
+    }
+    files
+}
+
+pub fn analyze(
+    root: &Path,
+    policy: Policy,
+    coverage_path: Option<&Path>,
+) -> Result<Report, String> {
+    analyze_with_model(root, policy, coverage_path, HealthModel::default())
+}
+
+pub fn analyze_with_model(
+    root: &Path,
+    policy: Policy,
+    coverage_path: Option<&Path>,
+    model: HealthModel,
+) -> Result<Report, String> {
+    let paths = coverage_path
+        .into_iter()
+        .map(Path::to_path_buf)
+        .collect::<Vec<_>>();
+    analyze_with_coverages(root, policy, &paths, model)
+}
+
+pub fn analyze_with_coverages(
+    root: &Path,
+    policy: Policy,
+    coverage_paths: &[PathBuf],
+    model: HealthModel,
+) -> Result<Report, String> {
+    if policy.review_clones || policy.review_cycles {
+        return Err("Project-wide clone and cycle checks are advisory. Remove review_clones and review_cycles from the policy.".into());
+    }
+    if policy.clone_min_tokens == 0 || policy.min_maintainability.is_some_and(|v| v > 100) {
+        return Err(
+            "clone_min_tokens must be positive and min_maintainability cannot exceed 100".into(),
+        );
+    }
+    health::validate_warnings(&policy)?;
+    let mut errors = Vec::new();
+    let paths = discover(root, &mut errors);
+    let mut coverage = CoverageReports::read(coverage_paths, &paths)?;
+    let files = scan_sources(root, paths, &mut coverage, &mut errors);
+    errors.extend(coverage.errors());
+    let mut report = Report {
+        engine: engine::ENGINE,
+        health_model: model.id(),
+        version: env!("CARGO_PKG_VERSION"),
+        verdict: "unverified",
+        policy,
+        summary: Summary::default(),
+        findings: vec![],
+        warnings: vec![],
+        clones: vec![],
+        modules: graph::Modules::default(),
+        errors,
+        files,
+    };
+    evaluate(&mut report, model);
+    Ok(report)
+}

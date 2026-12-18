@@ -1,0 +1,1747 @@
+{
+  "analyzer": {
+    "engine": "big-code-analysis 2.6.0",
+    "grammar": "0.25.0",
+    "language": "python",
+    "policy": {
+      "clone_min_tokens": 40,
+      "code_lines": 60,
+      "cognitive": 15,
+      "cyclomatic": 10,
+      "exits": null,
+      "fan_out": null,
+      "identical_branches": 0,
+      "max_boolean_operators": 3,
+      "max_crap": null,
+      "max_halstead_difficulty": null,
+      "max_halstead_volume": null,
+      "min_maintainability": null,
+      "nesting": 4,
+      "parameters": 5,
+      "review_clones": false,
+      "review_cycles": false
+    },
+    "version": "0.2.0"
+  },
+  "cases": [
+    {
+      "after": {
+        "code_lines": 7,
+        "experimental": {
+          "boolean_operators": 0,
+          "cognitive_density": 0.428571,
+          "control_kind_entropy_bits": -0.0,
+          "local_dependency_edges": 0,
+          "local_duplicate_statements": 0,
+          "local_reads": 3,
+          "local_reassignments": 0,
+          "max_expression_operators": 1,
+          "max_live_variables": 3,
+          "max_variable_lifetime_tokens": 18,
+          "max_variable_span_tokens": 18,
+          "nesting_area": 25,
+          "npath": 8,
+          "simple_statements": 4,
+          "tracked_variables": 3
+        },
+        "functions": [
+          "guarded"
+        ],
+        "sha256": "a42e7d0352b9e8e947940004b4addefb84117e0bd114f60f16ae17cb39463bfa",
+        "tokens": 29,
+        "v1": {
+          "task_loss": 0.0,
+          "worst_health": 100
+        },
+        "v2": {
+          "task_loss": 26.981504,
+          "worst_health": 73.018496
+        },
+        "v3": {
+          "task_loss": 21.025368,
+          "worst_health": 78.974632
+        },
+        "v3-language": {
+          "task_loss": 21.013249,
+          "worst_health": 78.986751
+        },
+        "verdict": "continue"
+      },
+      "before": {
+        "code_lines": 7,
+        "experimental": {
+          "boolean_operators": 0,
+          "cognitive_density": 0.857143,
+          "control_kind_entropy_bits": -0.0,
+          "local_dependency_edges": 0,
+          "local_duplicate_statements": 0,
+          "local_reads": 3,
+          "local_reassignments": 0,
+          "max_expression_operators": 1,
+          "max_live_variables": 3,
+          "max_variable_lifetime_tokens": 8,
+          "max_variable_span_tokens": 8,
+          "nesting_area": 48,
+          "npath": 4,
+          "simple_statements": 4,
+          "tracked_variables": 3
+        },
+        "functions": [
+          "nested"
+        ],
+        "sha256": "f79f03280715975a3ccd648408bc6de2ec908f5b57a451f7e288b5709fadedd8",
+        "tokens": 27,
+        "v1": {
+          "task_loss": 0.0,
+          "worst_health": 100
+        },
+        "v2": {
+          "task_loss": 31.239427,
+          "worst_health": 68.760573
+        },
+        "v3": {
+          "task_loss": 23.418911,
+          "worst_health": 76.581089
+        },
+        "v3-language": {
+          "task_loss": 23.67768,
+          "worst_health": 76.32232
+        },
+        "verdict": "continue"
+      },
+      "examples": 20,
+      "expected": "improve",
+      "name": "guard_clauses",
+      "observed": {
+        "v1": {
+          "task": "tie",
+          "worst": "tie"
+        },
+        "v2": {
+          "task": "improve",
+          "worst": "improve"
+        },
+        "v3": {
+          "task": "improve",
+          "worst": "improve"
+        },
+        "v3-language": {
+          "task": "improve",
+          "worst": "improve"
+        }
+      }
+    },
+    {
+      "after": {
+        "code_lines": 1,
+        "experimental": {
+          "boolean_operators": 0,
+          "cognitive_density": 0.0,
+          "control_kind_entropy_bits": 0.0,
+          "local_dependency_edges": 0,
+          "local_duplicate_statements": 0,
+          "local_reads": 1,
+          "local_reassignments": 0,
+          "max_expression_operators": 0,
+          "max_live_variables": 1,
+          "max_variable_lifetime_tokens": 2,
+          "max_variable_span_tokens": 2,
+          "nesting_area": 0,
+          "npath": 1,
+          "simple_statements": 1,
+          "tracked_variables": 1
+        },
+        "functions": [
+          "canonical"
+        ],
+        "sha256": "d420397c081a1a802add8dceda61e7c75704b50017446a2aeaa5e3c9bf5f6205",
+        "tokens": 10,
+        "v1": {
+          "task_loss": 0.0,
+          "worst_health": 100
+        },
+        "v2": {
+          "task_loss": 5.795927,
+          "worst_health": 94.204073
+        },
+        "v3": {
+          "task_loss": 2.791041,
+          "worst_health": 97.208959
+        },
+        "v3-language": {
+          "task_loss": 2.05978,
+          "worst_health": 97.94022
+        },
+        "verdict": "continue"
+      },
+      "before": {
+        "code_lines": 4,
+        "experimental": {
+          "boolean_operators": 0,
+          "cognitive_density": 0.5,
+          "control_kind_entropy_bits": -0.0,
+          "local_dependency_edges": 0,
+          "local_duplicate_statements": 1,
+          "local_reads": 3,
+          "local_reassignments": 0,
+          "max_expression_operators": 0,
+          "max_live_variables": 1,
+          "max_variable_lifetime_tokens": 24,
+          "max_variable_span_tokens": 12,
+          "nesting_area": 32,
+          "npath": 2,
+          "simple_statements": 2,
+          "tracked_variables": 1
+        },
+        "functions": [
+          "redundant_region"
+        ],
+        "sha256": "3a78f9440b33957f0ef78fdbcc112aa74f3f4c303193c6e3856dbaf197f23ff9",
+        "tokens": 32,
+        "v1": {
+          "task_loss": 15.0,
+          "worst_health": 85
+        },
+        "v2": {
+          "task_loss": 27.972147,
+          "worst_health": 72.027853
+        },
+        "v3": {
+          "task_loss": 25.094322,
+          "worst_health": 74.905678
+        },
+        "v3-language": {
+          "task_loss": 24.95624,
+          "worst_health": 75.04376
+        },
+        "verdict": "review"
+      },
+      "examples": 7,
+      "expected": "improve",
+      "name": "remove_identical_branches",
+      "observed": {
+        "v1": {
+          "task": "improve",
+          "worst": "improve"
+        },
+        "v2": {
+          "task": "improve",
+          "worst": "improve"
+        },
+        "v3": {
+          "task": "improve",
+          "worst": "improve"
+        },
+        "v3-language": {
+          "task": "improve",
+          "worst": "improve"
+        }
+      }
+    },
+    {
+      "after": {
+        "code_lines": 4,
+        "experimental": {
+          "boolean_operators": 0,
+          "cognitive_density": 0.25,
+          "control_kind_entropy_bits": -0.0,
+          "local_dependency_edges": 1,
+          "local_duplicate_statements": 0,
+          "local_reads": 4,
+          "local_reassignments": 0,
+          "max_expression_operators": 0,
+          "max_live_variables": 2,
+          "max_variable_lifetime_tokens": 32,
+          "max_variable_span_tokens": 26,
+          "nesting_area": 16,
+          "npath": 2,
+          "simple_statements": 3,
+          "tracked_variables": 2
+        },
+        "functions": [
+          "region_shared"
+        ],
+        "sha256": "bc564816d78a5ac2145a88fa950d26e3b79ef092fdfe2ede7ba25e1e128664ca",
+        "tokens": 33,
+        "v1": {
+          "task_loss": 0.0,
+          "worst_health": 100
+        },
+        "v2": {
+          "task_loss": 18.608328,
+          "worst_health": 81.391672
+        },
+        "v3": {
+          "task_loss": 14.648639,
+          "worst_health": 85.351361
+        },
+        "v3-language": {
+          "task_loss": 14.257056,
+          "worst_health": 85.742944
+        },
+        "verdict": "continue"
+      },
+      "before": {
+        "code_lines": 5,
+        "experimental": {
+          "boolean_operators": 0,
+          "cognitive_density": 0.2,
+          "control_kind_entropy_bits": -0.0,
+          "local_dependency_edges": 1,
+          "local_duplicate_statements": 1,
+          "local_reads": 5,
+          "local_reassignments": 1,
+          "max_expression_operators": 0,
+          "max_live_variables": 2,
+          "max_variable_lifetime_tokens": 33,
+          "max_variable_span_tokens": 17,
+          "nesting_area": 27,
+          "npath": 2,
+          "simple_statements": 4,
+          "tracked_variables": 2
+        },
+        "functions": [
+          "region_copy"
+        ],
+        "sha256": "25c89502f8fc6b77d44f6de1331d44d589f30044ea4cc345fd62f178efa81494",
+        "tokens": 44,
+        "v1": {
+          "task_loss": 0.0,
+          "worst_health": 100
+        },
+        "v2": {
+          "task_loss": 19.074368,
+          "worst_health": 80.925632
+        },
+        "v3": {
+          "task_loss": 24.532696,
+          "worst_health": 75.467304
+        },
+        "v3-language": {
+          "task_loss": 24.997937,
+          "worst_health": 75.002063
+        },
+        "verdict": "continue"
+      },
+      "examples": 7,
+      "expected": "improve",
+      "name": "share_assignment",
+      "observed": {
+        "v1": {
+          "task": "tie",
+          "worst": "tie"
+        },
+        "v2": {
+          "task": "improve",
+          "worst": "improve"
+        },
+        "v3": {
+          "task": "improve",
+          "worst": "improve"
+        },
+        "v3-language": {
+          "task": "improve",
+          "worst": "improve"
+        }
+      }
+    },
+    {
+      "after": {
+        "code_lines": 1,
+        "experimental": {
+          "boolean_operators": 0,
+          "cognitive_density": 0.0,
+          "control_kind_entropy_bits": 0.0,
+          "local_dependency_edges": 0,
+          "local_duplicate_statements": 0,
+          "local_reads": 2,
+          "local_reassignments": 0,
+          "max_expression_operators": 1,
+          "max_live_variables": 2,
+          "max_variable_lifetime_tokens": 8,
+          "max_variable_span_tokens": 8,
+          "nesting_area": 0,
+          "npath": 1,
+          "simple_statements": 1,
+          "tracked_variables": 2
+        },
+        "functions": [
+          "clamped"
+        ],
+        "sha256": "4781f0a6ea83c2cbe480a47093a0c4b4a55cc036dd562e76acdbf13dc4b04fd0",
+        "tokens": 9,
+        "v1": {
+          "task_loss": 0.0,
+          "worst_health": 100
+        },
+        "v2": {
+          "task_loss": 8.885086,
+          "worst_health": 91.114914
+        },
+        "v3": {
+          "task_loss": 7.933116,
+          "worst_health": 92.066884
+        },
+        "v3-language": {
+          "task_loss": 7.692308,
+          "worst_health": 92.307692
+        },
+        "verdict": "continue"
+      },
+      "before": {
+        "code_lines": 5,
+        "experimental": {
+          "boolean_operators": 0,
+          "cognitive_density": 0.2,
+          "control_kind_entropy_bits": -0.0,
+          "local_dependency_edges": 2,
+          "local_duplicate_statements": 0,
+          "local_reads": 5,
+          "local_reassignments": 2,
+          "max_expression_operators": 1,
+          "max_live_variables": 3,
+          "max_variable_lifetime_tokens": 15,
+          "max_variable_span_tokens": 6,
+          "nesting_area": 8,
+          "npath": 2,
+          "simple_statements": 4,
+          "tracked_variables": 3
+        },
+        "functions": [
+          "mutable"
+        ],
+        "sha256": "56f75019802f19533e42120215701570eb1ea8d11b9c44f482afcb09504d1b30",
+        "tokens": 16,
+        "v1": {
+          "task_loss": 0.0,
+          "worst_health": 100
+        },
+        "v2": {
+          "task_loss": 21.364631,
+          "worst_health": 78.635369
+        },
+        "v3": {
+          "task_loss": 23.01572,
+          "worst_health": 76.98428
+        },
+        "v3-language": {
+          "task_loss": 22.693179,
+          "worst_health": 77.306821
+        },
+        "verdict": "continue"
+      },
+      "examples": 25,
+      "expected": "improve",
+      "name": "remove_reassignment",
+      "observed": {
+        "v1": {
+          "task": "tie",
+          "worst": "tie"
+        },
+        "v2": {
+          "task": "improve",
+          "worst": "improve"
+        },
+        "v3": {
+          "task": "improve",
+          "worst": "improve"
+        },
+        "v3-language": {
+          "task": "improve",
+          "worst": "improve"
+        }
+      }
+    },
+    {
+      "after": {
+        "code_lines": 1,
+        "experimental": {
+          "boolean_operators": 2,
+          "cognitive_density": 1.0,
+          "control_kind_entropy_bits": -0.0,
+          "local_dependency_edges": 0,
+          "local_duplicate_statements": 0,
+          "local_reads": 3,
+          "local_reassignments": 0,
+          "max_expression_operators": 4,
+          "max_live_variables": 3,
+          "max_variable_lifetime_tokens": 8,
+          "max_variable_span_tokens": 8,
+          "nesting_area": 0,
+          "npath": 3,
+          "simple_statements": 1,
+          "tracked_variables": 3
+        },
+        "functions": [
+          "factored_guard"
+        ],
+        "sha256": "8841b614d58e309f8fb41e23d260ab1abb3224555c8c0a57bd34ff22dac5eb4a",
+        "tokens": 10,
+        "v1": {
+          "task_loss": 0.0,
+          "worst_health": 100
+        },
+        "v2": {
+          "task_loss": 25.744648,
+          "worst_health": 74.255352
+        },
+        "v3": {
+          "task_loss": 22.452835,
+          "worst_health": 77.547165
+        },
+        "v3-language": {
+          "task_loss": 22.868626,
+          "worst_health": 77.131374
+        },
+        "verdict": "continue"
+      },
+      "before": {
+        "code_lines": 1,
+        "experimental": {
+          "boolean_operators": 5,
+          "cognitive_density": 3.0,
+          "control_kind_entropy_bits": -0.0,
+          "local_dependency_edges": 0,
+          "local_duplicate_statements": 0,
+          "local_reads": 6,
+          "local_reassignments": 0,
+          "max_expression_operators": 9,
+          "max_live_variables": 3,
+          "max_variable_lifetime_tokens": 21,
+          "max_variable_span_tokens": 12,
+          "nesting_area": 0,
+          "npath": 6,
+          "simple_statements": 1,
+          "tracked_variables": 3
+        },
+        "functions": [
+          "repeated_guard"
+        ],
+        "sha256": "258b846f793a02264bd6f6c82c2ce42fab5cbdeaefeb8436b32dcfb822b53ed2",
+        "tokens": 24,
+        "v1": {
+          "task_loss": 10.0,
+          "worst_health": 90
+        },
+        "v2": {
+          "task_loss": 33.264662,
+          "worst_health": 66.735338
+        },
+        "v3": {
+          "task_loss": 29.678801,
+          "worst_health": 70.321199
+        },
+        "v3-language": {
+          "task_loss": 30.49439,
+          "worst_health": 69.50561
+        },
+        "verdict": "review"
+      },
+      "examples": 50,
+      "expected": "improve",
+      "name": "factor_guard",
+      "observed": {
+        "v1": {
+          "task": "improve",
+          "worst": "improve"
+        },
+        "v2": {
+          "task": "improve",
+          "worst": "improve"
+        },
+        "v3": {
+          "task": "improve",
+          "worst": "improve"
+        },
+        "v3-language": {
+          "task": "improve",
+          "worst": "improve"
+        }
+      }
+    },
+    {
+      "after": {
+        "code_lines": 6,
+        "experimental": {
+          "boolean_operators": 1,
+          "cognitive_density": 0.666667,
+          "control_kind_entropy_bits": 1.584963,
+          "local_dependency_edges": 0,
+          "local_duplicate_statements": 0,
+          "local_reads": 3,
+          "local_reassignments": 1,
+          "max_expression_operators": 4,
+          "max_live_variables": 2,
+          "max_variable_lifetime_tokens": 24,
+          "max_variable_span_tokens": 20,
+          "nesting_area": 32,
+          "npath": 4,
+          "simple_statements": 3,
+          "tracked_variables": 2
+        },
+        "functions": [
+          "flat_total"
+        ],
+        "sha256": "5cdc669c79f8ca36156d3b23b0aab1e184308fa287c47dca7dc33096a427b13a",
+        "tokens": 25,
+        "v1": {
+          "task_loss": 0.0,
+          "worst_health": 100
+        },
+        "v2": {
+          "task_loss": 30.483562,
+          "worst_health": 69.516438
+        },
+        "v3": {
+          "task_loss": 27.760121,
+          "worst_health": 72.239879
+        },
+        "v3-language": {
+          "task_loss": 28.809643,
+          "worst_health": 71.190357
+        },
+        "verdict": "continue"
+      },
+      "before": {
+        "code_lines": 6,
+        "experimental": {
+          "boolean_operators": 0,
+          "cognitive_density": 1.0,
+          "control_kind_entropy_bits": 0.918296,
+          "local_dependency_edges": 0,
+          "local_duplicate_statements": 0,
+          "local_reads": 3,
+          "local_reassignments": 1,
+          "max_expression_operators": 1,
+          "max_live_variables": 2,
+          "max_variable_lifetime_tokens": 22,
+          "max_variable_span_tokens": 18,
+          "nesting_area": 39,
+          "npath": 4,
+          "simple_statements": 3,
+          "tracked_variables": 2
+        },
+        "functions": [
+          "piped_total"
+        ],
+        "sha256": "f71f7f9c1cef3a2302db98343b74181008aad83d9a8c1efe0872ee51eb184781",
+        "tokens": 23,
+        "v1": {
+          "task_loss": 0.0,
+          "worst_health": 100
+        },
+        "v2": {
+          "task_loss": 27.949152,
+          "worst_health": 72.050848
+        },
+        "v3": {
+          "task_loss": 22.232445,
+          "worst_health": 77.767555
+        },
+        "v3-language": {
+          "task_loss": 22.831291,
+          "worst_health": 77.168709
+        },
+        "verdict": "continue"
+      },
+      "examples": 781,
+      "expected": "improve",
+      "name": "flatten_loop",
+      "observed": {
+        "v1": {
+          "task": "tie",
+          "worst": "tie"
+        },
+        "v2": {
+          "task": "worsen",
+          "worst": "worsen"
+        },
+        "v3": {
+          "task": "worsen",
+          "worst": "worsen"
+        },
+        "v3-language": {
+          "task": "worsen",
+          "worst": "worsen"
+        }
+      }
+    },
+    {
+      "after": {
+        "code_lines": 2,
+        "experimental": {
+          "boolean_operators": 0,
+          "cognitive_density": 0.0,
+          "control_kind_entropy_bits": 0.0,
+          "local_dependency_edges": 1,
+          "local_duplicate_statements": 0,
+          "local_reads": 5,
+          "local_reassignments": 0,
+          "max_expression_operators": 2,
+          "max_live_variables": 2,
+          "max_variable_lifetime_tokens": 12,
+          "max_variable_span_tokens": 8,
+          "nesting_area": 0,
+          "npath": 1,
+          "simple_statements": 2,
+          "tracked_variables": 2
+        },
+        "functions": [
+          "named_term"
+        ],
+        "sha256": "5c0824635514f09593dd16e136c75130f8f39b657fb0c2cafa62b3ad76b0a67d",
+        "tokens": 13,
+        "v1": {
+          "task_loss": 0.0,
+          "worst_health": 100
+        },
+        "v2": {
+          "task_loss": 7.706827,
+          "worst_health": 92.293173
+        },
+        "v3": {
+          "task_loss": 13.393171,
+          "worst_health": 86.606829
+        },
+        "v3-language": {
+          "task_loss": 13.71563,
+          "worst_health": 86.28437
+        },
+        "verdict": "continue"
+      },
+      "before": {
+        "code_lines": 1,
+        "experimental": {
+          "boolean_operators": 0,
+          "cognitive_density": 0.0,
+          "control_kind_entropy_bits": 0.0,
+          "local_dependency_edges": 0,
+          "local_duplicate_statements": 0,
+          "local_reads": 6,
+          "local_reassignments": 0,
+          "max_expression_operators": 8,
+          "max_live_variables": 1,
+          "max_variable_lifetime_tokens": 23,
+          "max_variable_span_tokens": 7,
+          "nesting_area": 0,
+          "npath": 1,
+          "simple_statements": 1,
+          "tracked_variables": 1
+        },
+        "functions": [
+          "repeated_math"
+        ],
+        "sha256": "e3f0a80598f54a4b0bf705fb8c679cf294b586d224ca456508c2249554bd0733",
+        "tokens": 26,
+        "v1": {
+          "task_loss": 0.0,
+          "worst_health": 100
+        },
+        "v2": {
+          "task_loss": 5.795927,
+          "worst_health": 94.204073
+        },
+        "v3": {
+          "task_loss": 13.614396,
+          "worst_health": 86.385604
+        },
+        "v3-language": {
+          "task_loss": 15.220271,
+          "worst_health": 84.779729
+        },
+        "verdict": "continue"
+      },
+      "examples": 21,
+      "expected": "improve",
+      "name": "name_expression",
+      "observed": {
+        "v1": {
+          "task": "tie",
+          "worst": "tie"
+        },
+        "v2": {
+          "task": "worsen",
+          "worst": "worsen"
+        },
+        "v3": {
+          "task": "improve",
+          "worst": "improve"
+        },
+        "v3-language": {
+          "task": "improve",
+          "worst": "improve"
+        }
+      }
+    },
+    {
+      "after": {
+        "code_lines": 9,
+        "experimental": {
+          "boolean_operators": 0,
+          "cognitive_density": 0.4,
+          "control_kind_entropy_bits": 0.0,
+          "local_dependency_edges": 0,
+          "local_duplicate_statements": 0,
+          "local_reads": 11,
+          "local_reassignments": 0,
+          "max_expression_operators": 3,
+          "max_live_variables": 3,
+          "max_variable_lifetime_tokens": 17,
+          "max_variable_span_tokens": 13,
+          "nesting_area": 29,
+          "npath": 4,
+          "simple_statements": 6,
+          "tracked_variables": 7
+        },
+        "functions": [
+          "combined",
+          "bulk_charge",
+          "route_for"
+        ],
+        "sha256": "e0afa401b35b66d4283b89a242fcd74c0d5da20162a5317f063caa80f1a9675b",
+        "tokens": 51,
+        "v1": {
+          "task_loss": 0.0,
+          "worst_health": 100
+        },
+        "v2": {
+          "task_loss": 54.838992,
+          "worst_health": 76.467951
+        },
+        "v3": {
+          "task_loss": 42.207399,
+          "worst_health": 81.607491
+        },
+        "v3-language": {
+          "task_loss": 41.7696,
+          "worst_health": 80.841622
+        },
+        "verdict": "continue"
+      },
+      "before": {
+        "code_lines": 11,
+        "experimental": {
+          "boolean_operators": 0,
+          "cognitive_density": 0.454545,
+          "control_kind_entropy_bits": -0.0,
+          "local_dependency_edges": 2,
+          "local_duplicate_statements": 0,
+          "local_reads": 9,
+          "local_reassignments": 3,
+          "max_expression_operators": 3,
+          "max_live_variables": 4,
+          "max_variable_lifetime_tokens": 42,
+          "max_variable_span_tokens": 31,
+          "nesting_area": 46,
+          "npath": 6,
+          "simple_statements": 6,
+          "tracked_variables": 5
+        },
+        "functions": [
+          "charge_and_route"
+        ],
+        "sha256": "c0e294456223929624714a0a8db56af367408c609e5be24c416da96b31c57bab",
+        "tokens": 50,
+        "v1": {
+          "task_loss": 0.0,
+          "worst_health": 100
+        },
+        "v2": {
+          "task_loss": 28.607913,
+          "worst_health": 71.392087
+        },
+        "v3": {
+          "task_loss": 29.717775,
+          "worst_health": 70.282225
+        },
+        "v3-language": {
+          "task_loss": 29.737594,
+          "worst_health": 70.262406
+        },
+        "verdict": "continue"
+      },
+      "examples": 360,
+      "expected": "improve",
+      "name": "extract_responsibilities",
+      "observed": {
+        "v1": {
+          "task": "tie",
+          "worst": "tie"
+        },
+        "v2": {
+          "task": "worsen",
+          "worst": "improve"
+        },
+        "v3": {
+          "task": "worsen",
+          "worst": "improve"
+        },
+        "v3-language": {
+          "task": "worsen",
+          "worst": "improve"
+        }
+      }
+    },
+    {
+      "after": {
+        "code_lines": 3,
+        "experimental": {
+          "boolean_operators": 0,
+          "cognitive_density": 0.0,
+          "control_kind_entropy_bits": 0.0,
+          "local_dependency_edges": 0,
+          "local_duplicate_statements": 0,
+          "local_reads": 3,
+          "local_reassignments": 0,
+          "max_expression_operators": 1,
+          "max_live_variables": 1,
+          "max_variable_lifetime_tokens": 4,
+          "max_variable_span_tokens": 4,
+          "nesting_area": 0,
+          "npath": 1,
+          "simple_statements": 3,
+          "tracked_variables": 3
+        },
+        "functions": [
+          "wrapped",
+          "relay",
+          "half"
+        ],
+        "sha256": "0b799bc2d3f2abda64d9ab56f721a00ee60be6080cd7d2145e4795134c8ebaf8",
+        "tokens": 14,
+        "v1": {
+          "task_loss": 0.0,
+          "worst_health": 100
+        },
+        "v2": {
+          "task_loss": 17.38778,
+          "worst_health": 94.204073
+        },
+        "v3": {
+          "task_loss": 12.069217,
+          "worst_health": 93.512866
+        },
+        "v3-language": {
+          "task_loss": 10.75158,
+          "worst_health": 93.36798
+        },
+        "verdict": "continue"
+      },
+      "before": {
+        "code_lines": 1,
+        "experimental": {
+          "boolean_operators": 0,
+          "cognitive_density": 0.0,
+          "control_kind_entropy_bits": 0.0,
+          "local_dependency_edges": 0,
+          "local_duplicate_statements": 0,
+          "local_reads": 1,
+          "local_reassignments": 0,
+          "max_expression_operators": 1,
+          "max_live_variables": 1,
+          "max_variable_lifetime_tokens": 2,
+          "max_variable_span_tokens": 2,
+          "nesting_area": 0,
+          "npath": 1,
+          "simple_statements": 1,
+          "tracked_variables": 1
+        },
+        "functions": [
+          "half"
+        ],
+        "sha256": "c3d7707f2922ecf5bf7ea5ce824780038ab4633ed31c29ff1b9cc67cf6bb248a",
+        "tokens": 4,
+        "v1": {
+          "task_loss": 0.0,
+          "worst_health": 100
+        },
+        "v2": {
+          "task_loss": 5.795927,
+          "worst_health": 94.204073
+        },
+        "v3": {
+          "task_loss": 6.487134,
+          "worst_health": 93.512866
+        },
+        "v3-language": {
+          "task_loss": 6.63202,
+          "worst_health": 93.36798
+        },
+        "verdict": "continue"
+      },
+      "examples": 21,
+      "expected": "worsen",
+      "name": "forwarding_layers",
+      "observed": {
+        "v1": {
+          "task": "tie",
+          "worst": "tie"
+        },
+        "v2": {
+          "task": "worsen",
+          "worst": "tie"
+        },
+        "v3": {
+          "task": "worsen",
+          "worst": "tie"
+        },
+        "v3-language": {
+          "task": "worsen",
+          "worst": "tie"
+        }
+      }
+    },
+    {
+      "after": {
+        "code_lines": 5,
+        "experimental": {
+          "boolean_operators": 0,
+          "cognitive_density": 0.333333,
+          "control_kind_entropy_bits": 0.0,
+          "local_dependency_edges": 0,
+          "local_duplicate_statements": 0,
+          "local_reads": 7,
+          "local_reassignments": 0,
+          "max_expression_operators": 1,
+          "max_live_variables": 2,
+          "max_variable_lifetime_tokens": 10,
+          "max_variable_span_tokens": 8,
+          "nesting_area": 8,
+          "npath": 2,
+          "simple_statements": 4,
+          "tracked_variables": 5
+        },
+        "functions": [
+          "fragmented",
+          "positive",
+          "sub"
+        ],
+        "sha256": "a7446b05d79e78a0e6d7e33c69f12149416f5b3df76b16397279f85c0f45e06d",
+        "tokens": 24,
+        "v1": {
+          "task_loss": 0.0,
+          "worst_health": 100
+        },
+        "v2": {
+          "task_loss": 35.769689,
+          "worst_health": 82.000484
+        },
+        "v3": {
+          "task_loss": 26.654682,
+          "worst_health": 85.631066
+        },
+        "v3-language": {
+          "task_loss": 25.788853,
+          "worst_health": 85.129261
+        },
+        "verdict": "continue"
+      },
+      "before": {
+        "code_lines": 4,
+        "experimental": {
+          "boolean_operators": 0,
+          "cognitive_density": 0.25,
+          "control_kind_entropy_bits": -0.0,
+          "local_dependency_edges": 2,
+          "local_duplicate_statements": 0,
+          "local_reads": 5,
+          "local_reassignments": 0,
+          "max_expression_operators": 1,
+          "max_live_variables": 3,
+          "max_variable_lifetime_tokens": 14,
+          "max_variable_span_tokens": 6,
+          "nesting_area": 8,
+          "npath": 2,
+          "simple_statements": 3,
+          "tracked_variables": 3
+        },
+        "functions": [
+          "absolute_gap"
+        ],
+        "sha256": "be8302be62083d5285b62b0331d3f7b8f5957d1f074b2352472b2da92137d085",
+        "tokens": 15,
+        "v1": {
+          "task_loss": 0.0,
+          "worst_health": 100
+        },
+        "v2": {
+          "task_loss": 20.924667,
+          "worst_health": 79.075333
+        },
+        "v3": {
+          "task_loss": 19.425632,
+          "worst_health": 80.574368
+        },
+        "v3-language": {
+          "task_loss": 19.278136,
+          "worst_health": 80.721864
+        },
+        "verdict": "continue"
+      },
+      "examples": 25,
+      "expected": "worsen",
+      "name": "fragment_gap",
+      "observed": {
+        "v1": {
+          "task": "tie",
+          "worst": "tie"
+        },
+        "v2": {
+          "task": "worsen",
+          "worst": "improve"
+        },
+        "v3": {
+          "task": "worsen",
+          "worst": "improve"
+        },
+        "v3-language": {
+          "task": "worsen",
+          "worst": "improve"
+        }
+      }
+    },
+    {
+      "after": {
+        "code_lines": 4,
+        "experimental": {
+          "boolean_operators": 0,
+          "cognitive_density": 0.5,
+          "control_kind_entropy_bits": -0.0,
+          "local_dependency_edges": 0,
+          "local_duplicate_statements": 1,
+          "local_reads": 3,
+          "local_reassignments": 0,
+          "max_expression_operators": 1,
+          "max_live_variables": 1,
+          "max_variable_lifetime_tokens": 13,
+          "max_variable_span_tokens": 6,
+          "nesting_area": 15,
+          "npath": 2,
+          "simple_statements": 2,
+          "tracked_variables": 1
+        },
+        "functions": [
+          "half_branch"
+        ],
+        "sha256": "abb80697cdaf070ccdb50c65426c890c34f96f91635c2977265c11a752e6d25b",
+        "tokens": 15,
+        "v1": {
+          "task_loss": 15.0,
+          "worst_health": 85
+        },
+        "v2": {
+          "task_loss": 27.972147,
+          "worst_health": 72.027853
+        },
+        "v3": {
+          "task_loss": 27.308258,
+          "worst_health": 72.691742
+        },
+        "v3-language": {
+          "task_loss": 27.670191,
+          "worst_health": 72.329809
+        },
+        "verdict": "review"
+      },
+      "before": {
+        "code_lines": 1,
+        "experimental": {
+          "boolean_operators": 0,
+          "cognitive_density": 0.0,
+          "control_kind_entropy_bits": 0.0,
+          "local_dependency_edges": 0,
+          "local_duplicate_statements": 0,
+          "local_reads": 1,
+          "local_reassignments": 0,
+          "max_expression_operators": 1,
+          "max_live_variables": 1,
+          "max_variable_lifetime_tokens": 2,
+          "max_variable_span_tokens": 2,
+          "nesting_area": 0,
+          "npath": 1,
+          "simple_statements": 1,
+          "tracked_variables": 1
+        },
+        "functions": [
+          "half"
+        ],
+        "sha256": "c3d7707f2922ecf5bf7ea5ce824780038ab4633ed31c29ff1b9cc67cf6bb248a",
+        "tokens": 4,
+        "v1": {
+          "task_loss": 0.0,
+          "worst_health": 100
+        },
+        "v2": {
+          "task_loss": 5.795927,
+          "worst_health": 94.204073
+        },
+        "v3": {
+          "task_loss": 6.487134,
+          "worst_health": 93.512866
+        },
+        "v3-language": {
+          "task_loss": 6.63202,
+          "worst_health": 93.36798
+        },
+        "verdict": "continue"
+      },
+      "examples": 21,
+      "expected": "worsen",
+      "name": "add_identical_branches",
+      "observed": {
+        "v1": {
+          "task": "worsen",
+          "worst": "worsen"
+        },
+        "v2": {
+          "task": "worsen",
+          "worst": "worsen"
+        },
+        "v3": {
+          "task": "worsen",
+          "worst": "worsen"
+        },
+        "v3-language": {
+          "task": "worsen",
+          "worst": "worsen"
+        }
+      }
+    },
+    {
+      "after": {
+        "code_lines": 1,
+        "experimental": {
+          "boolean_operators": 1,
+          "cognitive_density": 1.0,
+          "control_kind_entropy_bits": -0.0,
+          "local_dependency_edges": 0,
+          "local_duplicate_statements": 0,
+          "local_reads": 4,
+          "local_reassignments": 0,
+          "max_expression_operators": 3,
+          "max_live_variables": 3,
+          "max_variable_lifetime_tokens": 8,
+          "max_variable_span_tokens": 8,
+          "nesting_area": 0,
+          "npath": 2,
+          "simple_statements": 1,
+          "tracked_variables": 3
+        },
+        "functions": [
+          "named_range"
+        ],
+        "sha256": "945cd60a401f2be368ab429697649467d3ec91bd72ce830cd480d88cedaeeaf2",
+        "tokens": 8,
+        "v1": {
+          "task_loss": 0.0,
+          "worst_health": 100
+        },
+        "v2": {
+          "task_loss": 21.556486,
+          "worst_health": 78.443514
+        },
+        "v3": {
+          "task_loss": 18.738287,
+          "worst_health": 81.261713
+        },
+        "v3-language": {
+          "task_loss": 18.98278,
+          "worst_health": 81.01722
+        },
+        "verdict": "continue"
+      },
+      "before": {
+        "code_lines": 1,
+        "experimental": {
+          "boolean_operators": 1,
+          "cognitive_density": 1.0,
+          "control_kind_entropy_bits": -0.0,
+          "local_dependency_edges": 0,
+          "local_duplicate_statements": 0,
+          "local_reads": 4,
+          "local_reassignments": 0,
+          "max_expression_operators": 3,
+          "max_live_variables": 3,
+          "max_variable_lifetime_tokens": 8,
+          "max_variable_span_tokens": 8,
+          "nesting_area": 0,
+          "npath": 2,
+          "simple_statements": 1,
+          "tracked_variables": 3
+        },
+        "functions": [
+          "compact_range"
+        ],
+        "sha256": "324ec237c884542bf8d3bef9e1c95ad5b3390046462b0ce14fd33976f08ccfe3",
+        "tokens": 8,
+        "v1": {
+          "task_loss": 0.0,
+          "worst_health": 100
+        },
+        "v2": {
+          "task_loss": 21.556486,
+          "worst_health": 78.443514
+        },
+        "v3": {
+          "task_loss": 18.738287,
+          "worst_health": 81.261713
+        },
+        "v3-language": {
+          "task_loss": 18.98278,
+          "worst_health": 81.01722
+        },
+        "verdict": "continue"
+      },
+      "examples": 125,
+      "expected": "tie",
+      "name": "rename",
+      "observed": {
+        "v1": {
+          "task": "tie",
+          "worst": "tie"
+        },
+        "v2": {
+          "task": "tie",
+          "worst": "tie"
+        },
+        "v3": {
+          "task": "tie",
+          "worst": "tie"
+        },
+        "v3-language": {
+          "task": "tie",
+          "worst": "tie"
+        }
+      }
+    },
+    {
+      "after": {
+        "code_lines": 1,
+        "experimental": {
+          "boolean_operators": 1,
+          "cognitive_density": 1.0,
+          "control_kind_entropy_bits": -0.0,
+          "local_dependency_edges": 0,
+          "local_duplicate_statements": 0,
+          "local_reads": 4,
+          "local_reassignments": 0,
+          "max_expression_operators": 3,
+          "max_live_variables": 3,
+          "max_variable_lifetime_tokens": 8,
+          "max_variable_span_tokens": 8,
+          "nesting_area": 0,
+          "npath": 2,
+          "simple_statements": 1,
+          "tracked_variables": 3
+        },
+        "functions": [
+          "annotated_range"
+        ],
+        "sha256": "a6708a7b2861faf52c1223fc13bbb2b59c68e7ccf301d8c359ff326f908383d8",
+        "tokens": 8,
+        "v1": {
+          "task_loss": 0.0,
+          "worst_health": 100
+        },
+        "v2": {
+          "task_loss": 21.556486,
+          "worst_health": 78.443514
+        },
+        "v3": {
+          "task_loss": 18.738287,
+          "worst_health": 81.261713
+        },
+        "v3-language": {
+          "task_loss": 18.98278,
+          "worst_health": 81.01722
+        },
+        "verdict": "continue"
+      },
+      "before": {
+        "code_lines": 1,
+        "experimental": {
+          "boolean_operators": 1,
+          "cognitive_density": 1.0,
+          "control_kind_entropy_bits": -0.0,
+          "local_dependency_edges": 0,
+          "local_duplicate_statements": 0,
+          "local_reads": 4,
+          "local_reassignments": 0,
+          "max_expression_operators": 3,
+          "max_live_variables": 3,
+          "max_variable_lifetime_tokens": 8,
+          "max_variable_span_tokens": 8,
+          "nesting_area": 0,
+          "npath": 2,
+          "simple_statements": 1,
+          "tracked_variables": 3
+        },
+        "functions": [
+          "compact_range"
+        ],
+        "sha256": "324ec237c884542bf8d3bef9e1c95ad5b3390046462b0ce14fd33976f08ccfe3",
+        "tokens": 8,
+        "v1": {
+          "task_loss": 0.0,
+          "worst_health": 100
+        },
+        "v2": {
+          "task_loss": 21.556486,
+          "worst_health": 78.443514
+        },
+        "v3": {
+          "task_loss": 18.738287,
+          "worst_health": 81.261713
+        },
+        "v3-language": {
+          "task_loss": 18.98278,
+          "worst_health": 81.01722
+        },
+        "verdict": "continue"
+      },
+      "examples": 125,
+      "expected": "tie",
+      "name": "comment",
+      "observed": {
+        "v1": {
+          "task": "tie",
+          "worst": "tie"
+        },
+        "v2": {
+          "task": "tie",
+          "worst": "tie"
+        },
+        "v3": {
+          "task": "tie",
+          "worst": "tie"
+        },
+        "v3-language": {
+          "task": "tie",
+          "worst": "tie"
+        }
+      }
+    },
+    {
+      "after": {
+        "code_lines": 1,
+        "experimental": {
+          "boolean_operators": 1,
+          "cognitive_density": 1.0,
+          "control_kind_entropy_bits": -0.0,
+          "local_dependency_edges": 0,
+          "local_duplicate_statements": 0,
+          "local_reads": 4,
+          "local_reassignments": 0,
+          "max_expression_operators": 3,
+          "max_live_variables": 3,
+          "max_variable_lifetime_tokens": 8,
+          "max_variable_span_tokens": 8,
+          "nesting_area": 0,
+          "npath": 2,
+          "simple_statements": 1,
+          "tracked_variables": 3
+        },
+        "functions": [
+          "compact_range"
+        ],
+        "sha256": "324ec237c884542bf8d3bef9e1c95ad5b3390046462b0ce14fd33976f08ccfe3",
+        "tokens": 8,
+        "v1": {
+          "task_loss": 0.0,
+          "worst_health": 100
+        },
+        "v2": {
+          "task_loss": 21.556486,
+          "worst_health": 78.443514
+        },
+        "v3": {
+          "task_loss": 18.738287,
+          "worst_health": 81.261713
+        },
+        "v3-language": {
+          "task_loss": 18.98278,
+          "worst_health": 81.01722
+        },
+        "verdict": "continue"
+      },
+      "before": {
+        "code_lines": 1,
+        "experimental": {
+          "boolean_operators": 1,
+          "cognitive_density": 1.0,
+          "control_kind_entropy_bits": -0.0,
+          "local_dependency_edges": 0,
+          "local_duplicate_statements": 0,
+          "local_reads": 4,
+          "local_reassignments": 0,
+          "max_expression_operators": 3,
+          "max_live_variables": 3,
+          "max_variable_lifetime_tokens": 8,
+          "max_variable_span_tokens": 8,
+          "nesting_area": 0,
+          "npath": 2,
+          "simple_statements": 1,
+          "tracked_variables": 3
+        },
+        "functions": [
+          "compact_range"
+        ],
+        "sha256": "324ec237c884542bf8d3bef9e1c95ad5b3390046462b0ce14fd33976f08ccfe3",
+        "tokens": 8,
+        "v1": {
+          "task_loss": 0.0,
+          "worst_health": 100
+        },
+        "v2": {
+          "task_loss": 21.556486,
+          "worst_health": 78.443514
+        },
+        "v3": {
+          "task_loss": 18.738287,
+          "worst_health": 81.261713
+        },
+        "v3-language": {
+          "task_loss": 18.98278,
+          "worst_health": 81.01722
+        },
+        "verdict": "continue"
+      },
+      "examples": 125,
+      "expected": "tie",
+      "name": "relocate",
+      "observed": {
+        "v1": {
+          "task": "tie",
+          "worst": "tie"
+        },
+        "v2": {
+          "task": "tie",
+          "worst": "tie"
+        },
+        "v3": {
+          "task": "tie",
+          "worst": "tie"
+        },
+        "v3-language": {
+          "task": "tie",
+          "worst": "tie"
+        }
+      }
+    },
+    {
+      "after": {
+        "code_lines": 4,
+        "experimental": {
+          "boolean_operators": 1,
+          "cognitive_density": 0.25,
+          "control_kind_entropy_bits": -0.0,
+          "local_dependency_edges": 0,
+          "local_duplicate_statements": 0,
+          "local_reads": 4,
+          "local_reassignments": 0,
+          "max_expression_operators": 3,
+          "max_live_variables": 3,
+          "max_variable_lifetime_tokens": 9,
+          "max_variable_span_tokens": 9,
+          "nesting_area": 0,
+          "npath": 2,
+          "simple_statements": 1,
+          "tracked_variables": 3
+        },
+        "functions": [
+          "expanded_range"
+        ],
+        "sha256": "f0d1e45397a733c41738ebcb1409190033181b03c140aeebf789243c9fd13574",
+        "tokens": 10,
+        "v1": {
+          "task_loss": 0.0,
+          "worst_health": 100
+        },
+        "v2": {
+          "task_loss": 24.171176,
+          "worst_health": 75.828824
+        },
+        "v3": {
+          "task_loss": 18.738287,
+          "worst_health": 81.261713
+        },
+        "v3-language": {
+          "task_loss": 18.98278,
+          "worst_health": 81.01722
+        },
+        "verdict": "continue"
+      },
+      "before": {
+        "code_lines": 1,
+        "experimental": {
+          "boolean_operators": 1,
+          "cognitive_density": 1.0,
+          "control_kind_entropy_bits": -0.0,
+          "local_dependency_edges": 0,
+          "local_duplicate_statements": 0,
+          "local_reads": 4,
+          "local_reassignments": 0,
+          "max_expression_operators": 3,
+          "max_live_variables": 3,
+          "max_variable_lifetime_tokens": 9,
+          "max_variable_span_tokens": 9,
+          "nesting_area": 0,
+          "npath": 2,
+          "simple_statements": 1,
+          "tracked_variables": 3
+        },
+        "functions": [
+          "single_line_range"
+        ],
+        "sha256": "cfb54c021ea8b4aa7d1eb695ba20eb4a8c4c07429f73f81013710cf8f7f676d1",
+        "tokens": 10,
+        "v1": {
+          "task_loss": 0.0,
+          "worst_health": 100
+        },
+        "v2": {
+          "task_loss": 21.556486,
+          "worst_health": 78.443514
+        },
+        "v3": {
+          "task_loss": 18.738287,
+          "worst_health": 81.261713
+        },
+        "v3-language": {
+          "task_loss": 18.98278,
+          "worst_health": 81.01722
+        },
+        "verdict": "continue"
+      },
+      "examples": 125,
+      "expected": "tie",
+      "name": "wrap_expression",
+      "observed": {
+        "v1": {
+          "task": "tie",
+          "worst": "tie"
+        },
+        "v2": {
+          "task": "worsen",
+          "worst": "worsen"
+        },
+        "v3": {
+          "task": "tie",
+          "worst": "tie"
+        },
+        "v3-language": {
+          "task": "tie",
+          "worst": "tie"
+        }
+      }
+    },
+    {
+      "after": {
+        "code_lines": 1,
+        "experimental": {
+          "boolean_operators": 0,
+          "cognitive_density": 0.0,
+          "control_kind_entropy_bits": 0.0,
+          "local_dependency_edges": 3,
+          "local_duplicate_statements": 0,
+          "local_reads": 5,
+          "local_reassignments": 0,
+          "max_expression_operators": 1,
+          "max_live_variables": 3,
+          "max_variable_lifetime_tokens": 13,
+          "max_variable_span_tokens": 9,
+          "nesting_area": 0,
+          "npath": 1,
+          "simple_statements": 3,
+          "tracked_variables": 4
+        },
+        "functions": [
+          "compressed"
+        ],
+        "sha256": "621f3c688fbc34b8577febd6c457e6bfc34f8c0af03ce7c6fd6a8babb0328731",
+        "tokens": 16,
+        "v1": {
+          "task_loss": 0.0,
+          "worst_health": 100
+        },
+        "v2": {
+          "task_loss": 8.885086,
+          "worst_health": 91.114914
+        },
+        "v3": {
+          "task_loss": 16.117306,
+          "worst_health": 83.882694
+        },
+        "v3-language": {
+          "task_loss": 15.512367,
+          "worst_health": 84.487633
+        },
+        "verdict": "continue"
+      },
+      "before": {
+        "code_lines": 3,
+        "experimental": {
+          "boolean_operators": 0,
+          "cognitive_density": 0.0,
+          "control_kind_entropy_bits": 0.0,
+          "local_dependency_edges": 3,
+          "local_duplicate_statements": 0,
+          "local_reads": 5,
+          "local_reassignments": 0,
+          "max_expression_operators": 1,
+          "max_live_variables": 3,
+          "max_variable_lifetime_tokens": 11,
+          "max_variable_span_tokens": 8,
+          "nesting_area": 0,
+          "npath": 1,
+          "simple_statements": 3,
+          "tracked_variables": 4
+        },
+        "functions": [
+          "compressible"
+        ],
+        "sha256": "a38190542dc1079dae51f4853c0a208a7a9853ca37ebe4feaf0b7c1779bb2538",
+        "tokens": 14,
+        "v1": {
+          "task_loss": 0.0,
+          "worst_health": 100
+        },
+        "v2": {
+          "task_loss": 11.688109,
+          "worst_health": 88.311891
+        },
+        "v3": {
+          "task_loss": 16.117306,
+          "worst_health": 83.882694
+        },
+        "v3-language": {
+          "task_loss": 15.512367,
+          "worst_health": 84.487633
+        },
+        "verdict": "continue"
+      },
+      "examples": 144,
+      "expected": "tie",
+      "name": "pack_statements",
+      "observed": {
+        "v1": {
+          "task": "tie",
+          "worst": "tie"
+        },
+        "v2": {
+          "task": "improve",
+          "worst": "improve"
+        },
+        "v3": {
+          "task": "tie",
+          "worst": "tie"
+        },
+        "v3-language": {
+          "task": "tie",
+          "worst": "tie"
+        }
+      }
+    }
+  ],
+  "examples": 1982
+}

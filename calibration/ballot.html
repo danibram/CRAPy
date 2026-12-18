@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>CRAPy · Revisión a ciegas</title>
+<style>
+*{box-sizing:border-box}
+:root{color:#192825;background:#f4f4ed;font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;--ink:#172e29;--accent:#116d56;--line:#c8cec5}
+body{max-width:1510px;margin:auto;padding:0 4vw 32px}
+header,nav,.row,footer{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{padding:21px 0;border-bottom:1px solid var(--ink)}
+strong{font:700 23px Georgia,serif;letter-spacing:-.7px}
+.tag,small,footer,nav{font:13px/1.5 ui-monospace,Menlo,monospace}
+.tag{color:var(--accent);border-left:3px solid;margin-left:12px;padding-left:12px}
+h1{font:normal clamp(27px,2.7vw,39px)/1.14 Georgia,serif;letter-spacing:-1px;margin:12px 0 16px}
+p{margin:0 0 20px;color:#465952}
+main{display:grid;grid-template-columns:minmax(0,1fr) minmax(312px,29%);gap:3vw;align-items:start}
+nav{margin:25px 0 18px}
+select,input,button{font:inherit;color:inherit;background:transparent;border:1px solid #919f96;border-radius:5px;padding:10px 13px}
+button,select{cursor:pointer}
+button:hover:not(:disabled),select:hover{background:#e2ebe2}
+button:disabled{opacity:.42;cursor:default}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #bd722d;outline-offset:3px}
+#download,#next{background:var(--accent);color:white;border-color:var(--accent)}
+#next:hover,#download:hover{background:#0b4f40}
+pre{margin:0;tab-size:4;overflow:auto;background:var(--ink);color:#e6f4eb;padding:22px 26px 28px 0;font:14px/1.75 ui-monospace,Menlo,monospace;border-radius:7px;min-height:290px;max-height:68vh}
+code{display:block;min-width:max-content}
+code:before{content:attr(data-line);text-align:right;width:3em;display:inline-block;margin-right:20px;padding-right:15px;color:#95b9a7;border-right:1px solid #406054;user-select:none}
+aside{padding:2px 0}
+fieldset{border:0;padding:0;margin:0 0 18px}
+label.option{display:flex;gap:10px;align-items:center;padding:12px;margin-bottom:8px;border:1px solid var(--line);border-radius:5px;cursor:pointer;background:#fff}
+label.option:has(:checked){background:#dcece3;border-color:var(--accent)}
+input{accent-color:var(--accent)}
+#reason{width:100%;margin-top:5px;background:white}
+footer{padding:18px 0;margin-top:24px;border-top:1px solid var(--line);color:#51645b}
+#meter{display:grid;grid-template-columns:repeat(auto-fit,minmax(19px,1fr));gap:7px;margin:15px 0}
+#meter button{height:15px;background:#d3d9d2;flex:1;padding:0;border:0;border-radius:2px}
+#meter .done{background:#28856c}
+#meter [aria-current=true]{outline:2px solid #1a423a;outline-offset:2px}
+@media(max-width:850px){main{grid-template-columns:minmax(0,1fr)}section,aside{min-width:0}pre{min-height:110px;max-height:47vh;font-size:13px}header{gap:16px}input#alias{width:145px}aside{padding-top:12px}}
+</style>
+<header>
+<div><strong>CRAPy</strong><span class="tag">Revisión a ciegas</span></div>
+<div class="row"><label for="alias">Alias</label><input id="alias" maxlength="32" size="16" placeholder="p. ej. lector17" title="Usa de 3 a 32 letras minúsculas sin tilde, cifras o guiones" pattern="[a-z0-9_\-]{3,32}" required>
+<button id="resume">Retomar desde JSON</button>
+<input type="file" id="saved" accept=".json,application/json" hidden>
+<button id="download" disabled>Descargar votos</button></div>
+</header>
+<nav>
+<div class="row"><label for="language">Lenguaje</label><select id="language"></select></div>
+<span id="position"></span><span id="status" aria-live="polite"></span>
+</nav>
+<main>
+<section>
+<pre tabindex="0" aria-label="Código de la función" dir="ltr" id="code"></pre>
+<div id="meter"></div>
+<small>Selecciona una barra para volver a un caso. Puedes descargar una evaluación parcial.</small>
+</section>
+<aside>
+<small>Decisión de revisión</small>
+<h1>¿Pedirías cambios de estructura antes de aceptar esta función?</h1>
+<p>Valora la organización del código. Deja fuera los fallos de comportamiento, el formato y los nombres.</p>
+<fieldset aria-label="Decisión">
+<label class="option"><input type="radio" name="vote" value="continue">La aceptaría como está</label>
+<label class="option"><input type="radio" name="vote" value="review">Pediría cambios</label>
+<label class="option"><input type="radio" name="vote" value="unsure">Me falta contexto</label>
+<label id="why" hidden>Motivo principal
+<select id="reason">
+<option value="">Elige un motivo</option>
+<option value="flow">Flujo de control o anidamiento</option>
+<option value="reuse">Código repetido</option>
+<option value="size">Tamaño o responsabilidades</option>
+<option value="expression">Expresiones difíciles de seguir</option>
+<option value="data">Parámetros o estado local</option>
+<option value="other">Otro problema estructural</option>
+</select></label>
+</fieldset>
+<div class="row"><button id="back">Anterior</button><button id="next">Siguiente</button></div>
+</aside>
+</main>
+<footer><span>Los votos quedan en esta pestaña hasta que la cierres. Descárgalos antes de salir.</span><span>Sin conexión · JSON</span></footer>
+<script>
+"use strict";
+const packet = /*PACKET*/;
+const el = id => document.getElementById(id);
+const votes = new Map();
+const radios = [...document.querySelectorAll("input[name=vote]")];
+const names = {javascript:"JavaScript",typescript:"TypeScript",go:"Go",python:"Python",rust:"Rust"};
+for (const [value,name] of Object.entries(names)) {
+  if (packet.tasks.some(task => task.language===value)) el("language").add(new Option(name,value));
+}
+let list, index;
+const current = () => list[index].id;
+function update() {
+  const incomplete = !el("why").hidden && !el("reason").value;
+  el("download").disabled = !votes.size || incomplete;
+  el("resume").disabled = votes.size>0 || incomplete;
+  el("next").disabled = incomplete || index===list.length-1;
+  el("status").textContent = votes.size + " de " + packet.tasks.length + " votos en total";
+  [...el("meter").children].forEach((bar,i) => {
+    bar.classList.toggle("done",votes.has(list[i].id));
+    bar.setAttribute("aria-current",String(index===i));
+  });
+}
+function show(i) {
+  index = i;
+  const item = list[i];
+  const saved = votes.get(item.id);
+  el("position").textContent = "Caso " + (i+1) + " de " + list.length;
+  el("code").replaceChildren(...item.source.split("\n").map((text,n) => {
+    const row = document.createElement("code");
+    row.dataset.line = n+1;
+    row.textContent = text;
+    return row;
+  }));
+  el("code").scrollTo(0,0);
+  for (const radio of radios) radio.checked = radio.value===saved?.decision;
+  el("why").hidden = saved?.decision!=="review";
+  el("reason").value = saved?.reason || "";
+  el("back").disabled = i===0;
+  update();
+}
+function record() {
+  const decision = radios.find(r => r.checked).value;
+  const needsReason = decision==="review";
+  el("why").hidden = !needsReason;
+  if (!needsReason) el("reason").value = "";
+  const reason = el("reason").value;
+  if (needsReason && !reason) votes.delete(current());
+  else votes.set(current(), {id:current(),decision,reason});
+  update();
+  if (needsReason && !reason) el("status").textContent = "Falta el motivo para guardar este voto";
+}
+function changeLanguage() {
+  list = packet.tasks.filter(item => item.language===el("language").value);
+  el("meter").replaceChildren(...list.map((_,i) => {
+    const bar = document.createElement("button");
+    bar.setAttribute("aria-label","Caso "+(i+1));
+    bar.onclick = () => show(i);
+    return bar;
+  }));
+  show(Math.max(0,list.findIndex(item => !votes.has(item.id))));
+}
+el("language").onchange = changeLanguage;
+for (const input of [...radios,el("reason")]) input.onchange = record;
+el("next").onclick = () => show(index+1);
+el("back").onclick = () => show(index-1);
+el("resume").onclick = () => el("saved").click();
+el("saved").onchange = async () => {
+  const file = el("saved").files[0];
+  if (!file) return;
+  el("saved").value = "";
+  try {
+    const data = JSON.parse(await file.text());
+    const valid = new Set(packet.tasks.map(t => t.id));
+    const reasons = new Set([...el("reason").options].map(o => o.value).filter(Boolean));
+    if (data.study!==packet.study ||
+        (data.reviewer_type!==undefined && data.reviewer_type!=="human") ||
+        typeof data.reviewer!=="string" ||
+        !/^[a-z0-9_-]{3,32}$/.test(data.reviewer) ||
+        !Array.isArray(data.votes) || !data.votes.length) throw Error();
+    const restored = new Map();
+    for (const {id, decision, reason} of data.votes) {
+      if (!valid.delete(id) || !radios.some(r => r.value===decision) ||
+          (decision==="review" ? !reasons.has(reason) : reason!=="")) throw Error();
+      restored.set(id,{id,decision,reason});
+    }
+    if (votes.size) return;
+    el("alias").value = data.reviewer;
+    el("alias").readOnly = true;
+    for (const [id,vote] of restored) votes.set(id,vote);
+    el("language").value = packet.tasks.find(t => restored.has(t.id)).language;
+    changeLanguage();
+  } catch {
+    el("status").textContent = "El archivo no es válido para esta evaluación.";
+  }
+};
+el("download").onclick = () => {
+  if (!el("alias").reportValidity()) return;
+  const reviewer = el("alias").value;
+  el("alias").readOnly = true;
+  const data = JSON.stringify({study:packet.study,reviewer_type:"human",reviewer,votes:[...votes.values()]});
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(new Blob([data],{type:"application/json"}));
+  const suffix = packet.batch ? "-"+packet.batch : "";
+  link.download = "crapy-"+packet.study.slice(0,8)+"-"+reviewer+suffix+".json";
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href),1000);
+};
+changeLanguage();
+</script>
+</html>

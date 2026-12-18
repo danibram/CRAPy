@@ -1,0 +1,293 @@
+{
+  "fit_sha256": "f0f6b85be948b99ff1c40551845cd262216efe587a135d72ea6c21c50770c50b",
+  "human_votes": 0,
+  "languages": {
+    "go": {
+      "baseline": {
+        "false_positives": 10,
+        "useful": 7
+      },
+      "candidate": {
+        "false_positives": 5,
+        "useful": 4
+      },
+      "final": {
+        "false_positives": 10,
+        "useful": 7
+      },
+      "projects": {
+        "docker/cli": {
+          "baseline": {
+            "false_positives": 1,
+            "useful": 3
+          },
+          "candidate": {
+            "false_positives": 0,
+            "useful": 1
+          }
+        },
+        "evanw/esbuild": {
+          "baseline": {
+            "false_positives": 4,
+            "useful": 3
+          },
+          "candidate": {
+            "false_positives": 2,
+            "useful": 2
+          }
+        },
+        "rclone/rclone": {
+          "baseline": {
+            "false_positives": 5,
+            "useful": 1
+          },
+          "candidate": {
+            "false_positives": 3,
+            "useful": 1
+          }
+        }
+      },
+      "rule": [
+        "code_lines",
+        44
+      ],
+      "selected": null,
+      "status": "lost_requests"
+    },
+    "javascript": {
+      "baseline": {
+        "false_positives": 9,
+        "useful": 9
+      },
+      "candidate": {
+        "false_positives": 7,
+        "useful": 7
+      },
+      "final": {
+        "false_positives": 9,
+        "useful": 9
+      },
+      "projects": {
+        "handsontable/handsontable": {
+          "baseline": {
+            "false_positives": 2,
+            "useful": 4
+          },
+          "candidate": {
+            "false_positives": 1,
+            "useful": 4
+          }
+        },
+        "parallax/jspdf": {
+          "baseline": {
+            "false_positives": 0,
+            "useful": 5
+          },
+          "candidate": {
+            "false_positives": 0,
+            "useful": 3
+          }
+        },
+        "swagger-api/swagger-ui": {
+          "baseline": {
+            "false_positives": 7,
+            "useful": 0
+          },
+          "candidate": {
+            "false_positives": 6,
+            "useful": 0
+          }
+        }
+      },
+      "rule": [
+        "cyclomatic",
+        3
+      ],
+      "selected": null,
+      "status": "lost_requests"
+    },
+    "python": {
+      "baseline": {
+        "false_positives": 17,
+        "useful": 2
+      },
+      "candidate": {
+        "false_positives": 4,
+        "useful": 2
+      },
+      "final": {
+        "false_positives": 17,
+        "useful": 2
+      },
+      "projects": {
+        "networkx/networkx": {
+          "baseline": {
+            "false_positives": 7,
+            "useful": 0
+          },
+          "candidate": {
+            "false_positives": 2,
+            "useful": 0
+          }
+        },
+        "plotly/dash": {
+          "baseline": {
+            "false_positives": 4,
+            "useful": 2
+          },
+          "candidate": {
+            "false_positives": 1,
+            "useful": 2
+          }
+        },
+        "scikit-learn/scikit-learn": {
+          "baseline": {
+            "false_positives": 6,
+            "useful": 0
+          },
+          "candidate": {
+            "false_positives": 1,
+            "useful": 0
+          }
+        }
+      },
+      "rule": [
+        "cognitive",
+        6
+      ],
+      "selected": null,
+      "status": "insufficient_projects"
+    },
+    "rust": {
+      "baseline": {
+        "false_positives": 13,
+        "useful": 7
+      },
+      "candidate": {
+        "false_positives": 9,
+        "useful": 6
+      },
+      "final": {
+        "false_positives": 9,
+        "useful": 6
+      },
+      "projects": {
+        "bevyengine/bevy": {
+          "baseline": {
+            "false_positives": 7,
+            "useful": 0
+          },
+          "candidate": {
+            "false_positives": 6,
+            "useful": 0
+          }
+        },
+        "diesel-rs/diesel": {
+          "baseline": {
+            "false_positives": 2,
+            "useful": 4
+          },
+          "candidate": {
+            "false_positives": 0,
+            "useful": 4
+          }
+        },
+        "starship/starship": {
+          "baseline": {
+            "false_positives": 4,
+            "useful": 3
+          },
+          "candidate": {
+            "false_positives": 3,
+            "useful": 2
+          }
+        }
+      },
+      "rule": [
+        "code_lines",
+        46
+      ],
+      "selected": [
+        "code_lines",
+        46
+      ],
+      "status": "adopt"
+    },
+    "typescript": {
+      "baseline": {
+        "false_positives": 8,
+        "useful": 10
+      },
+      "candidate": {
+        "false_positives": 5,
+        "useful": 8
+      },
+      "final": {
+        "false_positives": 5,
+        "useful": 8
+      },
+      "projects": {
+        "angular/angular-cli": {
+          "baseline": {
+            "false_positives": 3,
+            "useful": 4
+          },
+          "candidate": {
+            "false_positives": 0,
+            "useful": 2
+          }
+        },
+        "babel/babel": {
+          "baseline": {
+            "false_positives": 4,
+            "useful": 3
+          },
+          "candidate": {
+            "false_positives": 4,
+            "useful": 3
+          }
+        },
+        "jestjs/jest": {
+          "baseline": {
+            "false_positives": 1,
+            "useful": 3
+          },
+          "candidate": {
+            "false_positives": 1,
+            "useful": 3
+          }
+        }
+      },
+      "rule": [
+        "cyclomatic",
+        5
+      ],
+      "selected": [
+        "cyclomatic",
+        5
+      ],
+      "status": "adopt"
+    }
+  },
+  "profile_sha256": "7b8bc00bec5e0842e42a3e807d04949478718fd8e3d9d97734155b0334964904",
+  "reasons": {
+    "data": 11,
+    "expression": 12,
+    "flow": 15,
+    "reuse": 58,
+    "size": 35
+  },
+  "reviewer_type": "ai",
+  "study": "569007b6a7221f1011fbc60afe70ce60231ea42202d0048c16ec195359c78d26",
+  "tasks": {
+    "agreed": 104,
+    "insufficient": 1,
+    "split": 15
+  },
+  "votes": {
+    "continue": 226,
+    "review": 131,
+    "unsure": 3
+  },
+  "votes_sha256": "2fcf97bf301e7a8a8c1b53dbc5761569d31fcbae608bcee60e32f139622c24aa"
+}

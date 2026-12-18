@@ -1,0 +1,31 @@
+[package]
+name = "crapy"
+version = "0.2.0"
+rust-version = "1.94"
+edition = "2024"
+description = "Inspect the structure of one source tree and explain which functions need review"
+repository = "https://github.com/danibram/CRAPy"
+license = "MIT"
+readme = "README.md"
+publish = false
+
+[dependencies]
+big-code-analysis = "=2.6.0"
+big-code-analysis-ast = "=2.6.0"
+clap = { version = "4.5", features = ["derive"] }
+ignore = "0.4"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+toml = "0.9"
+blake3 = "1"
+petgraph = "0.8"
+
+[dev-dependencies]
+tempfile = "3"
+
+[profile.dev]
+debug = 0
+
+[[example]]
+name = "measure"
+path = "calibration/measure.rs"

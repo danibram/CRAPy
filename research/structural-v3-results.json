@@ -1,0 +1,241 @@
+{
+  "human_lock_sha256": "f09d5fc83cff2ba989c58bac792987e9d634d61513fde313a20d0c08a57f5322",
+  "mlcq_lock_sha256": "cc72e7e4669a189934953f804346a2250eeccbdb69dd6e77e534d8d4f38cc4df",
+  "model": "crapy-structural-v3",
+  "profile_sha256": "f1cfaebc0938f48bb0b9e0e609018d6bd83268afae943f6a1200965b34a8adb9",
+  "results": {
+    "comprehension": {
+      "methods": 50,
+      "projects": 10,
+      "scores": {
+        "body_lines": {
+          "pooled_spearman": -0.048584
+        },
+        "control_flow": {
+          "at_100": 15,
+          "pooled_spearman": 0.34463
+        },
+        "duplication": {
+          "at_100": 35,
+          "pooled_spearman": 0.122797
+        },
+        "expressions": {
+          "at_100": 11,
+          "pooled_spearman": 0.22942
+        },
+        "local_data": {
+          "at_100": 7,
+          "pooled_spearman": 0.122933
+        },
+        "size": {
+          "at_100": 1,
+          "pooled_spearman": -0.096629
+        },
+        "v2": {
+          "at_100": 0,
+          "pooled_spearman": 0.343831
+        },
+        "v3": {
+          "at_100": 0,
+          "pooled_spearman": 0.23698
+        }
+      }
+    },
+    "java_files": {
+      "files": 292,
+      "pooled_spearman_sum_loss": {
+        "maintenance_difficulty": {
+          "body_lines": 0.74249,
+          "control_flow": 0.704184,
+          "duplication": 0.649656,
+          "expressions": 0.709608,
+          "function_count": 0.516906,
+          "local_data": 0.609602,
+          "size": 0.723404,
+          "v2": 0.654705,
+          "v3": 0.716355
+        },
+        "perceived_difficulty": {
+          "body_lines": 0.670509,
+          "control_flow": 0.672103,
+          "duplication": 0.589138,
+          "expressions": 0.67615,
+          "function_count": 0.450737,
+          "local_data": 0.550757,
+          "size": 0.667458,
+          "v2": 0.591921,
+          "v3": 0.645991
+        },
+        "split_class": {
+          "body_lines": 0.730526,
+          "control_flow": 0.686352,
+          "duplication": 0.622275,
+          "expressions": 0.702062,
+          "function_count": 0.521294,
+          "local_data": 0.619017,
+          "size": 0.716144,
+          "v2": 0.642568,
+          "v3": 0.693222
+        }
+      },
+      "projects": 5
+    },
+    "mlcq": {
+      "methods": 397,
+      "projects": 193,
+      "scores": {
+        "body_lines": {
+          "pooled_average_precision": 0.978559,
+          "positives": 234
+        },
+        "control_flow": {
+          "at_100": 86,
+          "pooled_average_precision": 0.929515,
+          "positives": 234,
+          "positives_at_100": 14
+        },
+        "duplication": {
+          "at_100": 277,
+          "pooled_average_precision": 0.747167,
+          "positives": 234,
+          "positives_at_100": 128
+        },
+        "expressions": {
+          "at_100": 108,
+          "pooled_average_precision": 0.817371,
+          "positives": 234,
+          "positives_at_100": 18
+        },
+        "local_data": {
+          "at_100": 37,
+          "pooled_average_precision": 0.865954,
+          "positives": 234,
+          "positives_at_100": 12
+        },
+        "size": {
+          "at_100": 39,
+          "pooled_average_precision": 0.951193,
+          "positives": 234,
+          "positives_at_100": 3
+        },
+        "v2": {
+          "at_100": 0,
+          "pooled_average_precision": 0.932685,
+          "positives": 234,
+          "positives_at_100": 0
+        },
+        "v3": {
+          "at_100": 12,
+          "pooled_average_precision": 0.944651,
+          "positives": 234,
+          "positives_at_100": 0
+        }
+      }
+    },
+    "priority": {
+      "methods": 2495,
+      "projects": 8,
+      "scores": {
+        "body_lines": {
+          "eligible_projects": 7,
+          "macro_average_precision": 0.777271,
+          "pooled_average_precision": 0.610824,
+          "positives": 224
+        },
+        "control_flow": {
+          "at_100": 677,
+          "eligible_projects": 7,
+          "macro_average_precision": 0.666752,
+          "pooled_average_precision": 0.667187,
+          "positives": 224,
+          "positives_at_100": 6
+        },
+        "duplication": {
+          "at_100": 2176,
+          "eligible_projects": 7,
+          "macro_average_precision": 0.324733,
+          "pooled_average_precision": 0.303698,
+          "positives": 224,
+          "positives_at_100": 114
+        },
+        "expressions": {
+          "at_100": 821,
+          "eligible_projects": 7,
+          "macro_average_precision": 0.297911,
+          "pooled_average_precision": 0.323502,
+          "positives": 224,
+          "positives_at_100": 6
+        },
+        "local_data": {
+          "at_100": 449,
+          "eligible_projects": 7,
+          "macro_average_precision": 0.397073,
+          "pooled_average_precision": 0.409548,
+          "positives": 224,
+          "positives_at_100": 12
+        },
+        "size": {
+          "at_100": 212,
+          "eligible_projects": 7,
+          "macro_average_precision": 0.69863,
+          "pooled_average_precision": 0.672343,
+          "positives": 224,
+          "positives_at_100": 0
+        },
+        "v2": {
+          "at_100": 0,
+          "eligible_projects": 7,
+          "macro_average_precision": 0.635467,
+          "pooled_average_precision": 0.646299,
+          "positives": 224,
+          "positives_at_100": 0
+        },
+        "v3": {
+          "at_100": 38,
+          "eligible_projects": 7,
+          "macro_average_precision": 0.640183,
+          "pooled_average_precision": 0.629714,
+          "positives": 224,
+          "positives_at_100": 0
+        }
+      }
+    },
+    "self_reported_difficulty": {
+      "methods": 50,
+      "projects": 10,
+      "scores": {
+        "body_lines": {
+          "pooled_spearman": -0.039145
+        },
+        "control_flow": {
+          "at_100": 15,
+          "pooled_spearman": 0.178379
+        },
+        "duplication": {
+          "at_100": 35,
+          "pooled_spearman": 0.235012
+        },
+        "expressions": {
+          "at_100": 11,
+          "pooled_spearman": 0.18658
+        },
+        "local_data": {
+          "at_100": 7,
+          "pooled_spearman": 0.091783
+        },
+        "size": {
+          "at_100": 1,
+          "pooled_spearman": -0.01887
+        },
+        "v2": {
+          "at_100": 0,
+          "pooled_spearman": 0.189338
+        },
+        "v3": {
+          "at_100": 0,
+          "pooled_spearman": 0.223255
+        }
+      }
+    }
+  }
+}

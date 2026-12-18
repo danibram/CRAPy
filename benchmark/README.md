@@ -1,0 +1,39 @@
+# Refactoring benchmark
+
+Can a score distinguish a simpler implementation from an edit that merely improves the number? [The results](results.md) compare v1, v2 and [both v3 modes](../docs/scoring-v3.md) on 16 hand-written Python pairs. [The JSON report](results.json) records the function lists, source hashes, policy, analyzer versions, verdicts and measurement changes.
+
+## Reproduce the comparison
+
+Run from the CRAPy root with Python 3.13 or later. The runner uses only the standard library and the release CLI.
+
+```sh
+cargo build --release --locked
+python3 -m unittest discover -s benchmark -v
+python3 benchmark/run.py --check
+```
+
+To refresh both reports after a deliberate change, run `python3 benchmark/run.py` and inspect the differences. The check fails if a report changes. A disagreement with a design hypothesis is a recorded finding.
+
+## How a pair enters the report
+
+1. [The fixtures](fixtures.py) define a before function, an after function, an expected direction, a finite input domain and an oracle for each pair. The runner calls only these local fixtures. It accepts no code or directory arguments.
+2. [The runner](run.py) checks both implementations against the oracle for every input before scoring any pair. It compares return values and their top-level types. Inputs are immutable. Exceptions stop the run. [A negative test](test_benchmark.py) substitutes an implementation that always accepts a booking and verifies that the analyzer never runs.
+3. The runner takes each entry function and all transitively referenced helper functions from the same module. It writes each side to a separate temporary Python file. CRAPy reads each file independently with the default policy under each model. Missing functions, analyzer failures or a verdict change between models stop the comparison.
+4. The runner rounds summaries to six decimals and compares the two sides. Each pair gets one vote, regardless of how many inputs it checks. A total of 1,982 input cases provides bounded behavior checks. Repeated inputs across transformations do not create independent evidence of quality.
+
+## What the summaries measure
+
+**Worst health** is the lowest structural score in the task, including its helpers. A higher minimum counts as improvement. **Task loss** sums `100 - structural_health` across those same functions. A lower total counts as improvement. Total loss can exceed 100. It favors fewer helpers and can penalize useful extraction. Neither summary changes a function's score or a runtime verdict.
+
+Eight pairs hypothesize improvement through simpler guards, removal of duplication, less mutable state, flatter loops, named expressions or extraction of distinct responsibilities. Three hypothesize deterioration through forwarding layers, fragmentation or redundant branches. Five expect ties for renaming, comments, relocation, wrapping and packing statements. These expectations express design judgments. They have no independent human ratings.
+
+The JSON sums counts for nesting area, simple statements, duplicated statements, boolean operators, tracked variables, reads, reassignments and local dependency edges. It reports the largest function value for each other experimental metric. A missing measurement on any function makes that task aggregate unavailable. A maximum NPath describes one function and cannot represent a path count across calls.
+
+## What to inspect
+
+- `name_expression` cuts the longest expression from eight operators to two. V2 penalizes the extra body line. V3 gains 0.22 points after accounting for the new statement and dependencies.
+- `wrap_expression` keeps ten tokens while changing one body line into four. V2 lowers the score. `pack_statements` gains points by putting three statements on one line. V3 ties on both controls.
+- `fragment_gap` improves the lowest score by spreading a subtraction and a sign check across three functions. Total loss rises. `extract_responsibilities` also raises total loss even though the extracted functions handle different business rules.
+- `flatten_loop` reduces nesting area and adds operators. Two measurements point in different directions. An independent reviewer could reasonably prefer either implementation.
+
+Use the pairs to diagnose regressions. Validate future weights on other tasks and independent reviewers before interpreting a higher match count as a better model.

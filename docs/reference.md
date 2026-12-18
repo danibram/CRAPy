@@ -1,0 +1,227 @@
+# CLI and library reference
+
+[Quick start](../README.md#run-it) · [Policy](#configure-a-decision) · [Scoring](#understand-structural-health) · [JSON](#read-the-report) · [Coverage](#add-coverage)
+
+CRAPy checks each function against fixed limits and explains which ones it exceeds. It can evaluate a single source file outside a repository. It reads no Git history, uses no reference corpus and never executes the code under inspection.
+
+Given the same source, language, tool version, health model and policy, a function keeps its structural score when you move the file or change its neighbors. The directory verdict covers every function you asked CRAPy to check. A new violation elsewhere can change that verdict while the original function keeps its result.
+
+## Run it
+
+Run these examples from the root of the checkout. Build with Cargo and a C/C++ toolchain for the Tree-sitter grammars. The [toolchain file](../rust-toolchain.toml) pins Rust 1.94.0. Keep the lockfile to reproduce the parser versions.
+
+```sh
+cargo build --release --locked
+./target/release/crapy examples/Review.cs --explain
+./target/release/crapy examples/Review.cs --health-model v3 --explain
+./target/release/crapy examples/Shipping.java --health-model v3 --explain
+./target/release/crapy examples/mixed --functions
+./target/release/crapy examples/mixed --health-model v3-language --explain
+./target/release/crapy examples/languages --functions
+./target/release/crapy examples/mixed --config examples/policy.toml --json
+./target/release/crapy examples/mixed/hello.ts --coverage examples/coverage.info --functions
+```
+
+The last command reports cyclomatic complexity 2 and CRAP 2 for `greet`. The example LCOV file records one executed line. That leaves open whether the tests exercised both branches.
+
+The path defaults to the current directory. Use `--explain` to see which measurements reduce a function's score. For a production check, point CRAPy at the production source tree. It includes tests found under that path.
+
+| Exit | Verdict | What the caller should do |
+| --- | --- | --- |
+| 0 | `continue` | Proceed to the next check. All measured functions meet the configured limits. |
+| 1 | `review` | Inspect the findings. At least one function exceeded a configured limit. |
+| 2 | `unverified` | Check the errors. Missing required data, rejected source, invalid input or zero measured functions prevent a decision. |
+
+Errors take precedence over findings. A passing result says nothing about whether the implementation meets its requirements. A function that always returns the wrong constant can pass.
+
+## Configure a decision
+
+Pass `--config` with a partial TOML file. [The example policy](../examples/policy.toml) lists the defaults and optional limits. CRAPy rejects unknown keys. It accepts values equal to a limit. One function beyond a limit triggers review even if the project average is low.
+
+| Default maximum per function | Value |
+| --- | ---: |
+| Cyclomatic complexity | 10 |
+| Cognitive complexity | 15 |
+| Parameters | 5 |
+| Body lines containing code | 60 |
+| Control flow nesting | 4 |
+| Boolean operators in one expression | 3 |
+| Conditionals with identical branches | 0 |
+
+These thresholds are starting points for a team policy. Change them to suit your project. You can also cap exits, distinct call targets, Halstead volume, Halstead difficulty and CRAP, or require a minimum Visual Studio maintainability index. A requested metric must exist on every measured function.
+
+### Try a limit without changing the verdict
+
+The [length profile](../profiles/advisory-v1/length.toml) warns about functions with 41 to 60 body lines that pass every review check. A function over 60 lines still triggers review. To try it on your code, replace `src` with the path to your project.
+
+```sh
+./target/release/crapy src --config profiles/advisory-v1/length.toml
+```
+
+Add a `[warn]` table at the end of a policy to set your own warning limits. Use the same keys as the seven structural checks in [the example policy](../examples/policy.toml). Each warning limit must be a nonnegative integer below its review limit. CRAPy checks for warnings only on functions with a `continue` verdict. Warnings leave scores, flagged counts and exit codes unchanged.
+
+```toml
+code_lines = 60
+
+[warn]
+code_lines = 40
+```
+
+The [language profile](../profiles/advisory-v2/length.toml) warns above 40 code lines in JavaScript, TypeScript and Python, 41 in Go and 46 in Rust. It covers only these five languages. TSX uses the TypeScript rule.
+
+```sh
+./target/release/crapy src --config profiles/advisory-v2/length.toml --json
+```
+
+Add a `[length_warnings]` table to customize these rules. An entry replaces only `warn.code_lines` for that language. Unlisted languages keep the global settings. Each entry requires a `code_lines` limit below the review limit. All specified minima must hold. The optional keys `min_cyclomatic`, `min_cognitive` and `min_nesting` accept values up to the corresponding review limit.
+
+```toml
+[length_warnings]
+go = { code_lines = 41 }
+rust = { code_lines = 46 }
+```
+
+Rust callers constructing a complete `Policy` literal need to supply `length_warnings` or use `..Policy::default()`. Existing TOML policies work unchanged.
+
+## Understand structural health
+
+[CodeLore](https://github.com/emrecdr/codelore) inspired the choice of structural signals. The [v2 scoring code](../src/scoring.rs) scales each measurement against a fixed reference from the offline corpus. Small changes below the policy limits can change the score. Higher scores indicate simpler measured structure. They cannot establish correctness or predict a defect probability.
+
+Try `./target/release/crapy examples/Review.cs --explain`. The function meets the policy and scores 63.55. The output shows each point loss and a separate experimental rating for long-method severity. The [scoring guide](scoring.md) gives the formula and interpretation.
+
+### Read older scores
+
+Pass `--health-model v1` to reproduce the earlier policy-based model. A Rust caller can use `analyze_with_model(root, policy, coverage_path, HealthModel::V1)`. The Rust score field now uses `f64`. Use the report's `health_model` to distinguish score versions.
+
+For each measured value and limit, the `crapy-structural-v1` model computes a penalty between 0 and 100.
+
+```text
+excess  = max(0, value - limit)
+penalty = min(100, ceil(100 × excess / max(1, limit)))
+health  = 100 - ceil(sum of the seven penalties / 7)
+```
+
+For example, four boolean operators against a limit of three cost 34 penalty points on that signal. With the other six signals in bounds, health is 95 and the verdict is `review`. Every exceeded limit triggers review independently. The six optional limits, including CRAP, affect the verdict separately. A function can score 100 and still need review for low coverage under a CRAP cap.
+
+The report lists each function's structural violations in `smells`. Check `findings` for all violations, including optional limits. The file set, author identities, history, distribution percentiles, duplicate functions and import relationships never enter the formula. The summary describes the run after CRAPy evaluates each function.
+
+## Read the report
+
+The text report shows counts, minima, means, 95th percentiles and maxima, followed by locations and violated limits. Add `--functions` for individual results. Use `--json` for automation.
+
+| JSON field | Contents |
+| --- | --- |
+| `verdict`, `policy`, `version`, `engine`, `health_model` | Decision, effective limits and versions |
+| `errors`, `findings` | Analysis failures and each violation with file, function, line, measured value and bound |
+| `warnings` | Optional advice on passing functions, in the same format as findings. CRAPy omits this field when empty. |
+| `summary` | File and function counts, measured distributions, functions with coverage, duplicate functions and distinct flagged functions |
+| `files[].functions` | Per-function verdict, `structural_health`, `smells`, measurements and inclusive line ranges |
+| `files[].functions[].experimental` | Candidate measurements on supported grammars in v2 and v3. Use `--explain` for text |
+| `files[].functions[].health_points_lost` | V2 and v3 point losses by metric in descending order. Empty lists may be absent |
+| `files[].functions[].applied_health_model` | With v3 or v3-language requested, the model used for that function. Check this field for fallback to global v3 or v2 |
+| `files[].functions[].health_dimensions` | Five individual scores and their shares of the overall loss when v3 applies |
+| `files[].objective_estimates` | Experimental ratings from the combined models for Java files with complete v3 measurements. Use `--explain` for text |
+| `files[].estimates`, `files[].functions[].estimates` | Experimental ratings for Java files and C# methods respectively. Each records its model, value, intercept and contributions |
+| `files[].bca` | Native Big Code Analysis output, including nested spaces |
+| `files[].cohesion` | Explicit receiver members, method pairs that share members, and connected method groups |
+| `clones`, `modules` | Optional cross-file context from `--context`. Empty groups may be absent |
+
+With `--json`, policy or coverage errors that stop the scan return only `verdict` and `errors`. A partial report can contain valid measurements alongside errors. Check the top-level verdict before using the results. A Rust caller can use `crapy::analyze(root, policy, coverage_path)` and `Report::exit_code()`.
+
+## Call CRAPy from Rust
+
+For a Rust application next to a CRAPy checkout, add a path dependency to the application's `Cargo.toml`.
+
+```toml
+[dependencies]
+crapy = { path = "../CRAPy" }
+```
+
+This example checks the application's `src` directory and returns the same exit code as the CLI. Replace `None` with `Some(Path::new("coverage/lcov.info"))` to include one coverage report.
+
+```rust
+use crapy::{Policy, analyze};
+use std::{path::Path, process::ExitCode};
+
+fn main() -> ExitCode {
+    match analyze(Path::new("src"), Policy::default(), None) {
+        Ok(report) => {
+            println!("{}", report.verdict);
+            for error in &report.errors {
+                eprintln!("{error}");
+            }
+            ExitCode::from(report.exit_code())
+        }
+        Err(error) => {
+            eprintln!("{error}");
+            ExitCode::from(2)
+        }
+    }
+}
+```
+
+## Metrics and scope
+
+[Big Code Analysis 2.6.0](https://docs.rs/big-code-analysis/latest/big_code_analysis/) parses the source. A [compatibility pass](architecture.md#grammar-compatibility) can retry a rejected TypeScript, TSX or Rust file once. The CLI reports those adaptations in text and in `files[].syntax_adaptations`. CRAPy validates the tree before accepting metrics and uses that tree for its own measurements. The [engine adapter](../src/engine.rs) uses the matching `big-code-analysis-ast` release for function boundaries and call classification. CRAPy builds without the VCS feature.
+
+The [original examples](../examples/mixed) cover C, C++, Go, Java, JavaScript, Python, Rust and TypeScript. [Additional examples](../examples/languages) exercise Bash, C#, Elixir, Groovy, Kotlin, Lua, Objective-C, Perl, PHP, Ruby and Tcl. The CLI uses the engine's extension registry plus `.mts`, `.cts` and `.pyw`. Support for individual syntax constructs varies by grammar. Keep the engine version and each file's `grammar_version` with the results.
+
+- The engine supplies standard and modified cyclomatic complexity, cognitive complexity, arguments, exits, Halstead metrics, maintainability indices, LOC and more. The structural rule uses standard cyclomatic complexity. The optional maintainability rule uses the Visual Studio variant.
+- CRAPy measures code lines with tokens, including braces, maximum control flow nesting, calls, distinct textual call targets and token counts. The body walk skips nested functions recognized by the engine. A grammar without a named body field may include the signature. Native metrics retain the engine's own scope rules.
+- The boolean check counts connected logical operators such as `&&`, `||`, `and` and `or` in recognized expressions. It keeps separate expressions apart. The duplicate-branch check compares the two arms of a single recognized conditional, including syntax structure, identifiers and literals. It ignores comments and whitespace between tokens. Findings point to the expression or first matching conditional. These syntax checks can miss language-specific constructs.
+- Class and Rust implementation reports connect methods that share explicit `this.` or `self.` members or reference each other through the receiver. A `large_disconnected` advisory requires at least ten recognized methods and two separate groups that use the receiver. This heuristic can miss implicit member access. It never blocks a function.
+- CRAPy collects import statements and counts comments containing `TODO`, `FIXME`, `HACK` or `XXX`.
+
+Directory scans respect local ignore files and skip hidden entries, unsupported extensions, TypeScript declaration files, `node_modules`, `target`, `dist`, `build`, `coverage`, `vendor` and `__pycache__`. Check the file list when scanning a mixed repository. A grammar can reject valid source. Error or missing nodes, trees deeper than 256 levels and inconsistent function ranges produce `unverified`. Top-level statements outside recognized functions lack individual verdicts.
+
+## Request cross-file context
+
+Add `--context` or call `Report::with_context()` after analysis to include two advisory reports. Neither changes the score, findings or verdict.
+
+- Duplicate detection groups whole function bodies within a language by a BLAKE3 fingerprint of syntax and tokens. It preserves identifiers and literals, includes nested bodies and ignores comments. The default `clone_min_tokens` is 40. Without context, `summary.duplicate_functions` is null.
+- JavaScript and TypeScript dependency analysis resolves local relative static imports and re-exports, including type-only edges. It reports fan-in, fan-out, instability and cyclic components. Dynamic imports, package aliases and runtime resolution fall outside this graph.
+
+## Migrate from CRAPy 0.1
+
+Update JSON consumers from `files[].rca` to `files[].bca` and review native field names. Go now uses the same engine as the other languages and includes Halstead and maintainability metrics. Remove `review_clones = true` and `review_cycles = true` from old policy files. CRAPy rejects those settings to avoid silently weakening a previous gate. False values still work. Request `--context` for the reports.
+
+## Add coverage
+
+Pass `--coverage` once per report. The alias `--lcov` also works. Each report must match at least one measured function. Two reports that cover the same source file make the run `unverified`. Rust callers can pass a slice of report paths to `analyze_with_coverages(root, policy, paths, model)`.
+
+| Language | Example report | Counted unit |
+| --- | --- | --- |
+| JavaScript and TypeScript | Istanbul `coverage-final.json` or LCOV | Statements or lines |
+| Go | `go test -coverprofile=go.out` | Statements per block |
+| Python | `coverage json -o coverage.json` | Executed and missing lines |
+| Rust | LLVM coverage exported as LCOV | Lines |
+
+For a mixed source tree with reports in separate files, run the following command.
+
+```sh
+./target/release/crapy src --health-model v3-language --functions \
+  --coverage coverage-final.json --coverage go.out \
+  --coverage coverage.json --coverage rust.info
+```
+
+CRAPy assigns a Go block to its starting line and weights it by its statement count. It accepts `set`, `count` and `atomic`. Repeated observations of one block count once. To resolve import paths it checks the module declaration in the nearest `go.mod`. Python reports use the file-level `executed_lines` and `missing_lines` arrays. Excluded lines and branch counts do not enter the calculation.
+
+CRAPy computes the change risk anti-pattern score using a coverage fraction between zero and one.
+
+```text
+CRAP = cyclomatic² × (1 − coverage)³ + cyclomatic
+```
+
+LCOV uses distinct recorded lines and combines repeated hits. Istanbul counts statements by starting line, including several statements on the same line. JSON reports percentages separately in `line_coverage` and `statement_coverage`. Nested or same-line functions can share records because the ranges use whole lines. Generate coverage from the exact source under analysis.
+
+CRAPy matches absolute paths or unique relative suffixes. It rejects ambiguous matches, records beyond a file's last line and reports that match no measured function. Missing coverage leaves CRAP at `null`. Setting `max_crap` requires coverage for every measured function.
+
+## Verify changes
+
+```sh
+cargo fmt --check
+cargo clippy --locked --all-targets -- -D warnings
+cargo test --locked
+```
+
+The [five-language checks](../research/quality-audit.md#verification-record) replay the frozen AI decisions and compare the release CLI with and without warnings.

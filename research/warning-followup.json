@@ -1,0 +1,161 @@
+{
+  "grid": {
+    "code_lines": [
+      41,
+      42,
+      44,
+      46,
+      48,
+      50
+    ],
+    "cognitive": [
+      3,
+      6,
+      9
+    ],
+    "cyclomatic": [
+      3,
+      5,
+      7
+    ],
+    "nesting": [
+      1,
+      2
+    ]
+  },
+  "grid_order": [
+    "code_lines",
+    "cyclomatic",
+    "cognitive",
+    "nesting"
+  ],
+  "inputs": {
+    "warning-fit.json": "f0f6b85be948b99ff1c40551845cd262216efe587a135d72ea6c21c50770c50b",
+    "warning-followup.tsv": "4fe53a41d7259ac61c7225276e35d9aa103de8545eae79f28c176ef016dcc857",
+    "warning-results.json": "effc95775b82b97677ac05d8b878225a5f0cf99e6cddcedee54566831bec4459",
+    "warning-sample.json": "03fe452fd2a859eeb2689e608b076b176aa68b2ed0aba6ba0164cf9373f046f0",
+    "warning-test-votes.jsonl": "2fcf97bf301e7a8a8c1b53dbc5761569d31fcbae608bcee60e32f139622c24aa",
+    "warning-train-votes.jsonl": "3c9d9a674345510e6d8741b42935c1be470c0bcd2cb4296ecef32a4952039a1b"
+  },
+  "languages": {
+    "go": {
+      "baseline": {
+        "false_positives": 20,
+        "useful": 14
+      },
+      "candidate": {
+        "false_positives": 16,
+        "useful": 14
+      },
+      "rule": [
+        "code_lines",
+        41
+      ]
+    },
+    "javascript": {
+      "baseline": {
+        "false_positives": 16,
+        "useful": 19
+      },
+      "candidate": {
+        "false_positives": 9,
+        "useful": 16
+      },
+      "rule": [
+        "cyclomatic",
+        3
+      ]
+    },
+    "python": {
+      "baseline": {
+        "false_positives": 36,
+        "useful": 3
+      },
+      "candidate": {
+        "false_positives": 9,
+        "useful": 3
+      },
+      "rule": [
+        "cognitive",
+        6
+      ]
+    }
+  },
+  "populations": {
+    "apache/airflow": {
+      "pool": 12439,
+      "sampled": 9,
+      "warnings": 170
+    },
+    "google/blockly": {
+      "pool": 2426,
+      "sampled": 9,
+      "warnings": 20
+    },
+    "grafana/loki": {
+      "pool": 8829,
+      "sampled": 9,
+      "warnings": 103
+    },
+    "hashicorp/consul": {
+      "pool": 6401,
+      "sampled": 9,
+      "warnings": 99
+    },
+    "josdejong/mathjs": {
+      "pool": 2680,
+      "sampled": 5,
+      "warnings": 5
+    },
+    "klauspost/compress": {
+      "pool": 1306,
+      "sampled": 9,
+      "warnings": 15
+    },
+    "knex/knex": {
+      "pool": 1836,
+      "sampled": 9,
+      "warnings": 11
+    },
+    "moby/moby": {
+      "pool": 2217,
+      "sampled": 9,
+      "warnings": 28
+    },
+    "phaserjs/phaser": {
+      "pool": 5508,
+      "sampled": 9,
+      "warnings": 83
+    },
+    "pypa/setuptools": {
+      "pool": 3184,
+      "sampled": 9,
+      "warnings": 31
+    },
+    "python-pillow/Pillow": {
+      "pool": 1122,
+      "sampled": 9,
+      "warnings": 19
+    },
+    "python/mypy": {
+      "pool": 4455,
+      "sampled": 9,
+      "warnings": 12
+    }
+  },
+  "reviewer_type": "ai",
+  "reviewers": [
+    "onyx",
+    "sage",
+    "pearl"
+  ],
+  "samples": {
+    "followup": {
+      "key_sha256": "64bb12d02abe6cdadd1c470ed595fd3fa0b64894cac7385e9aca93f30a8b9cb5",
+      "study": "c6f03deef9d238a2cce450063f7c1e7b0997b616b27828b4696250bd81e5f664",
+      "tasks": 120
+    }
+  },
+  "seed": 439,
+  "selection": "Refit on the two earlier samples combined. Add 41 lines to the original grid. Use the same selection and adoption criteria once on new projects."
+}

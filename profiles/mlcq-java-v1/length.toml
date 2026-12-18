@@ -1,0 +1,3 @@
+# Experimental Java long-method rule. Other limits inherit CRAPy defaults.
+# See research/methodology.md for validation and sampling limits.
+code_lines = 18

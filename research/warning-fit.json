@@ -1,0 +1,94 @@
+{
+  "human_votes": 0,
+  "languages": {
+    "go": {
+      "baseline": {
+        "false_positives": 10,
+        "useful": 7
+      },
+      "candidate": {
+        "false_positives": 5,
+        "useful": 6
+      },
+      "rule": [
+        "code_lines",
+        44
+      ]
+    },
+    "javascript": {
+      "baseline": {
+        "false_positives": 7,
+        "useful": 10
+      },
+      "candidate": {
+        "false_positives": 2,
+        "useful": 9
+      },
+      "rule": [
+        "cyclomatic",
+        3
+      ]
+    },
+    "python": {
+      "baseline": {
+        "false_positives": 19,
+        "useful": 1
+      },
+      "candidate": {
+        "false_positives": 5,
+        "useful": 1
+      },
+      "rule": [
+        "cognitive",
+        6
+      ]
+    },
+    "rust": {
+      "baseline": {
+        "false_positives": 11,
+        "useful": 7
+      },
+      "candidate": {
+        "false_positives": 7,
+        "useful": 6
+      },
+      "rule": [
+        "code_lines",
+        46
+      ]
+    },
+    "typescript": {
+      "baseline": {
+        "false_positives": 8,
+        "useful": 10
+      },
+      "candidate": {
+        "false_positives": 4,
+        "useful": 8
+      },
+      "rule": [
+        "cyclomatic",
+        5
+      ]
+    }
+  },
+  "protocol_sha256": "03fe452fd2a859eeb2689e608b076b176aa68b2ed0aba6ba0164cf9373f046f0",
+  "reasons": {
+    "data": 14,
+    "expression": 13,
+    "flow": 16,
+    "reuse": 53,
+    "size": 42
+  },
+  "reviewer_type": "ai",
+  "study": "635e32da33d4c686b3c6b50a6ed5fe6d154dd2ef926a829968b8a8327c7a2763",
+  "tasks": {
+    "agreed": 104,
+    "split": 16
+  },
+  "votes": {
+    "continue": 222,
+    "review": 138
+  },
+  "votes_sha256": "3c9d9a674345510e6d8741b42935c1be470c0bcd2cb4296ecef32a4952039a1b"
+}

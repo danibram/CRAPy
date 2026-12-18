@@ -1,0 +1,692 @@
+{
+  "lock_sha256": "e8605035509c7c78c7bf7f4d1ae12a7a36d781f5c12252cd6c8e9045772d95cf",
+  "manifest_sha256": "e20d6238bdf03edc13654be70ebaff7ada058847aa7462265813c372dac55f23",
+  "p90": {
+    "go": {
+      "code_lines": 136,
+      "cognitive": 51,
+      "cyclomatic": 28,
+      "identical_branches": 0,
+      "local_dependency_edges": 8,
+      "local_duplicate_statements": 6,
+      "local_reassignments": 8,
+      "max_boolean_operators": 2,
+      "max_expression_operators": 5,
+      "nesting": 4,
+      "parameters": 3,
+      "simple_statements": 42
+    },
+    "java": {
+      "code_lines": 52,
+      "cognitive": 20,
+      "cyclomatic": 13,
+      "identical_branches": 0,
+      "local_dependency_edges": 7,
+      "local_duplicate_statements": 3,
+      "local_reassignments": 4,
+      "max_boolean_operators": 1,
+      "max_expression_operators": 4,
+      "nesting": 4,
+      "parameters": 4,
+      "simple_statements": 23
+    },
+    "javascript": {
+      "code_lines": 86,
+      "cognitive": 37,
+      "cyclomatic": 24,
+      "identical_branches": 0,
+      "local_dependency_edges": 16,
+      "local_duplicate_statements": 2,
+      "local_reassignments": 8,
+      "max_boolean_operators": 2,
+      "max_expression_operators": 6,
+      "nesting": 4,
+      "parameters": 4,
+      "simple_statements": 30
+    },
+    "python": {
+      "code_lines": 96,
+      "cognitive": 30,
+      "cyclomatic": 19,
+      "identical_branches": 0,
+      "local_dependency_edges": 13,
+      "local_duplicate_statements": 2,
+      "local_reassignments": 6,
+      "max_boolean_operators": 2,
+      "max_expression_operators": 3,
+      "nesting": 3,
+      "parameters": 8,
+      "simple_statements": 29
+    },
+    "rust": {
+      "code_lines": 95,
+      "cognitive": 22,
+      "cyclomatic": 19,
+      "identical_branches": 0,
+      "local_dependency_edges": 7,
+      "local_duplicate_statements": 3,
+      "local_reassignments": 1,
+      "max_boolean_operators": 1,
+      "max_expression_operators": 2,
+      "nesting": 4,
+      "parameters": 4,
+      "simple_statements": 30
+    },
+    "typescript": {
+      "code_lines": 81,
+      "cognitive": 30,
+      "cyclomatic": 22,
+      "identical_branches": 0,
+      "local_dependency_edges": 9,
+      "local_duplicate_statements": 2,
+      "local_reassignments": 3,
+      "max_boolean_operators": 2,
+      "max_expression_operators": 5,
+      "nesting": 4,
+      "parameters": 3,
+      "simple_statements": 24
+    }
+  },
+  "training": {
+    "go/caddyserver/caddy": {
+      "duplicate_body": 119,
+      "eligible_files": 207,
+      "functions": 2196,
+      "parsed_files": 207,
+      "rejected_files": 0,
+      "retained": 2077
+    },
+    "go/etcd-io/etcd": {
+      "duplicate_body": 134,
+      "eligible_files": 380,
+      "functions": 3303,
+      "generated": 2,
+      "parsed_files": 378,
+      "rejected_files": 0,
+      "retained": 3169
+    },
+    "go/gin-gonic/gin": {
+      "duplicate_body": 9,
+      "eligible_files": 52,
+      "functions": 444,
+      "parsed_files": 52,
+      "rejected_files": 0,
+      "retained": 435
+    },
+    "go/go-chi/chi": {
+      "duplicate_body": 18,
+      "eligible_files": 54,
+      "functions": 352,
+      "parsed_files": 54,
+      "rejected_files": 0,
+      "retained": 334
+    },
+    "go/go-gorm/gorm": {
+      "duplicate_body": 13,
+      "eligible_files": 61,
+      "functions": 528,
+      "parsed_files": 61,
+      "rejected_files": 0,
+      "retained": 515
+    },
+    "go/gohugoio/hugo": {
+      "duplicate_body": 453,
+      "eligible_files": 502,
+      "functions": 5899,
+      "generated": 8,
+      "parsed_files": 494,
+      "rejected_files": 0,
+      "retained": 5446
+    },
+    "go/golang/go": {
+      "duplicate_body": 3978,
+      "eligible_files": 3525,
+      "functions": 35417,
+      "generated": 403,
+      "oversize": 1,
+      "parsed_files": 3121,
+      "rejected_files": 0,
+      "retained": 31439
+    },
+    "go/grpc/grpc-go": {
+      "duplicate_body": 385,
+      "eligible_files": 463,
+      "functions": 4187,
+      "parsed_files": 463,
+      "rejected_files": 0,
+      "retained": 3802
+    },
+    "go/prometheus/prometheus": {
+      "duplicate_body": 484,
+      "eligible_files": 335,
+      "functions": 4817,
+      "generated": 3,
+      "parsed_files": 332,
+      "rejected_files": 0,
+      "retained": 4333
+    },
+    "go/spf13/cobra": {
+      "duplicate_body": 12,
+      "eligible_files": 19,
+      "functions": 318,
+      "parsed_files": 19,
+      "rejected_files": 0,
+      "retained": 306
+    },
+    "go/stretchr/testify": {
+      "duplicate_body": 3,
+      "eligible_files": 27,
+      "functions": 224,
+      "generated": 4,
+      "parsed_files": 23,
+      "rejected_files": 0,
+      "retained": 221
+    },
+    "go/uber-go/zap": {
+      "duplicate_body": 60,
+      "eligible_files": 64,
+      "functions": 685,
+      "parsed_files": 64,
+      "rejected_files": 0,
+      "retained": 625
+    },
+    "java/com.fasterxml.jackson.core:jackson-databind": {
+      "duplicate_body": 1389,
+      "eligible_files": 478,
+      "functions": 8289,
+      "generated": 1,
+      "parsed_files": 477,
+      "rejected_files": 0,
+      "retained": 6900
+    },
+    "java/com.google.code.gson:gson": {
+      "duplicate_body": 87,
+      "eligible_files": 86,
+      "functions": 896,
+      "parsed_files": 86,
+      "rejected_files": 0,
+      "retained": 809
+    },
+    "java/com.google.guava:guava": {
+      "duplicate_body": 2797,
+      "eligible_files": 630,
+      "functions": 13023,
+      "parsed_files": 630,
+      "rejected_files": 0,
+      "retained": 10226
+    },
+    "java/io.projectreactor:reactor-core": {
+      "duplicate_body": 2398,
+      "eligible_files": 441,
+      "functions": 7627,
+      "parsed_files": 441,
+      "rejected_files": 0,
+      "retained": 5229
+    },
+    "java/org.apache.commons:commons-collections4": {
+      "duplicate_body": 1023,
+      "eligible_files": 326,
+      "functions": 4199,
+      "parsed_files": 326,
+      "rejected_files": 0,
+      "retained": 3176
+    },
+    "java/org.apache.commons:commons-lang3": {
+      "duplicate_body": 821,
+      "eligible_files": 249,
+      "functions": 4197,
+      "parsed_files": 249,
+      "rejected_files": 0,
+      "retained": 3376
+    },
+    "java/org.apache.logging.log4j:log4j-core": {
+      "duplicate_body": 1150,
+      "eligible_files": 716,
+      "functions": 6340,
+      "parsed_files": 715,
+      "rejected_files": 1,
+      "retained": 5190
+    },
+    "java/org.apache.lucene:lucene-core": {
+      "duplicate_body": 3002,
+      "eligible_files": 1111,
+      "functions": 15164,
+      "generated": 28,
+      "parsed_files": 1083,
+      "rejected_files": 0,
+      "retained": 12162
+    },
+    "java/org.hibernate.orm:hibernate-core": {
+      "duplicate_body": 14582,
+      "eligible_files": 5201,
+      "functions": 54511,
+      "generated": 4,
+      "parsed_files": 5195,
+      "rejected_files": 2,
+      "retained": 39929
+    },
+    "java/org.jsoup:jsoup": {
+      "duplicate_body": 110,
+      "eligible_files": 77,
+      "functions": 1854,
+      "parsed_files": 77,
+      "rejected_files": 0,
+      "retained": 1744
+    },
+    "java/org.mockito:mockito-core": {
+      "duplicate_body": 334,
+      "eligible_files": 476,
+      "functions": 2544,
+      "parsed_files": 476,
+      "rejected_files": 0,
+      "retained": 2210
+    },
+    "java/org.springframework:spring-core": {
+      "duplicate_body": 758,
+      "eligible_files": 784,
+      "functions": 7560,
+      "parsed_files": 784,
+      "rejected_files": 0,
+      "retained": 6802
+    },
+    "javascript/axios/axios": {
+      "duplicate_body": 2,
+      "eligible_files": 61,
+      "functions": 348,
+      "parsed_files": 61,
+      "rejected_files": 0,
+      "retained": 340,
+      "zero_lines": 6
+    },
+    "javascript/caolan/async": {
+      "duplicate_body": 13,
+      "eligible_files": 102,
+      "functions": 327,
+      "parsed_files": 102,
+      "rejected_files": 0,
+      "retained": 313,
+      "zero_lines": 1
+    },
+    "javascript/chartjs/Chart.js": {
+      "duplicate_body": 33,
+      "eligible_files": 57,
+      "functions": 1019,
+      "parsed_files": 57,
+      "rejected_files": 0,
+      "retained": 986
+    },
+    "javascript/eslint/eslint": {
+      "duplicate_body": 240,
+      "eligible_files": 386,
+      "functions": 4049,
+      "parsed_files": 386,
+      "rejected_files": 0,
+      "retained": 3807,
+      "zero_lines": 2
+    },
+    "javascript/expressjs/express": {
+      "eligible_files": 6,
+      "functions": 109,
+      "parsed_files": 6,
+      "rejected_files": 0,
+      "retained": 109
+    },
+    "javascript/jquery/jquery": {
+      "duplicate_body": 11,
+      "eligible_files": 115,
+      "functions": 731,
+      "parsed_files": 115,
+      "rejected_files": 0,
+      "retained": 720
+    },
+    "javascript/koajs/koa": {
+      "duplicate_body": 2,
+      "eligible_files": 4,
+      "functions": 105,
+      "parsed_files": 4,
+      "rejected_files": 0,
+      "retained": 103
+    },
+    "javascript/lodash/lodash": {
+      "duplicate_body": 10,
+      "eligible_files": 19,
+      "functions": 814,
+      "parsed_files": 19,
+      "rejected_files": 0,
+      "retained": 804
+    },
+    "javascript/markdown-it/markdown-it": {
+      "duplicate_body": 5,
+      "eligible_files": 52,
+      "functions": 159,
+      "parsed_files": 52,
+      "rejected_files": 0,
+      "retained": 154
+    },
+    "javascript/moment/moment": {
+      "duplicate_body": 139,
+      "eligible_files": 247,
+      "functions": 780,
+      "parsed_files": 247,
+      "rejected_files": 0,
+      "retained": 641
+    },
+    "javascript/nodejs/node": {
+      "duplicate_body": 385,
+      "eligible_files": 330,
+      "functions": 7090,
+      "parsed_files": 330,
+      "rejected_files": 0,
+      "retained": 6704,
+      "zero_lines": 1
+    },
+    "javascript/webpack/webpack": {
+      "duplicate_body": 644,
+      "eligible_files": 555,
+      "functions": 7282,
+      "parsed_files": 555,
+      "rejected_files": 0,
+      "retained": 6599,
+      "zero_lines": 39
+    },
+    "python/django/django": {
+      "duplicate_body": 404,
+      "eligible_files": 871,
+      "functions": 8666,
+      "parsed_files": 871,
+      "rejected_files": 0,
+      "retained": 8262
+    },
+    "python/encode/httpx": {
+      "duplicate_body": 17,
+      "eligible_files": 23,
+      "functions": 446,
+      "parsed_files": 23,
+      "rejected_files": 0,
+      "retained": 429
+    },
+    "python/fastapi/fastapi": {
+      "duplicate_body": 10,
+      "eligible_files": 44,
+      "functions": 262,
+      "parsed_files": 44,
+      "rejected_files": 0,
+      "retained": 252
+    },
+    "python/geopandas/geopandas": {
+      "duplicate_body": 1,
+      "eligible_files": 31,
+      "functions": 543,
+      "parsed_files": 31,
+      "rejected_files": 0,
+      "retained": 542
+    },
+    "python/pallets/flask": {
+      "duplicate_body": 11,
+      "eligible_files": 24,
+      "functions": 369,
+      "parsed_files": 24,
+      "rejected_files": 0,
+      "retained": 358
+    },
+    "python/pandas-dev/pandas": {
+      "duplicate_body": 639,
+      "eligible_files": 298,
+      "functions": 7237,
+      "parsed_files": 298,
+      "rejected_files": 0,
+      "retained": 6598
+    },
+    "python/psf/requests": {
+      "duplicate_body": 6,
+      "eligible_files": 18,
+      "functions": 240,
+      "parsed_files": 18,
+      "rejected_files": 0,
+      "retained": 234
+    },
+    "python/pydantic/pydantic": {
+      "duplicate_body": 210,
+      "eligible_files": 103,
+      "functions": 1865,
+      "parsed_files": 103,
+      "rejected_files": 0,
+      "retained": 1655
+    },
+    "python/python-poetry/poetry": {
+      "duplicate_body": 53,
+      "eligible_files": 190,
+      "functions": 1108,
+      "parsed_files": 190,
+      "rejected_files": 0,
+      "retained": 1055
+    },
+    "python/python/cpython": {
+      "duplicate_body": 1052,
+      "eligible_files": 636,
+      "functions": 15597,
+      "generated": 1,
+      "parsed_files": 635,
+      "rejected_files": 0,
+      "retained": 14545
+    },
+    "python/scrapy/scrapy": {
+      "duplicate_body": 96,
+      "eligible_files": 170,
+      "functions": 1608,
+      "parsed_files": 170,
+      "rejected_files": 0,
+      "retained": 1512
+    },
+    "python/sphinx-doc/sphinx": {
+      "duplicate_body": 981,
+      "eligible_files": 202,
+      "functions": 4752,
+      "parsed_files": 202,
+      "rejected_files": 0,
+      "retained": 3771
+    },
+    "rust/BurntSushi/ripgrep": {
+      "duplicate_body": 362,
+      "eligible_files": 79,
+      "functions": 2874,
+      "parsed_files": 79,
+      "rejected_files": 0,
+      "retained": 2512
+    },
+    "rust/clap-rs/clap": {
+      "duplicate_body": 263,
+      "eligible_files": 72,
+      "functions": 1856,
+      "parsed_files": 72,
+      "rejected_files": 0,
+      "retained": 1593
+    },
+    "rust/hyperium/hyper": {
+      "duplicate_body": 76,
+      "eligible_files": 60,
+      "functions": 981,
+      "parsed_files": 60,
+      "rejected_files": 0,
+      "retained": 905
+    },
+    "rust/rayon-rs/rayon": {
+      "duplicate_body": 482,
+      "eligible_files": 100,
+      "functions": 1912,
+      "parsed_files": 100,
+      "rejected_files": 0,
+      "retained": 1430
+    },
+    "rust/rust-lang/cargo": {
+      "duplicate_body": 440,
+      "eligible_files": 218,
+      "functions": 5230,
+      "generated": 1,
+      "parsed_files": 216,
+      "rejected_files": 1,
+      "retained": 4790
+    },
+    "rust/rust-lang/regex": {
+      "duplicate_body": 678,
+      "eligible_files": 115,
+      "functions": 3897,
+      "generated": 15,
+      "parsed_files": 100,
+      "rejected_files": 0,
+      "retained": 3219
+    },
+    "rust/rust-lang/rust-analyzer": {
+      "duplicate_body": 1856,
+      "eligible_files": 720,
+      "functions": 21552,
+      "parsed_files": 714,
+      "rejected_files": 6,
+      "retained": 19696
+    },
+    "rust/rust-lang/rust-clippy": {
+      "duplicate_body": 270,
+      "eligible_files": 659,
+      "functions": 4894,
+      "parsed_files": 653,
+      "rejected_files": 6,
+      "retained": 4624
+    },
+    "rust/rust-lang/rustfmt": {
+      "duplicate_body": 142,
+      "eligible_files": 68,
+      "functions": 1838,
+      "generated": 1,
+      "parsed_files": 67,
+      "rejected_files": 0,
+      "retained": 1696
+    },
+    "rust/seanmonstar/reqwest": {
+      "duplicate_body": 198,
+      "eligible_files": 39,
+      "functions": 1268,
+      "parsed_files": 39,
+      "rejected_files": 0,
+      "retained": 1070
+    },
+    "rust/serde-rs/serde": {
+      "duplicate_body": 241,
+      "eligible_files": 37,
+      "functions": 1226,
+      "parsed_files": 37,
+      "rejected_files": 0,
+      "retained": 985
+    },
+    "rust/tokio-rs/tokio": {
+      "duplicate_body": 790,
+      "eligible_files": 332,
+      "functions": 4084,
+      "parsed_files": 332,
+      "rejected_files": 0,
+      "retained": 3294
+    },
+    "typescript/ReactiveX/rxjs": {
+      "duplicate_body": 36,
+      "eligible_files": 244,
+      "functions": 897,
+      "parsed_files": 244,
+      "rejected_files": 0,
+      "retained": 850,
+      "zero_lines": 11
+    },
+    "typescript/angular/angular": {
+      "duplicate_body": 1714,
+      "eligible_files": 1716,
+      "functions": 14652,
+      "parsed_files": 1714,
+      "rejected_files": 2,
+      "retained": 12903,
+      "zero_lines": 35
+    },
+    "typescript/colinhacks/zod": {
+      "duplicate_body": 33,
+      "eligible_files": 13,
+      "functions": 423,
+      "parsed_files": 13,
+      "rejected_files": 0,
+      "retained": 390
+    },
+    "typescript/microsoft/TypeScript": {
+      "duplicate_body": 392,
+      "eligible_files": 245,
+      "functions": 11713,
+      "oversize": 1,
+      "parsed_files": 241,
+      "rejected_files": 3,
+      "retained": 11307,
+      "zero_lines": 14
+    },
+    "typescript/nestjs/nest": {
+      "duplicate_body": 272,
+      "eligible_files": 575,
+      "functions": 2561,
+      "parsed_files": 575,
+      "rejected_files": 0,
+      "retained": 2269,
+      "zero_lines": 20
+    },
+    "typescript/reduxjs/redux": {
+      "eligible_files": 17,
+      "functions": 46,
+      "parsed_files": 16,
+      "rejected_files": 1,
+      "retained": 44,
+      "zero_lines": 2
+    },
+    "typescript/remix-run/react-router": {
+      "duplicate_body": 93,
+      "eligible_files": 146,
+      "functions": 1716,
+      "parsed_files": 145,
+      "rejected_files": 1,
+      "retained": 1623
+    },
+    "typescript/sindresorhus/ky": {
+      "eligible_files": 20,
+      "functions": 41,
+      "parsed_files": 20,
+      "rejected_files": 0,
+      "retained": 41
+    },
+    "typescript/trpc/trpc": {
+      "duplicate_body": 61,
+      "eligible_files": 162,
+      "functions": 716,
+      "parsed_files": 162,
+      "rejected_files": 0,
+      "retained": 651,
+      "zero_lines": 4
+    },
+    "typescript/typeorm/typeorm": {
+      "duplicate_body": 1624,
+      "eligible_files": 504,
+      "functions": 5388,
+      "parsed_files": 504,
+      "rejected_files": 0,
+      "retained": 3764
+    },
+    "typescript/vitejs/vite": {
+      "duplicate_body": 95,
+      "eligible_files": 112,
+      "functions": 2047,
+      "parsed_files": 112,
+      "rejected_files": 0,
+      "retained": 1948,
+      "zero_lines": 4
+    },
+    "typescript/vuejs/core": {
+      "duplicate_body": 87,
+      "eligible_files": 236,
+      "functions": 2234,
+      "parsed_files": 234,
+      "rejected_files": 2,
+      "retained": 2141,
+      "zero_lines": 6
+    }
+  }
+}

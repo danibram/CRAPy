@@ -1,0 +1,153 @@
+use big_code_analysis::{Ast, LANG, Source, tree_sitter::Node};
+
+#[derive(Clone, Copy)]
+enum Change {
+    TypeExport,
+    Signature,
+    MacroToken,
+    MacroSpace(usize),
+}
+
+impl Change {
+    fn label(self) -> &'static str {
+        match self {
+            Self::TypeExport => "typescript_type_export",
+            Self::Signature => "typescript_call_signatures",
+            Self::MacroToken => "rust_macro_punctuation",
+            Self::MacroSpace(_) => "rust_macro_spacing",
+        }
+    }
+
+    fn replacement(self) -> &'static str {
+        match self {
+            Self::TypeExport => "    ",
+            Self::Signature => ";",
+            Self::MacroToken => "@",
+            Self::MacroSpace(_) => " ",
+        }
+    }
+
+    fn valid(self, root: Node, pos: usize) -> bool {
+        let pos = match self {
+            Self::MacroSpace(offset) => pos + offset,
+            _ => pos,
+        };
+        let Some(n) = root.descendant_for_byte_range(pos, pos + self.replacement().len()) else {
+            return false;
+        };
+        match self {
+            Self::TypeExport => {
+                n.kind() == "export_statement" && n.child_by_field_name("source").is_some()
+            }
+            Self::Signature => {
+                n.kind() == ";"
+                    && n.parent()
+                        .is_some_and(|p| matches!(p.kind(), "interface_body" | "object_type"))
+                    && n.next_named_sibling()
+                        .is_some_and(|s| s.kind() == "call_signature")
+            }
+            Self::MacroToken => n.kind() == "@" && in_macro(n),
+            Self::MacroSpace(_) => {
+                n.kind() == "metavariable"
+                    && n.start_byte() == pos
+                    && n.parent().is_some_and(|p| {
+                        matches!(p.kind(), "token_binding_pattern" | "token_repetition")
+                    })
+            }
+        }
+    }
+}
+
+fn in_macro(n: Node) -> bool {
+    n.parent()
+        .is_some_and(|p| matches!(p.kind(), "token_tree" | "token_tree_pattern"))
+}
+
+fn edits(root: Node, code: &str, lang: LANG) -> Vec<(usize, Change)> {
+    let typescript = matches!(lang, LANG::Typescript | LANG::Tsx);
+    let mut changes = Vec::new();
+    let mut signatures = false;
+    let mut pending = vec![root];
+    while let Some(n) = pending.pop() {
+        if n.is_error() || n.is_missing() {
+            let text = &code[n.byte_range()];
+            if typescript
+                && text == "type"
+                && n.parent().is_some_and(|p| p.kind() == "export_statement")
+                && n.prev_sibling().is_some_and(|s| s.kind() == "export")
+                && n.next_sibling().is_some_and(|s| s.kind() == "*")
+            {
+                changes.push((n.start_byte(), Change::TypeExport));
+            } else if typescript {
+                signatures = true;
+            } else if text == "$"
+                && n.parent().is_some_and(|p| {
+                    matches!(p.kind(), "token_repetition" | "token_repetition_pattern")
+                })
+                && let Some(next) = n.next_sibling().filter(|s| s.kind() == "identifier")
+            {
+                let gap = &code[n.end_byte()..next.start_byte()];
+                if !gap.is_empty() && gap.bytes().all(|b| matches!(b, b' ' | b'\t')) {
+                    changes.push((n.start_byte(), Change::MacroSpace(gap.len())));
+                }
+            } else if in_macro(n)
+                && (text == "~"
+                    || (text == "$"
+                        && n.next_sibling()
+                            .is_some_and(|s| matches!(s.kind(), ")" | "]" | "}"))))
+            {
+                changes.push((n.start_byte(), Change::MacroToken));
+            }
+        }
+        pending.extend(n.children(&mut n.walk()).filter(|c| c.has_error()));
+    }
+    if signatures {
+        let mut start = 0;
+        for line in code.split_inclusive('\n') {
+            let text = line.trim_start_matches([' ', '\t']);
+            let indent = line.len() - text.len();
+            if indent > 0 && text.starts_with('<') {
+                changes.push((start + indent - 1, Change::Signature));
+            }
+            start += line.len();
+        }
+    }
+    changes
+}
+
+pub(super) fn parse(
+    name: &str,
+    code: &str,
+    lang: LANG,
+) -> Result<(Ast, Vec<&'static str>), String> {
+    let parse =
+        |text: &str| Ast::parse(Source::new(lang, text.as_bytes()).with_name(Some(name.into())));
+    let original = parse(code).map_err(|e| e.to_string())?;
+    let root = original.as_tree_sitter().root_node();
+    if !root.has_error() || !matches!(lang, LANG::Typescript | LANG::Tsx | LANG::Rust) {
+        return Ok((original, Vec::new()));
+    }
+    let changes = edits(root, code, lang);
+    if changes.is_empty() {
+        return Ok((original, Vec::new()));
+    }
+    let mut adjusted = code.to_owned();
+    let mut labels = Vec::new();
+    for &(pos, change) in &changes {
+        let text = change.replacement();
+        adjusted.replace_range(pos..pos + text.len(), text);
+        if let Change::MacroSpace(offset) = change {
+            adjusted.replace_range(pos + offset..pos + offset + 1, "$");
+        }
+        if !labels.contains(&change.label()) {
+            labels.push(change.label());
+        }
+    }
+    if let Ok(retry) = parse(&adjusted) {
+        let tree = retry.as_tree_sitter().root_node();
+        if !tree.has_error() && changes.iter().all(|&(pos, change)| change.valid(tree, pos)) {
+            return Ok((retry, labels));
+        }
+    }
+    Ok((original, Vec::new()))
+}

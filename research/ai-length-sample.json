@@ -1,0 +1,38 @@
+{
+  "checks": {
+    "javascript": [
+      "code_lines",
+      40
+    ],
+    "typescript": [
+      "code_lines",
+      40
+    ]
+  },
+  "inputs": {
+    "Cargo.lock": "e8605035509c7c78c7bf7f4d1ae12a7a36d781f5c12252cd6c8e9045772d95cf",
+    "corpus.tsv": "e20d6238bdf03edc13654be70ebaff7ada058847aa7462265813c372dac55f23",
+    "review-observations.json": "0855bc647ea19a43bc4ee1912424552e851ce1463077aac975ea7bd393776cd7"
+  },
+  "key_sha256": "c2c34472716f6ae203ac66588cddbce11d1da407459dfb36026a47a7adb5c831",
+  "projects": {
+    "angular/angular": 10,
+    "chartjs/chart.js": 10,
+    "colinhacks/zod": 10,
+    "eslint/eslint": 10,
+    "jquery/jquery": 10,
+    "microsoft/typescript": 10,
+    "nestjs/nest": 10,
+    "nodejs/node": 10,
+    "prettier/prettier": 10,
+    "vitejs/vite": 10,
+    "vuejs/core": 10,
+    "webpack/webpack": 10
+  },
+  "reviewers": [
+    "ai-delta",
+    "ai-echo",
+    "ai-foxtrot"
+  ],
+  "study": "af0610ef77e39b16dfcdf37faaebcb9ba629ca89c70ff0d39a1e4d27a9d7b34a"
+}

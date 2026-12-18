@@ -1,0 +1,56 @@
+{
+  "results_sha256": "44a30ccdaab064a26662d8619850341f841786633484076a551a8f87234e4cea",
+  "models": [
+    {
+      "id": "java_file.maintenance_difficulty.v1",
+      "intercept": -0.033135066,
+      "slopes": {
+        "code_lines": 0.010727351,
+        "cognitive": 0.078264878,
+        "control_flow": 0.0,
+        "cyclomatic": 0.0,
+        "duplication": 0.162685935,
+        "expressions": 0.0,
+        "local_data": 0.057190555,
+        "max_boolean_operators": 0.040719915,
+        "nesting": 0.0,
+        "parameters": 0.0,
+        "size": 0.0
+      }
+    },
+    {
+      "id": "java_file.perceived_difficulty.v1",
+      "intercept": 0.033364843,
+      "slopes": {
+        "code_lines": 0.000394672,
+        "cognitive": 0.088809739,
+        "control_flow": 0.0,
+        "cyclomatic": 0.0,
+        "duplication": 0.100800689,
+        "expressions": 0.0,
+        "local_data": 0.042618012,
+        "max_boolean_operators": 0.029948148,
+        "nesting": 0.0,
+        "parameters": 0.0,
+        "size": 0.0
+      }
+    },
+    {
+      "id": "java_file.split_class.v1",
+      "intercept": -0.031541932,
+      "slopes": {
+        "code_lines": 0.0,
+        "cognitive": 0.062855852,
+        "control_flow": 0.0,
+        "cyclomatic": 0.0,
+        "duplication": 0.2326762,
+        "expressions": 0.0,
+        "local_data": 0.054951561,
+        "max_boolean_operators": 0.00951279,
+        "nesting": 0.0,
+        "parameters": 0.0,
+        "size": 0.064412476
+      }
+    }
+  ]
+}

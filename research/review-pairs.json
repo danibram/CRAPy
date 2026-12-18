@@ -1,0 +1,61 @@
+{
+  "excluded_projects": [
+    "matplotlib/matplotlib"
+  ],
+  "inputs": {
+    "corpus.tsv": "e20d6238bdf03edc13654be70ebaff7ada058847aa7462265813c372dac55f23",
+    "review-observations.json": "0855bc647ea19a43bc4ee1912424552e851ce1463077aac975ea7bd393776cd7",
+    "review-signal-results.json": "587b426c09561ebbdaaedf7eb4562110fec8ccbddba7cdeac5b1e059d7192227"
+  },
+  "key_sha256": "c2ee29cd7be0abf00aaafe53b6ee5111430345e89341cac31433788b6982f2da",
+  "original_study": "8b12ad981c0e64415b05633b8cbe0240855e005b26cf74f0e60df91111d22086",
+  "projects": {
+    "celery/celery": {
+      "additional_flags": 20,
+      "default_flags": 243,
+      "functions": 2729,
+      "language": "python",
+      "sampled_pairs": 3
+    },
+    "honojs/hono": {
+      "additional_flags": 16,
+      "default_flags": 72,
+      "functions": 819,
+      "language": "typescript",
+      "sampled_pairs": 3
+    },
+    "puppeteer/puppeteer": {
+      "additional_flags": 16,
+      "default_flags": 54,
+      "functions": 1958,
+      "language": "typescript",
+      "sampled_pairs": 3
+    },
+    "pytest-dev/pytest": {
+      "additional_flags": 28,
+      "default_flags": 151,
+      "functions": 1750,
+      "language": "python",
+      "sampled_pairs": 3
+    },
+    "tanstack/query": {
+      "additional_flags": 13,
+      "default_flags": 51,
+      "functions": 1377,
+      "language": "typescript",
+      "sampled_pairs": 3
+    }
+  },
+  "rules": {
+    "python": [
+      "simple_statements",
+      14
+    ],
+    "typescript": [
+      "local_dependency_edges",
+      4
+    ]
+  },
+  "seed": 437,
+  "study": "9d3681930c17962e94bd5cf9516973ec0875c3441e7aa5d9c60506aba03894e1"
+}

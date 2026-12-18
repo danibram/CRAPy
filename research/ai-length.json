@@ -1,0 +1,503 @@
+{
+  "forms": 36,
+  "human_votes": 0,
+  "inputs": {
+    "ai-length-sample.json": "35c8a0ab9ad8c15734e022e5d21b1c7d71e447de33efafc409b676d3f0fcb753",
+    "ai-length-votes.jsonl": "4ddf9b908b2a223e073cfb5f3f44789cb89b7526c0f06a926d54ca82844a7746",
+    "ai-votes.jsonl": "fc254a29731be747248700629637e165d6d7a5bcdc81eb1e4e5077605796c6b7",
+    "js-ts.toml": "b35c089833671aae5b6c6a4ca3efa2c8fad4e2360aff9a5171a58e4e9ef2746f"
+  },
+  "languages": {
+    "javascript": {
+      "archived_pr_proxy": {
+        "candidate": {
+          "balanced_accuracy": 0.53311,
+          "caught": 8,
+          "flagged_approvals": 11,
+          "missed": 11,
+          "passed_approvals": 20,
+          "sensitivity": 0.42105,
+          "specificity": 0.64516
+        },
+        "default": {
+          "balanced_accuracy": 0.53311,
+          "caught": 8,
+          "flagged_approvals": 11,
+          "missed": 11,
+          "passed_approvals": 20,
+          "sensitivity": 0.42105,
+          "specificity": 0.64516
+        },
+        "delta_balanced_accuracy_95": [
+          0.0,
+          0.0
+        ],
+        "draws_with_both_outcomes": 2000
+      },
+      "by_agent": {
+        "ai-delta": {
+          "continue": 40,
+          "review": 20
+        },
+        "ai-echo": {
+          "continue": 41,
+          "review": 19
+        },
+        "ai-foxtrot": {
+          "continue": 42,
+          "review": 18
+        }
+      },
+      "majority": {
+        "candidate": {
+          "balanced_accuracy": 0.8175850608892772,
+          "raw": {
+            "balanced_accuracy": 0.78883,
+            "caught": 17,
+            "flagged_approvals": 13,
+            "missed": 2,
+            "passed_approvals": 28,
+            "sensitivity": 0.89474,
+            "specificity": 0.68293
+          },
+          "sensitivity": 0.8423236416738478,
+          "specificity": 0.7928464801047066
+        },
+        "default": {
+          "balanced_accuracy": 0.8177237708023521,
+          "raw": {
+            "balanced_accuracy": 0.74262,
+            "caught": 12,
+            "flagged_approvals": 6,
+            "missed": 7,
+            "passed_approvals": 35,
+            "sensitivity": 0.63158,
+            "specificity": 0.85366
+          },
+          "sensitivity": 0.7966750692644807,
+          "specificity": 0.8387724723402237
+        },
+        "default_meets_targets": true,
+        "delta_balanced_accuracy_95": [
+          -0.0396,
+          0.02986
+        ],
+        "delta_without_each_project": {
+          "chartjs/chart.js": 0.01706,
+          "eslint/eslint": 0.00154,
+          "jquery/jquery": 0.00065,
+          "nodejs/node": -0.00484,
+          "prettier/prettier": -0.00319,
+          "webpack/webpack": -0.01251
+        },
+        "draws_with_both_outcomes": 2000,
+        "missing_groups": 0,
+        "requests": 19,
+        "resolved": 60,
+        "status": "default_meets_targets"
+      },
+      "original_panel_posthoc": {
+        "majority": {
+          "candidate": {
+            "balanced_accuracy": 0.806060606060606,
+            "raw": {
+              "balanced_accuracy": 0.80606,
+              "caught": 11,
+              "flagged_approvals": 4,
+              "missed": 4,
+              "passed_approvals": 29,
+              "sensitivity": 0.73333,
+              "specificity": 0.87879
+            },
+            "sensitivity": 0.7333333333333333,
+            "specificity": 0.8787878787878788
+          },
+          "default": {
+            "balanced_accuracy": 0.7212121212121212,
+            "raw": {
+              "balanced_accuracy": 0.72121,
+              "caught": 8,
+              "flagged_approvals": 3,
+              "missed": 7,
+              "passed_approvals": 30,
+              "sensitivity": 0.53333,
+              "specificity": 0.90909
+            },
+            "sensitivity": 0.5333333333333333,
+            "specificity": 0.9090909090909091
+          },
+          "default_meets_targets": false,
+          "delta_balanced_accuracy_95": [
+            0.0,
+            0.2
+          ],
+          "delta_without_each_project": {
+            "highlightjs/highlight.js": 0.09687,
+            "less/less.js": 0.09687,
+            "markedjs/marked": 0.09687,
+            "mithriljs/mithril.js": 0.1,
+            "mochajs/mocha": 0.02381,
+            "postcss/postcss": 0.08791
+          },
+          "draws_with_both_outcomes": 2000,
+          "missing_groups": 0,
+          "requests": 15,
+          "resolved": 48,
+          "status": "below_target"
+        },
+        "strict": {
+          "candidate": {
+            "balanced_accuracy": 0.859375,
+            "raw": {
+              "balanced_accuracy": 0.85,
+              "caught": 11,
+              "flagged_approvals": 1,
+              "missed": 4,
+              "passed_approvals": 29,
+              "sensitivity": 0.73333,
+              "specificity": 0.96667
+            },
+            "sensitivity": 0.75,
+            "specificity": 0.96875
+          },
+          "default": {
+            "balanced_accuracy": 0.78125,
+            "raw": {
+              "balanced_accuracy": 0.76667,
+              "caught": 8,
+              "flagged_approvals": 0,
+              "missed": 7,
+              "passed_approvals": 30,
+              "sensitivity": 0.53333,
+              "specificity": 1.0
+            },
+            "sensitivity": 0.5625,
+            "specificity": 1.0
+          },
+          "default_meets_targets": false,
+          "delta_balanced_accuracy_95": [
+            0.0,
+            0.2
+          ],
+          "delta_without_each_project": {
+            "highlightjs/highlight.js": 0.08791,
+            "less/less.js": 0.08791,
+            "markedjs/marked": 0.08791,
+            "mithriljs/mithril.js": 0.09091,
+            "mochajs/mocha": 0.01994,
+            "postcss/postcss": 0.08791
+          },
+          "draws_with_both_outcomes": 2000,
+          "missing_groups": 0,
+          "requests": 15,
+          "resolved": 45,
+          "status": "below_target"
+        }
+      },
+      "split": 2,
+      "strict": {
+        "candidate": {
+          "balanced_accuracy": 0.8198716949305445,
+          "raw": {
+            "balanced_accuracy": 0.79444,
+            "caught": 16,
+            "flagged_approvals": 12,
+            "missed": 2,
+            "passed_approvals": 28,
+            "sensitivity": 0.88889,
+            "specificity": 0.7
+          },
+          "sensitivity": 0.8439387837293596,
+          "specificity": 0.7958046061317294
+        },
+        "default": {
+          "balanced_accuracy": 0.8133426684219616,
+          "raw": {
+            "balanced_accuracy": 0.73056,
+            "caught": 11,
+            "flagged_approvals": 6,
+            "missed": 7,
+            "passed_approvals": 34,
+            "sensitivity": 0.61111,
+            "specificity": 0.85
+          },
+          "sensitivity": 0.7885144076243552,
+          "specificity": 0.838170929219568
+        },
+        "default_meets_targets": true,
+        "delta_balanced_accuracy_95": [
+          -0.03526,
+          0.04138
+        ],
+        "delta_without_each_project": {
+          "chartjs/chart.js": 0.02498,
+          "eslint/eslint": 0.00904,
+          "jquery/jquery": 0.00901,
+          "nodejs/node": -0.00484,
+          "prettier/prettier": 0.00469,
+          "webpack/webpack": -0.00396
+        },
+        "draws_with_both_outcomes": 2000,
+        "missing_groups": 0,
+        "requests": 18,
+        "resolved": 58,
+        "status": "default_meets_targets"
+      },
+      "tasks": 60
+    },
+    "typescript": {
+      "archived_pr_proxy": {
+        "candidate": {
+          "balanced_accuracy": 0.54505,
+          "caught": 33,
+          "flagged_approvals": 59,
+          "missed": 47,
+          "passed_approvals": 124,
+          "sensitivity": 0.4125,
+          "specificity": 0.6776
+        },
+        "default": {
+          "balanced_accuracy": 0.56612,
+          "caught": 32,
+          "flagged_approvals": 49,
+          "missed": 48,
+          "passed_approvals": 134,
+          "sensitivity": 0.4,
+          "specificity": 0.73224
+        },
+        "delta_balanced_accuracy_95": [
+          -0.04546,
+          0.00796
+        ],
+        "draws_with_both_outcomes": 2000
+      },
+      "by_agent": {
+        "ai-delta": {
+          "continue": 42,
+          "review": 18
+        },
+        "ai-echo": {
+          "continue": 43,
+          "review": 17
+        },
+        "ai-foxtrot": {
+          "continue": 43,
+          "review": 17
+        }
+      },
+      "majority": {
+        "candidate": {
+          "balanced_accuracy": 0.8849488361204105,
+          "raw": {
+            "balanced_accuracy": 0.84268,
+            "caught": 16,
+            "flagged_approvals": 11,
+            "missed": 1,
+            "passed_approvals": 32,
+            "sensitivity": 0.94118,
+            "specificity": 0.74419
+          },
+          "sensitivity": 0.9080189617548485,
+          "specificity": 0.8618787104859726
+        },
+        "default": {
+          "balanced_accuracy": 0.8485137060889478,
+          "raw": {
+            "balanced_accuracy": 0.77702,
+            "caught": 11,
+            "flagged_approvals": 4,
+            "missed": 6,
+            "passed_approvals": 39,
+            "sensitivity": 0.64706,
+            "specificity": 0.90698
+          },
+          "sensitivity": 0.7949681747331196,
+          "specificity": 0.9020592374447759
+        },
+        "default_meets_targets": true,
+        "delta_balanced_accuracy_95": [
+          -0.00615,
+          0.09112
+        ],
+        "delta_without_each_project": {
+          "angular/angular": 0.05694,
+          "colinhacks/zod": 0.02511,
+          "microsoft/typescript": 0.04058,
+          "nestjs/nest": 0.02362,
+          "vitejs/vite": 0.02902,
+          "vuejs/core": 0.04666
+        },
+        "draws_with_both_outcomes": 2000,
+        "missing_groups": 0,
+        "requests": 17,
+        "resolved": 60,
+        "status": "default_meets_targets"
+      },
+      "original_panel_posthoc": {
+        "majority": {
+          "candidate": {
+            "balanced_accuracy": 0.844485126685242,
+            "raw": {
+              "balanced_accuracy": 0.84276,
+              "caught": 13,
+              "flagged_approvals": 8,
+              "missed": 3,
+              "passed_approvals": 55,
+              "sensitivity": 0.8125,
+              "specificity": 0.87302
+            },
+            "sensitivity": 0.8078619003142943,
+            "specificity": 0.8811083530561896
+          },
+          "default": {
+            "balanced_accuracy": 0.7503891773314886,
+            "raw": {
+              "balanced_accuracy": 0.687,
+              "caught": 7,
+              "flagged_approvals": 4,
+              "missed": 9,
+              "passed_approvals": 59,
+              "sensitivity": 0.4375,
+              "specificity": 0.93651
+            },
+            "sensitivity": 0.6010021335000456,
+            "specificity": 0.8997762211629317
+          },
+          "default_meets_targets": true,
+          "delta_balanced_accuracy_95": [
+            0.00362,
+            0.26189
+          ],
+          "delta_without_each_project": {
+            "date-fns/date-fns": 0.13364,
+            "mswjs/msw": 0.06092,
+            "nestjs/swagger": 0.104,
+            "reduxjs/redux-toolkit": 0.12698,
+            "rollup/rollup": 0.05069,
+            "vitest-dev/vitest": 0.10113
+          },
+          "draws_with_both_outcomes": 2000,
+          "missing_groups": 0,
+          "requests": 16,
+          "resolved": 79,
+          "status": "candidate_meets_targets"
+        },
+        "strict": {
+          "candidate": {
+            "balanced_accuracy": 0.8943443350732811,
+            "raw": {
+              "balanced_accuracy": 0.87946,
+              "caught": 13,
+              "flagged_approvals": 3,
+              "missed": 3,
+              "passed_approvals": 53,
+              "sensitivity": 0.8125,
+              "specificity": 0.94643
+            },
+            "sensitivity": 0.8449546241999065,
+            "specificity": 0.9437340459466558
+          },
+          "default": {
+            "balanced_accuracy": 0.7525282450237054,
+            "raw": {
+              "balanced_accuracy": 0.70089,
+              "caught": 7,
+              "flagged_approvals": 2,
+              "missed": 9,
+              "passed_approvals": 54,
+              "sensitivity": 0.4375,
+              "specificity": 0.96429
+            },
+            "sensitivity": 0.5583220720516235,
+            "specificity": 0.9467344179957873
+          },
+          "default_meets_targets": false,
+          "delta_balanced_accuracy_95": [
+            0.00726,
+            0.31925
+          ],
+          "delta_without_each_project": {
+            "date-fns/date-fns": 0.18414,
+            "mswjs/msw": 0.10233,
+            "nestjs/swagger": 0.16795,
+            "reduxjs/redux-toolkit": 0.17385,
+            "rollup/rollup": 0.07616,
+            "vitest-dev/vitest": 0.1521
+          },
+          "draws_with_both_outcomes": 2000,
+          "missing_groups": 0,
+          "requests": 16,
+          "resolved": 72,
+          "status": "candidate_meets_targets"
+        }
+      },
+      "split": 1,
+      "strict": {
+        "candidate": {
+          "balanced_accuracy": 0.8865046059447692,
+          "raw": {
+            "balanced_accuracy": 0.85154,
+            "caught": 16,
+            "flagged_approvals": 10,
+            "missed": 1,
+            "passed_approvals": 32,
+            "sensitivity": 0.94118,
+            "specificity": 0.7619
+          },
+          "sensitivity": 0.908843012307308,
+          "specificity": 0.8641661995822304
+        },
+        "default": {
+          "balanced_accuracy": 0.8448227078880741,
+          "raw": {
+            "balanced_accuracy": 0.77591,
+            "caught": 11,
+            "flagged_approvals": 4,
+            "missed": 6,
+            "passed_approvals": 38,
+            "sensitivity": 0.64706,
+            "specificity": 0.90476
+          },
+          "sensitivity": 0.787846120274129,
+          "specificity": 0.9017992955020193
+        },
+        "default_meets_targets": true,
+        "delta_balanced_accuracy_95": [
+          -0.00129,
+          0.09526
+        ],
+        "delta_without_each_project": {
+          "angular/angular": 0.06345,
+          "colinhacks/zod": 0.03118,
+          "microsoft/typescript": 0.04058,
+          "nestjs/nest": 0.02995,
+          "vitejs/vite": 0.03543,
+          "vuejs/core": 0.05283
+        },
+        "draws_with_both_outcomes": 2000,
+        "missing_groups": 0,
+        "requests": 17,
+        "resolved": 59,
+        "status": "default_meets_targets"
+      },
+      "tasks": 60
+    }
+  },
+  "reasons": {
+    "data": 13,
+    "expression": 15,
+    "flow": 21,
+    "reuse": 28,
+    "size": 32
+  },
+  "reviewer_type": "ai",
+  "study": "af0610ef77e39b16dfcdf37faaebcb9ba629ca89c70ff0d39a1e4d27a9d7b34a",
+  "tasks": {
+    "agreed": 117,
+    "split": 3
+  },
+  "votes": {
+    "continue": 251,
+    "review": 109
+  }
+}

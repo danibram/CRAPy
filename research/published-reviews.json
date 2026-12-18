@@ -1,0 +1,291 @@
+{
+  "aacr_human_origin_comments": {
+    "go": {
+      "all": {
+        "default_flags": 2,
+        "functions": 6,
+        "limit_40_flags": 2,
+        "projects": {
+          "gofr-dev/gofr": 1,
+          "microsoft/typescript-go": 2,
+          "mudler/LocalAI": 1,
+          "ollama/ollama": 2
+        }
+      },
+      "excluded": {
+        "missing_source": 1
+      },
+      "input": 7,
+      "new_projects": {
+        "default_flags": 2,
+        "functions": 6,
+        "limit_40_flags": 2,
+        "projects": {
+          "gofr-dev/gofr": 1,
+          "microsoft/typescript-go": 2,
+          "mudler/LocalAI": 1,
+          "ollama/ollama": 2
+        }
+      },
+      "unique_functions": 6
+    },
+    "javascript": {
+      "all": {
+        "default_flags": 1,
+        "functions": 2,
+        "limit_40_flags": 1,
+        "projects": {
+          "bluewave-labs/Checkmate": 1,
+          "sveltejs/svelte": 1
+        }
+      },
+      "excluded": {
+        "parser": 1,
+        "unchanged_range": 2
+      },
+      "input": 5,
+      "new_projects": {
+        "default_flags": 1,
+        "functions": 2,
+        "limit_40_flags": 1,
+        "projects": {
+          "bluewave-labs/Checkmate": 1,
+          "sveltejs/svelte": 1
+        }
+      },
+      "unique_functions": 2
+    },
+    "python": {
+      "all": {
+        "default_flags": 2,
+        "functions": 5,
+        "limit_40_flags": 2,
+        "projects": {
+          "infiniflow/ragflow": 1,
+          "langflow-ai/langflow": 3,
+          "vllm-project/vllm": 1
+        }
+      },
+      "excluded": {
+        "missing_source": 4
+      },
+      "input": 9,
+      "new_projects": {
+        "default_flags": 1,
+        "functions": 4,
+        "limit_40_flags": 1,
+        "projects": {
+          "infiniflow/ragflow": 1,
+          "langflow-ai/langflow": 3
+        }
+      },
+      "unique_functions": 5
+    },
+    "rust": {
+      "all": {
+        "default_flags": 1,
+        "functions": 1,
+        "limit_40_flags": 1,
+        "projects": {
+          "linera-io/linera-protocol": 1
+        }
+      },
+      "excluded": {},
+      "input": 1,
+      "new_projects": {
+        "default_flags": 1,
+        "functions": 1,
+        "limit_40_flags": 1,
+        "projects": {
+          "linera-io/linera-protocol": 1
+        }
+      },
+      "unique_functions": 1
+    },
+    "typescript": {
+      "all": {
+        "default_flags": 1,
+        "functions": 6,
+        "limit_40_flags": 2,
+        "projects": {
+          "cline/cline": 3,
+          "google-gemini/gemini-cli": 2,
+          "immich-app/immich": 1
+        }
+      },
+      "excluded": {
+        "missing_base": 2,
+        "no_unique_function": 1
+      },
+      "input": 9,
+      "new_projects": {
+        "default_flags": 1,
+        "functions": 6,
+        "limit_40_flags": 2,
+        "projects": {
+          "cline/cline": 3,
+          "google-gemini/gemini-cli": 2,
+          "immich-app/immich": 1
+        }
+      },
+      "unique_functions": 6
+    }
+  },
+  "inputs": {
+    "Cargo.lock": "e8605035509c7c78c7bf7f4d1ae12a7a36d781f5c12252cd6c8e9045772d95cf",
+    "ai-strict.tsv": "67ee27f8ea66491d6af351bc3d28e8e6d3620e6b781d446ff71ff8384c7e1d8a",
+    "confirmation.tsv": "c39ec9c6cc56c30d46089242394eee00c4f76d4241417baac310ae93df8f8067",
+    "corpus.tsv": "e20d6238bdf03edc13654be70ebaff7ada058847aa7462265813c372dac55f23",
+    "js-ts.toml": "b35c089833671aae5b6c6a4ca3efa2c8fad4e2360aff9a5171a58e4e9ef2746f",
+    "published-reviews-lock.json": "b6dd4e0c5cc76fd67204706ad7f8cb409d5b41b0cfdbf069e8d407c96d315013",
+    "review-observations.json": "0855bc647ea19a43bc4ee1912424552e851ce1463077aac975ea7bd393776cd7"
+  },
+  "long_method": {
+    "javascript": {
+      "all": {
+        "default": {
+          "balanced_accuracy": 0.90756,
+          "caught": 30,
+          "flagged_not_long": 5,
+          "missed": 5,
+          "passed_not_long": 114,
+          "sensitivity": 0.85714,
+          "specificity": 0.95798
+        },
+        "default_flags": 35,
+        "delta_balanced_accuracy_95": [
+          -0.03689,
+          0.0
+        ],
+        "draws_with_both_outcomes": 2000,
+        "functions": 154,
+        "limit_40": {
+          "balanced_accuracy": 0.89076,
+          "caught": 30,
+          "flagged_not_long": 9,
+          "missed": 5,
+          "passed_not_long": 110,
+          "sensitivity": 0.85714,
+          "specificity": 0.92437
+        },
+        "limit_40_flags": 39,
+        "long": 35,
+        "long_projects": 6,
+        "other_projects": 8,
+        "projects": {
+          "ApexCharts": 26,
+          "Atom": 60,
+          "Chart.js": 2,
+          "JsPaint": 37,
+          "MapTalks": 13,
+          "OpenLayers": 2,
+          "PlayCanvas": 2,
+          "Xeokit-SDK": 12
+        }
+      },
+      "excluded": {
+        "missing_source": 60,
+        "no_unique_function": 204,
+        "parser": 2
+      },
+      "input": 420,
+      "input_long": 165,
+      "new_projects": {
+        "default": {
+          "balanced_accuracy": 0.9072,
+          "caught": 30,
+          "flagged_not_long": 5,
+          "missed": 5,
+          "passed_not_long": 112,
+          "sensitivity": 0.85714,
+          "specificity": 0.95726
+        },
+        "default_flags": 35,
+        "delta_balanced_accuracy_95": [
+          -0.0381,
+          0.0
+        ],
+        "draws_with_both_outcomes": 2000,
+        "functions": 152,
+        "limit_40": {
+          "balanced_accuracy": 0.89011,
+          "caught": 30,
+          "flagged_not_long": 9,
+          "missed": 5,
+          "passed_not_long": 108,
+          "sensitivity": 0.85714,
+          "specificity": 0.92308
+        },
+        "limit_40_flags": 39,
+        "long": 35,
+        "long_projects": 6,
+        "other_projects": 7,
+        "projects": {
+          "ApexCharts": 26,
+          "Atom": 60,
+          "JsPaint": 37,
+          "MapTalks": 13,
+          "OpenLayers": 2,
+          "PlayCanvas": 2,
+          "Xeokit-SDK": 12
+        }
+      },
+      "unique_functions": 154
+    },
+    "python": {
+      "all": {
+        "default_flags": 40,
+        "flagged_long": {
+          "default": 0,
+          "limit_40": 0
+        },
+        "functions": 196,
+        "limit_40_flags": 48,
+        "long": 0,
+        "long_projects": 0,
+        "other_projects": 9,
+        "projects": {
+          "ansible": 18,
+          "boto": 31,
+          "django": 26,
+          "ipython": 7,
+          "matplotlib": 14,
+          "nltk": 22,
+          "numpy": 21,
+          "scipy": 49,
+          "tornado": 8
+        },
+        "status": "insufficient_projects"
+      },
+      "excluded": {
+        "missing_source": 2,
+        "no_unique_function": 102
+      },
+      "input": 300,
+      "input_long": 2,
+      "new_projects": {
+        "default_flags": 35,
+        "flagged_long": {
+          "default": 0,
+          "limit_40": 0
+        },
+        "functions": 156,
+        "limit_40_flags": 41,
+        "long": 0,
+        "long_projects": 0,
+        "other_projects": 7,
+        "projects": {
+          "ansible": 18,
+          "boto": 31,
+          "ipython": 7,
+          "nltk": 22,
+          "numpy": 21,
+          "scipy": 49,
+          "tornado": 8
+        },
+        "status": "insufficient_projects"
+      },
+      "unique_functions": 196
+    }
+  }
+}

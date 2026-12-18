@@ -1,0 +1,177 @@
+{
+  "ap_change_without_metric": {
+    "code_lines": -0.03923,
+    "cognitive": 3e-05,
+    "cyclomatic": 0.00076,
+    "identical_branches": 0.0,
+    "max_boolean_operators": -0.0009,
+    "nesting": 0.00058,
+    "parameters": 0.00047
+  },
+  "ap_difference_95pct_all_minus_lines": [
+    -0.00421,
+    0.0039
+  ],
+  "bootstrap_draws": 1000,
+  "dataset_sha256": "8e05db55150a984f0b08ab211f5f612374790ea918ba08afc290cf122b63551b",
+  "folds": [
+    {
+      "methods": 85,
+      "positives": 50,
+      "projects": 43
+    },
+    {
+      "methods": 84,
+      "positives": 49,
+      "projects": 37
+    },
+    {
+      "methods": 68,
+      "positives": 38,
+      "projects": 41
+    },
+    {
+      "methods": 103,
+      "positives": 67,
+      "projects": 39
+    },
+    {
+      "methods": 57,
+      "positives": 30,
+      "projects": 33
+    }
+  ],
+  "header": {
+    "policy": {
+      "clone_min_tokens": 40,
+      "code_lines": 60,
+      "cognitive": 15,
+      "cyclomatic": 10,
+      "exits": null,
+      "fan_out": null,
+      "identical_branches": 0,
+      "max_boolean_operators": 3,
+      "max_crap": null,
+      "max_halstead_difficulty": null,
+      "max_halstead_volume": null,
+      "min_maintainability": null,
+      "nesting": 4,
+      "parameters": 5,
+      "review_clones": false,
+      "review_cycles": false
+    },
+    "version": "0.2.0"
+  },
+  "length_gate": {
+    "current_default": {
+      "false_negatives": 192,
+      "false_positive_rate": 0.0,
+      "false_positives": 0,
+      "precision": 1.0,
+      "recall": 0.17949,
+      "true_negatives": 163,
+      "true_positives": 42
+    },
+    "fitted": {
+      "false_negatives": 18,
+      "false_positive_rate": 0.11043,
+      "false_positives": 18,
+      "precision": 0.92308,
+      "recall": 0.92308,
+      "true_negatives": 145,
+      "true_positives": 216
+    },
+    "fitted_limits": [
+      19,
+      18,
+      18,
+      18,
+      18
+    ],
+    "refit_all": 18
+  },
+  "observations": 397,
+  "positives": 234,
+  "projects": 193,
+  "runtime_weights_changed": false,
+  "scores": {
+    "all_seven": {
+      "average_precision": 0.97877,
+      "brier": 0.0698,
+      "roc_auc": 0.96799
+    },
+    "cyclomatic": {
+      "average_precision": 0.93037,
+      "brier": 0.12891,
+      "roc_auc": 0.88933
+    },
+    "equal_penalty": {
+      "average_precision": 0.81324,
+      "brier": 0.19123,
+      "roc_auc": 0.7023
+    },
+    "lines": {
+      "average_precision": 0.97903,
+      "brier": 0.06998,
+      "roc_auc": 0.96828
+    }
+  },
+  "seed": 437,
+  "skipped": {
+    "invalid_utf8": 2,
+    "unavailable": 58
+  },
+  "sources_sha256": "cc72e7e4669a189934953f804346a2250eeccbdb69dd6e77e534d8d4f38cc4df",
+  "standardized_coefficients_by_fold": {
+    "code_lines": [
+      3.72266,
+      3.28522,
+      3.5248,
+      3.34217,
+      3.66671
+    ],
+    "cognitive": [
+      0.35877,
+      0.85036,
+      0.75485,
+      0.96569,
+      0.54388
+    ],
+    "cyclomatic": [
+      0.0912,
+      0.39468,
+      -0.04201,
+      -0.01051,
+      -0.13149
+    ],
+    "identical_branches": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "max_boolean_operators": [
+      0.51574,
+      0.39219,
+      0.38825,
+      0.26124,
+      0.39256
+    ],
+    "nesting": [
+      0.0054,
+      -0.3145,
+      -0.27765,
+      -0.34148,
+      -0.01277
+    ],
+    "parameters": [
+      0.07671,
+      0.2311,
+      0.1198,
+      0.1829,
+      0.10623
+    ]
+  },
+  "target": "MLCQ long method, majority of at least two reviewers"
+}

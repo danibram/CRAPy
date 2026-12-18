@@ -1,0 +1,9 @@
+# Experimental java limits from pilot-v1. See research/methodology.md.
+# Corpus SHA-256 e20d6238bdf03edc13654be70ebaff7ada058847aa7462265813c372dac55f23
+cyclomatic = 13
+cognitive = 20
+parameters = 5
+code_lines = 52
+nesting = 4
+max_boolean_operators = 1
+identical_branches = 0

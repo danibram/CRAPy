@@ -1,0 +1,240 @@
+{
+  "inputs": {
+    "Cargo.lock": "e8605035509c7c78c7bf7f4d1ae12a7a36d781f5c12252cd6c8e9045772d95cf",
+    "corpus.tsv": "e20d6238bdf03edc13654be70ebaff7ada058847aa7462265813c372dac55f23",
+    "models-v3-language.json": "b1690825838e78a054210d9701078e5593129b9549121a81f8c75b3c802e5e0b",
+    "models-v3.json": "f1cfaebc0938f48bb0b9e0e609018d6bd83268afae943f6a1200965b34a8adb9"
+  },
+  "projects": {
+    "go/hashicorp/terraform": {
+      "language_mean_health": 82.503001,
+      "mean_absolute_change": 1.15313,
+      "rank_correlation": 0.99901,
+      "stats": {
+        "duplicate_body": 473,
+        "eligible_files": 1088,
+        "functions": 7269,
+        "generated": 38,
+        "parsed_files": 1050,
+        "rejected_files": 0,
+        "retained": 6468,
+        "training_overlap": 328
+      },
+      "v3_mean_health": 81.53735
+    },
+    "go/kubernetes/kubernetes": {
+      "language_mean_health": 82.146055,
+      "mean_absolute_change": 0.935501,
+      "rank_correlation": 0.998813,
+      "stats": {
+        "duplicate_body": 994,
+        "eligible_files": 2041,
+        "functions": 13719,
+        "generated": 243,
+        "parsed_files": 1798,
+        "rejected_files": 0,
+        "retained": 11716,
+        "training_overlap": 1009
+      },
+      "v3_mean_health": 81.403596
+    },
+    "go/redis/go-redis": {
+      "language_mean_health": 82.648169,
+      "mean_absolute_change": 0.957723,
+      "rank_correlation": 0.998476,
+      "stats": {
+        "duplicate_body": 319,
+        "eligible_files": 75,
+        "functions": 1761,
+        "parsed_files": 75,
+        "rejected_files": 0,
+        "retained": 1412,
+        "training_overlap": 30
+      },
+      "v3_mean_health": 81.962797
+    },
+    "javascript/fastify/fastify": {
+      "language_mean_health": 83.041692,
+      "mean_absolute_change": 0.465738,
+      "rank_correlation": 0.999696,
+      "stats": {
+        "duplicate_body": 7,
+        "eligible_files": 28,
+        "functions": 351,
+        "parsed_files": 28,
+        "rejected_files": 0,
+        "retained": 337,
+        "training_overlap": 7
+      },
+      "v3_mean_health": 82.589611
+    },
+    "javascript/handlebars-lang/handlebars.js": {
+      "language_mean_health": 83.348083,
+      "mean_absolute_change": 0.582032,
+      "rank_correlation": 0.999649,
+      "stats": {
+        "eligible_files": 33,
+        "functions": 311,
+        "parsed_files": 33,
+        "rejected_files": 0,
+        "retained": 297,
+        "training_overlap": 14
+      },
+      "v3_mean_health": 82.779623
+    },
+    "javascript/prettier/prettier": {
+      "language_mean_health": 82.657753,
+      "mean_absolute_change": 0.55001,
+      "rank_correlation": 0.999777,
+      "stats": {
+        "duplicate_body": 86,
+        "eligible_files": 352,
+        "functions": 1952,
+        "parsed_files": 352,
+        "rejected_files": 0,
+        "retained": 1842,
+        "training_overlap": 17,
+        "zero_lines": 7
+      },
+      "v3_mean_health": 82.132215
+    },
+    "python/celery/celery": {
+      "language_mean_health": 85.41648,
+      "mean_absolute_change": 0.678781,
+      "rank_correlation": 0.997891,
+      "stats": {
+        "duplicate_body": 26,
+        "eligible_files": 152,
+        "functions": 2867,
+        "parsed_files": 152,
+        "rejected_files": 0,
+        "retained": 2731,
+        "training_overlap": 110
+      },
+      "v3_mean_health": 84.956589
+    },
+    "python/matplotlib/matplotlib": {
+      "language_mean_health": 82.597586,
+      "mean_absolute_change": 0.647355,
+      "rank_correlation": 0.997903,
+      "stats": {
+        "duplicate_body": 105,
+        "eligible_files": 138,
+        "functions": 5397,
+        "generated": 1,
+        "parsed_files": 136,
+        "rejected_files": 1,
+        "retained": 5187,
+        "training_overlap": 105
+      },
+      "v3_mean_health": 82.240718
+    },
+    "python/pytest-dev/pytest": {
+      "language_mean_health": 82.720864,
+      "mean_absolute_change": 0.643897,
+      "rank_correlation": 0.99842,
+      "stats": {
+        "duplicate_body": 10,
+        "eligible_files": 70,
+        "functions": 1864,
+        "parsed_files": 70,
+        "rejected_files": 0,
+        "retained": 1752,
+        "training_overlap": 102
+      },
+      "v3_mean_health": 82.404007
+    },
+    "rust/actix/actix-web": {
+      "language_mean_health": 91.482719,
+      "mean_absolute_change": 0.320961,
+      "rank_correlation": 0.999138,
+      "stats": {
+        "duplicate_body": 168,
+        "eligible_files": 84,
+        "functions": 1411,
+        "parsed_files": 84,
+        "rejected_files": 0,
+        "retained": 1189,
+        "training_overlap": 54
+      },
+      "v3_mean_health": 91.641255
+    },
+    "rust/dtolnay/syn": {
+      "language_mean_health": 86.398925,
+      "mean_absolute_change": 0.933638,
+      "rank_correlation": 0.998546,
+      "stats": {
+        "duplicate_body": 105,
+        "eligible_files": 55,
+        "functions": 998,
+        "generated": 7,
+        "parsed_files": 44,
+        "rejected_files": 4,
+        "retained": 862,
+        "training_overlap": 31
+      },
+      "v3_mean_health": 87.315303
+    },
+    "rust/sharkdp/bat": {
+      "language_mean_health": 91.002823,
+      "mean_absolute_change": 0.567102,
+      "rank_correlation": 0.999162,
+      "stats": {
+        "duplicate_body": 19,
+        "eligible_files": 40,
+        "functions": 644,
+        "parsed_files": 40,
+        "rejected_files": 0,
+        "retained": 586,
+        "training_overlap": 39
+      },
+      "v3_mean_health": 91.517874
+    },
+    "typescript/TanStack/query": {
+      "language_mean_health": 89.596,
+      "mean_absolute_change": 0.350839,
+      "rank_correlation": 0.999607,
+      "stats": {
+        "duplicate_body": 292,
+        "eligible_files": 240,
+        "functions": 1754,
+        "parsed_files": 240,
+        "rejected_files": 0,
+        "retained": 1379,
+        "training_overlap": 83
+      },
+      "v3_mean_health": 89.926735
+    },
+    "typescript/honojs/hono": {
+      "language_mean_health": 84.197159,
+      "mean_absolute_change": 0.548043,
+      "rank_correlation": 0.999729,
+      "stats": {
+        "duplicate_body": 38,
+        "eligible_files": 173,
+        "functions": 886,
+        "parsed_files": 165,
+        "rejected_files": 8,
+        "retained": 821,
+        "training_overlap": 18,
+        "zero_lines": 9
+      },
+      "v3_mean_health": 84.741378
+    },
+    "typescript/puppeteer/puppeteer": {
+      "language_mean_health": 89.234217,
+      "mean_absolute_change": 0.446738,
+      "rank_correlation": 0.999791,
+      "stats": {
+        "duplicate_body": 210,
+        "eligible_files": 165,
+        "functions": 2214,
+        "parsed_files": 158,
+        "rejected_files": 7,
+        "retained": 1960,
+        "training_overlap": 44
+      },
+      "v3_mean_health": 89.670566
+    }
+  }
+}

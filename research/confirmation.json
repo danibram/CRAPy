@@ -1,0 +1,40 @@
+{
+  "additional_checks": {
+    "python": [
+      "simple_statements",
+      14
+    ],
+    "typescript": [
+      "local_dependency_edges",
+      4
+    ]
+  },
+  "cases": {
+    "go": 48,
+    "javascript": 48,
+    "python": 68,
+    "rust": 48,
+    "typescript": 79
+  },
+  "inputs": {
+    "Cargo.lock": "e8605035509c7c78c7bf7f4d1ae12a7a36d781f5c12252cd6c8e9045772d95cf",
+    "confirmation.tsv": "c39ec9c6cc56c30d46089242394eee00c4f76d4241417baac310ae93df8f8067",
+    "corpus.tsv": "e20d6238bdf03edc13654be70ebaff7ada058847aa7462265813c372dac55f23",
+    "review-observations.json": "0855bc647ea19a43bc4ee1912424552e851ce1463077aac975ea7bd393776cd7"
+  },
+  "key_sha256": "1574e17a7fc95a8b5d5a374ba22e3d39cd2a7a4947616573eeb8ea3742da37ca",
+  "max_lines": [
+    5,
+    15,
+    40,
+    110
+  ],
+  "per_stratum": 2,
+  "seed": 437,
+  "study": "4717fb71edceb437af2c6e7cbde4888787720728315c291ed8c4b743fde31c85",
+  "targets": {
+    "balanced_accuracy": 0.65,
+    "sensitivity": 0.6,
+    "specificity": 0.6
+  }
+}

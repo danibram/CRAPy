@@ -1,0 +1,60 @@
+{
+  "cases": {
+    "go": 120,
+    "javascript": 120,
+    "python": 120,
+    "rust": 120,
+    "typescript": 120
+  },
+  "checks": {
+    "go": [
+      "code_lines",
+      40
+    ],
+    "javascript": [
+      "code_lines",
+      40
+    ],
+    "python": [
+      "code_lines",
+      40
+    ],
+    "rust": [
+      "code_lines",
+      40
+    ],
+    "typescript": [
+      "code_lines",
+      40
+    ]
+  },
+  "consensus": "at least two matching decisions and no opposing decision",
+  "inputs": {
+    "Cargo.lock": "e8605035509c7c78c7bf7f4d1ae12a7a36d781f5c12252cd6c8e9045772d95cf",
+    "ai-strict.tsv": "67ee27f8ea66491d6af351bc3d28e8e6d3620e6b781d446ff71ff8384c7e1d8a",
+    "corpus.tsv": "e20d6238bdf03edc13654be70ebaff7ada058847aa7462265813c372dac55f23",
+    "js-ts.toml": "b35c089833671aae5b6c6a4ca3efa2c8fad4e2360aff9a5171a58e4e9ef2746f",
+    "review-observations.json": "0855bc647ea19a43bc4ee1912424552e851ce1463077aac975ea7bd393776cd7"
+  },
+  "key_sha256": "755055147a7c3d85865b99982d405c2f711d81117aecb5c41f243207eacdec36",
+  "max_lines": [
+    5,
+    15,
+    40,
+    110
+  ],
+  "per_band": 5,
+  "reviewer_type": "ai",
+  "roles_per_language": [
+    "a",
+    "b",
+    "c"
+  ],
+  "seed": 437,
+  "study": "81e932427056899e0df8b9e7439b5d99ffbb65489c6dee5e398763d1b4711d94",
+  "targets": {
+    "balanced_accuracy": 0.65,
+    "sensitivity": 0.6,
+    "specificity": 0.6
+  }
+}

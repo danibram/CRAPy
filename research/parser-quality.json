@@ -1,0 +1,516 @@
+{
+  "confirmation": {
+    "go": {
+      "adapted": 0,
+      "adapted_functions": 0,
+      "eligible": 335,
+      "functions": 4388,
+      "parsed": 335,
+      "passes": true,
+      "projects": {
+        "go-kit/kit": {
+          "adapted": 0,
+          "adapted_functions": 0,
+          "eligible": 159,
+          "errors": [],
+          "functions": 996,
+          "parsed": 159
+        },
+        "go-sql-driver/mysql": {
+          "adapted": 0,
+          "adapted_functions": 0,
+          "eligible": 21,
+          "errors": [],
+          "functions": 198,
+          "parsed": 21
+        },
+        "gorilla/websocket": {
+          "adapted": 0,
+          "adapted_functions": 0,
+          "eligible": 14,
+          "errors": [],
+          "functions": 120,
+          "parsed": 14
+        },
+        "labstack/echo": {
+          "adapted": 0,
+          "adapted_functions": 0,
+          "eligible": 41,
+          "errors": [],
+          "functions": 540,
+          "parsed": 41
+        },
+        "nats-io/nats.go": {
+          "adapted": 0,
+          "adapted_functions": 0,
+          "eligible": 40,
+          "errors": [],
+          "functions": 1364,
+          "parsed": 40
+        },
+        "valyala/fasthttp": {
+          "adapted": 0,
+          "adapted_functions": 0,
+          "eligible": 60,
+          "errors": [],
+          "functions": 1170,
+          "parsed": 60
+        }
+      }
+    },
+    "javascript": {
+      "adapted": 0,
+      "adapted_functions": 0,
+      "eligible": 466,
+      "functions": 3112,
+      "parsed": 464,
+      "passes": true,
+      "projects": {
+        "MithrilJS/mithril.js": {
+          "adapted": 0,
+          "adapted_functions": 0,
+          "eligible": 49,
+          "errors": [],
+          "functions": 698,
+          "parsed": 49
+        },
+        "highlightjs/highlight.js": {
+          "adapted": 0,
+          "adapted_functions": 0,
+          "eligible": 211,
+          "errors": [
+            [
+              "src/languages/isbl.js",
+              "line 22: syntax tree exceeds depth 256"
+            ],
+            [
+              "src/languages/maxima.js",
+              "line 14: syntax tree exceeds depth 256"
+            ]
+          ],
+          "functions": 417,
+          "parsed": 209
+        },
+        "less/less.js": {
+          "adapted": 0,
+          "adapted_functions": 0,
+          "eligible": 109,
+          "errors": [],
+          "functions": 845,
+          "parsed": 109
+        },
+        "markedjs/marked": {
+          "adapted": 0,
+          "adapted_functions": 0,
+          "eligible": 11,
+          "errors": [],
+          "functions": 135,
+          "parsed": 11
+        },
+        "mochajs/mocha": {
+          "adapted": 0,
+          "adapted_functions": 0,
+          "eligible": 57,
+          "errors": [],
+          "functions": 693,
+          "parsed": 57
+        },
+        "postcss/postcss": {
+          "adapted": 0,
+          "adapted_functions": 0,
+          "eligible": 29,
+          "errors": [],
+          "functions": 324,
+          "parsed": 29
+        }
+      }
+    },
+    "python": {
+      "adapted": 0,
+      "adapted_functions": 0,
+      "eligible": 228,
+      "functions": 4263,
+      "parsed": 228,
+      "passes": true,
+      "projects": {
+        "Textualize/rich": {
+          "adapted": 0,
+          "adapted_functions": 0,
+          "eligible": 78,
+          "errors": [],
+          "functions": 900,
+          "parsed": 78
+        },
+        "aio-libs/aiohttp": {
+          "adapted": 0,
+          "adapted_functions": 0,
+          "eligible": 50,
+          "errors": [],
+          "functions": 1301,
+          "parsed": 50
+        },
+        "pallets/click": {
+          "adapted": 0,
+          "adapted_functions": 0,
+          "eligible": 16,
+          "errors": [],
+          "functions": 512,
+          "parsed": 16
+        },
+        "pallets/jinja": {
+          "adapted": 0,
+          "adapted_functions": 0,
+          "eligible": 25,
+          "errors": [],
+          "functions": 775,
+          "parsed": 25
+        },
+        "psf/black": {
+          "adapted": 0,
+          "adapted_functions": 0,
+          "eligible": 40,
+          "errors": [],
+          "functions": 580,
+          "parsed": 40
+        },
+        "python-attrs/attrs": {
+          "adapted": 0,
+          "adapted_functions": 0,
+          "eligible": 19,
+          "errors": [],
+          "functions": 195,
+          "parsed": 19
+        }
+      }
+    },
+    "rust": {
+      "adapted": 0,
+      "adapted_functions": 0,
+      "eligible": 411,
+      "functions": 6026,
+      "parsed": 411,
+      "passes": true,
+      "projects": {
+        "dtolnay/thiserror": {
+          "adapted": 0,
+          "adapted_functions": 0,
+          "eligible": 11,
+          "errors": [],
+          "functions": 116,
+          "parsed": 11
+        },
+        "rust-itertools/itertools": {
+          "adapted": 0,
+          "adapted_functions": 0,
+          "eligible": 50,
+          "errors": [],
+          "functions": 821,
+          "parsed": 50
+        },
+        "rust-lang/futures-rs": {
+          "adapted": 0,
+          "adapted_functions": 0,
+          "eligible": 181,
+          "errors": [],
+          "functions": 1313,
+          "parsed": 181
+        },
+        "rust-random/rand": {
+          "adapted": 0,
+          "adapted_functions": 0,
+          "eligible": 31,
+          "errors": [],
+          "functions": 361,
+          "parsed": 31
+        },
+        "rustls/rustls": {
+          "adapted": 0,
+          "adapted_functions": 0,
+          "eligible": 101,
+          "errors": [],
+          "functions": 2334,
+          "parsed": 101
+        },
+        "serde-rs/json": {
+          "adapted": 0,
+          "adapted_functions": 0,
+          "eligible": 37,
+          "errors": [],
+          "functions": 1081,
+          "parsed": 37
+        }
+      }
+    },
+    "typescript": {
+      "adapted": 8,
+      "adapted_functions": 52,
+      "eligible": 2237,
+      "functions": 10440,
+      "parsed": 2235,
+      "passes": true,
+      "projects": {
+        "date-fns/date-fns": {
+          "adapted": 4,
+          "adapted_functions": 0,
+          "eligible": 1478,
+          "errors": [],
+          "functions": 5031,
+          "parsed": 1478
+        },
+        "mswjs/msw": {
+          "adapted": 0,
+          "adapted_functions": 0,
+          "eligible": 93,
+          "errors": [],
+          "functions": 324,
+          "parsed": 93
+        },
+        "nestjs/swagger": {
+          "adapted": 0,
+          "adapted_functions": 0,
+          "eligible": 112,
+          "errors": [],
+          "functions": 638,
+          "parsed": 112
+        },
+        "reduxjs/redux-toolkit": {
+          "adapted": 4,
+          "adapted_functions": 52,
+          "eligible": 90,
+          "errors": [
+            [
+              "packages/toolkit/src/createAsyncThunk.ts",
+              "line 460, column 6: parser rejected ERROR"
+            ]
+          ],
+          "functions": 643,
+          "parsed": 89
+        },
+        "rollup/rollup": {
+          "adapted": 0,
+          "adapted_functions": 0,
+          "eligible": 265,
+          "errors": [],
+          "functions": 2023,
+          "parsed": 265
+        },
+        "vitest-dev/vitest": {
+          "adapted": 0,
+          "adapted_functions": 0,
+          "eligible": 199,
+          "errors": [
+            [
+              "packages/vitest/src/public/node.ts",
+              "line 175, column 8: parser rejected ERROR"
+            ]
+          ],
+          "functions": 1781,
+          "parsed": 198
+        }
+      }
+    }
+  },
+  "inputs": {
+    "Cargo.lock": "e8605035509c7c78c7bf7f4d1ae12a7a36d781f5c12252cd6c8e9045772d95cf",
+    "confirmation.tsv": "c39ec9c6cc56c30d46089242394eee00c4f76d4241417baac310ae93df8f8067",
+    "corpus.tsv": "e20d6238bdf03edc13654be70ebaff7ada058847aa7462265813c372dac55f23",
+    "language-results.json": "04c5f7f9077415ce2c9ce28e20b67baf223d2221530ee374991dc042372db882",
+    "review-observations.json": "0855bc647ea19a43bc4ee1912424552e851ce1463077aac975ea7bd393776cd7"
+  },
+  "languages": {
+    "go": {
+      "adapted": 0,
+      "adapted_functions": 0,
+      "eligible": 2923,
+      "functions": 22749,
+      "parsed": 2923,
+      "passes": true,
+      "projects": {
+        "hashicorp/terraform": {
+          "adapted": 0,
+          "adapted_functions": 0,
+          "eligible": 1050,
+          "errors": [],
+          "functions": 7269,
+          "parsed": 1050
+        },
+        "kubernetes/kubernetes": {
+          "adapted": 0,
+          "adapted_functions": 0,
+          "eligible": 1798,
+          "errors": [],
+          "functions": 13719,
+          "parsed": 1798
+        },
+        "redis/go-redis": {
+          "adapted": 0,
+          "adapted_functions": 0,
+          "eligible": 75,
+          "errors": [],
+          "functions": 1761,
+          "parsed": 75
+        }
+      }
+    },
+    "javascript": {
+      "adapted": 0,
+      "adapted_functions": 0,
+      "eligible": 413,
+      "functions": 2614,
+      "parsed": 413,
+      "passes": true,
+      "projects": {
+        "fastify/fastify": {
+          "adapted": 0,
+          "adapted_functions": 0,
+          "eligible": 28,
+          "errors": [],
+          "functions": 351,
+          "parsed": 28
+        },
+        "handlebars-lang/handlebars.js": {
+          "adapted": 0,
+          "adapted_functions": 0,
+          "eligible": 33,
+          "errors": [],
+          "functions": 311,
+          "parsed": 33
+        },
+        "prettier/prettier": {
+          "adapted": 0,
+          "adapted_functions": 0,
+          "eligible": 352,
+          "errors": [],
+          "functions": 1952,
+          "parsed": 352
+        }
+      }
+    },
+    "python": {
+      "adapted": 0,
+      "adapted_functions": 0,
+      "eligible": 359,
+      "functions": 10128,
+      "parsed": 358,
+      "passes": true,
+      "projects": {
+        "celery/celery": {
+          "adapted": 0,
+          "adapted_functions": 0,
+          "eligible": 152,
+          "errors": [],
+          "functions": 2867,
+          "parsed": 152
+        },
+        "matplotlib/matplotlib": {
+          "adapted": 0,
+          "adapted_functions": 0,
+          "eligible": 137,
+          "errors": [
+            [
+              "lib/matplotlib/axis.py",
+              "line 2096, column 40: parser rejected identifier"
+            ]
+          ],
+          "functions": 5397,
+          "parsed": 136
+        },
+        "pytest-dev/pytest": {
+          "adapted": 0,
+          "adapted_functions": 0,
+          "eligible": 70,
+          "errors": [],
+          "functions": 1864,
+          "parsed": 70
+        }
+      }
+    },
+    "rust": {
+      "adapted": 3,
+      "adapted_functions": 81,
+      "eligible": 172,
+      "functions": 3134,
+      "parsed": 171,
+      "passes": true,
+      "projects": {
+        "actix/actix-web": {
+          "adapted": 0,
+          "adapted_functions": 0,
+          "eligible": 84,
+          "errors": [],
+          "functions": 1411,
+          "parsed": 84
+        },
+        "dtolnay/syn": {
+          "adapted": 3,
+          "adapted_functions": 81,
+          "eligible": 48,
+          "errors": [
+            [
+              "src/error.rs",
+              "line 124, column 1: parser rejected ERROR"
+            ]
+          ],
+          "functions": 1079,
+          "parsed": 47
+        },
+        "sharkdp/bat": {
+          "adapted": 0,
+          "adapted_functions": 0,
+          "eligible": 40,
+          "errors": [],
+          "functions": 644,
+          "parsed": 40
+        }
+      }
+    },
+    "typescript": {
+      "adapted": 12,
+      "adapted_functions": 112,
+      "eligible": 578,
+      "functions": 4966,
+      "parsed": 575,
+      "passes": true,
+      "projects": {
+        "TanStack/query": {
+          "adapted": 0,
+          "adapted_functions": 0,
+          "eligible": 240,
+          "errors": [],
+          "functions": 1754,
+          "parsed": 240
+        },
+        "honojs/hono": {
+          "adapted": 8,
+          "adapted_functions": 112,
+          "eligible": 173,
+          "errors": [],
+          "functions": 998,
+          "parsed": 173
+        },
+        "puppeteer/puppeteer": {
+          "adapted": 4,
+          "adapted_functions": 0,
+          "eligible": 165,
+          "errors": [
+            [
+              "packages/puppeteer-core/src/api/Frame.ts",
+              "line 1, column 1: parser rejected ERROR"
+            ],
+            [
+              "packages/puppeteer-core/src/common/HandleIterator.ts",
+              "line 40, column 5: parser rejected ERROR"
+            ],
+            [
+              "packages/puppeteer-core/src/common/USKeyboardLayout.ts",
+              "line 28: syntax tree exceeds depth 256"
+            ]
+          ],
+          "functions": 2214,
+          "parsed": 162
+        }
+      }
+    }
+  },
+  "minimum_percent": 99
+}

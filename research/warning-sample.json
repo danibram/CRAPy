@@ -1,0 +1,192 @@
+{
+  "adoption": "Fewer false positives and at least 80% retained requests in test, both labels in at least two projects. Otherwise keep baseline.",
+  "consensus": "three submissions, two matching decisions and no opposition",
+  "controls_per_project": 1,
+  "grid": {
+    "code_lines": [
+      42,
+      44,
+      46,
+      48,
+      50
+    ],
+    "cognitive": [
+      3,
+      6,
+      9
+    ],
+    "cyclomatic": [
+      3,
+      5,
+      7
+    ],
+    "nesting": [
+      1,
+      2
+    ]
+  },
+  "grid_order": [
+    "code_lines",
+    "cyclomatic",
+    "cognitive",
+    "nesting"
+  ],
+  "inputs": {
+    "Cargo.lock": "e8605035509c7c78c7bf7f4d1ae12a7a36d781f5c12252cd6c8e9045772d95cf",
+    "ai-strict-sample.json": "a55e53bf6a0ad1ddeeb784fcf53073b244574cc011ae8022cdee453da4368db1",
+    "review-observations.json": "0855bc647ea19a43bc4ee1912424552e851ce1463077aac975ea7bd393776cd7",
+    "warning-study.tsv": "1b796cbc61c348e4f576cedf83d4693e33b0fdf61dcf1b66bed81b9af1dbafc8"
+  },
+  "length_limit": 40,
+  "populations": {
+    "angular/angular-cli": {
+      "pool": 4595,
+      "warnings": 49
+    },
+    "babel/babel": {
+      "pool": 4322,
+      "warnings": 34
+    },
+    "bevyengine/bevy": {
+      "pool": 12443,
+      "warnings": 193
+    },
+    "bokeh/bokeh": {
+      "pool": 1958,
+      "warnings": 17
+    },
+    "denoland/deno_std": {
+      "pool": 4701,
+      "warnings": 10
+    },
+    "diesel-rs/diesel": {
+      "pool": 1824,
+      "warnings": 18
+    },
+    "docker/cli": {
+      "pool": 2127,
+      "warnings": 16
+    },
+    "evanw/esbuild": {
+      "pool": 1521,
+      "warnings": 18
+    },
+    "go-delve/delve": {
+      "pool": 2293,
+      "warnings": 18
+    },
+    "golang/tools": {
+      "pool": 1775,
+      "warnings": 10
+    },
+    "handsontable/handsontable": {
+      "pool": 4848,
+      "warnings": 20
+    },
+    "helix-editor/helix": {
+      "pool": 3375,
+      "warnings": 45
+    },
+    "jestjs/jest": {
+      "pool": 2579,
+      "warnings": 23
+    },
+    "jquery/jquery-ui": {
+      "pool": 1117,
+      "warnings": 7
+    },
+    "mermaid-js/mermaid": {
+      "pool": 866,
+      "warnings": 19
+    },
+    "networkx/networkx": {
+      "pool": 2158,
+      "warnings": 250
+    },
+    "nushell/nushell": {
+      "pool": 11567,
+      "warnings": 215
+    },
+    "parallax/jsPDF": {
+      "pool": 1438,
+      "warnings": 12
+    },
+    "plotly/dash": {
+      "pool": 631,
+      "warnings": 10
+    },
+    "prisma/prisma": {
+      "pool": 2703,
+      "warnings": 28
+    },
+    "ratatui/ratatui": {
+      "pool": 1689,
+      "warnings": 14
+    },
+    "rclone/rclone": {
+      "pool": 5901,
+      "warnings": 112
+    },
+    "scikit-learn/scikit-learn": {
+      "pool": 3540,
+      "warnings": 189
+    },
+    "sequelize/sequelize": {
+      "pool": 1586,
+      "warnings": 12
+    },
+    "sqlalchemy/sqlalchemy": {
+      "pool": 7873,
+      "warnings": 136
+    },
+    "starship/starship": {
+      "pool": 2523,
+      "warnings": 18
+    },
+    "swagger-api/swagger-ui": {
+      "pool": 1445,
+      "warnings": 19
+    },
+    "sympy/sympy": {
+      "pool": 2743,
+      "warnings": 98
+    },
+    "traefik/traefik": {
+      "pool": 2293,
+      "warnings": 28
+    },
+    "typescript-eslint/typescript-eslint": {
+      "pool": 3095,
+      "warnings": 26
+    }
+  },
+  "reviewer_type": "ai",
+  "reviewers": {
+    "test": [
+      "mint",
+      "plum",
+      "ruby"
+    ],
+    "train": [
+      "iris",
+      "jade",
+      "opal"
+    ]
+  },
+  "samples": {
+    "test": {
+      "key_sha256": "0c2fe86cd331c8bbc4061c40bc1a45fffd2ce6b070745fdb103551690a242741",
+      "study": "569007b6a7221f1011fbc60afe70ce60231ea42202d0048c16ec195359c78d26",
+      "tasks": 120
+    },
+    "train": {
+      "key_sha256": "7d24af2fbdc45d435a707b2cd593b3ec19999f10deaa3183c8477e359c51a243",
+      "study": "635e32da33d4c686b3c6b50a6ed5fe6d154dd2ef926a829968b8a8327c7a2763",
+      "tasks": 120
+    }
+  },
+  "seed": 438,
+  "selection": "Remove most false positives retaining at least 80% of requested warnings. Break ties by retaining more requests then grid order. Keep baseline if no gain.",
+  "trial_definition": "One extra requirement per language. Body lines must exceed the specified limit or a single secondary metric must reach the specified minimum. All trials require a baseline warning.",
+  "warnings_per_project": 7
+}

@@ -1,0 +1,669 @@
+{
+  "followup_panel": {
+    "human_votes": 0,
+    "reasons": {
+      "data": 17,
+      "expression": 12,
+      "flow": 15,
+      "reuse": 43,
+      "size": 32
+    },
+    "reviewer_type": "ai",
+    "study": "c6f03deef9d238a2cce450063f7c1e7b0997b616b27828b4696250bd81e5f664",
+    "tasks": {
+      "agreed": 107,
+      "split": 13
+    },
+    "votes": {
+      "continue": 241,
+      "review": 119
+    },
+    "votes_sha256": "fcbac2a6be8bc69eb79d2d78d7a559028c62f42ece7ac47dfbc8e0de2126bbc4"
+  },
+  "languages": {
+    "go": {
+      "baseline": {
+        "false_positives": 26,
+        "useful": 5
+      },
+      "candidate": {
+        "false_positives": 23,
+        "useful": 5
+      },
+      "final": {
+        "false_positives": 23,
+        "useful": 5
+      },
+      "projects": {
+        "grafana/loki": {
+          "baseline": {
+            "false_positives": 5,
+            "useful": 2
+          },
+          "candidate": {
+            "false_positives": 4,
+            "useful": 2
+          }
+        },
+        "hashicorp/consul": {
+          "baseline": {
+            "false_positives": 6,
+            "useful": 1
+          },
+          "candidate": {
+            "false_positives": 5,
+            "useful": 1
+          }
+        },
+        "klauspost/compress": {
+          "baseline": {
+            "false_positives": 8,
+            "useful": 1
+          },
+          "candidate": {
+            "false_positives": 8,
+            "useful": 1
+          }
+        },
+        "moby/moby": {
+          "baseline": {
+            "false_positives": 7,
+            "useful": 1
+          },
+          "candidate": {
+            "false_positives": 6,
+            "useful": 1
+          }
+        }
+      },
+      "rule": [
+        "code_lines",
+        41
+      ],
+      "selected": [
+        "code_lines",
+        41
+      ],
+      "split": "followup",
+      "status": "adopt"
+    },
+    "javascript": {
+      "baseline": {
+        "false_positives": 9,
+        "useful": 18
+      },
+      "candidate": {
+        "false_positives": 7,
+        "useful": 12
+      },
+      "final": {
+        "false_positives": 9,
+        "useful": 18
+      },
+      "projects": {
+        "google/blockly": {
+          "baseline": {
+            "false_positives": 3,
+            "useful": 5
+          },
+          "candidate": {
+            "false_positives": 3,
+            "useful": 3
+          }
+        },
+        "josdejong/mathjs": {
+          "baseline": {
+            "false_positives": 0,
+            "useful": 3
+          },
+          "candidate": {
+            "false_positives": 0,
+            "useful": 2
+          }
+        },
+        "knex/knex": {
+          "baseline": {
+            "false_positives": 2,
+            "useful": 6
+          },
+          "candidate": {
+            "false_positives": 2,
+            "useful": 4
+          }
+        },
+        "phaserjs/phaser": {
+          "baseline": {
+            "false_positives": 4,
+            "useful": 4
+          },
+          "candidate": {
+            "false_positives": 2,
+            "useful": 3
+          }
+        }
+      },
+      "rule": [
+        "cyclomatic",
+        3
+      ],
+      "selected": null,
+      "split": "followup",
+      "status": "lost_requests"
+    },
+    "python": {
+      "baseline": {
+        "false_positives": 25,
+        "useful": 9
+      },
+      "candidate": {
+        "false_positives": 19,
+        "useful": 7
+      },
+      "final": {
+        "false_positives": 25,
+        "useful": 9
+      },
+      "projects": {
+        "apache/airflow": {
+          "baseline": {
+            "false_positives": 2,
+            "useful": 6
+          },
+          "candidate": {
+            "false_positives": 2,
+            "useful": 4
+          }
+        },
+        "pypa/setuptools": {
+          "baseline": {
+            "false_positives": 9,
+            "useful": 0
+          },
+          "candidate": {
+            "false_positives": 6,
+            "useful": 0
+          }
+        },
+        "python-pillow/pillow": {
+          "baseline": {
+            "false_positives": 7,
+            "useful": 2
+          },
+          "candidate": {
+            "false_positives": 5,
+            "useful": 2
+          }
+        },
+        "python/mypy": {
+          "baseline": {
+            "false_positives": 7,
+            "useful": 1
+          },
+          "candidate": {
+            "false_positives": 6,
+            "useful": 1
+          }
+        }
+      },
+      "rule": [
+        "cognitive",
+        6
+      ],
+      "selected": null,
+      "split": "followup",
+      "status": "lost_requests"
+    },
+    "rust": {
+      "baseline": {
+        "false_positives": 13,
+        "useful": 7
+      },
+      "candidate": {
+        "false_positives": 9,
+        "useful": 6
+      },
+      "final": {
+        "false_positives": 9,
+        "useful": 6
+      },
+      "projects": {
+        "bevyengine/bevy": {
+          "baseline": {
+            "false_positives": 7,
+            "useful": 0
+          },
+          "candidate": {
+            "false_positives": 6,
+            "useful": 0
+          }
+        },
+        "diesel-rs/diesel": {
+          "baseline": {
+            "false_positives": 2,
+            "useful": 4
+          },
+          "candidate": {
+            "false_positives": 0,
+            "useful": 4
+          }
+        },
+        "starship/starship": {
+          "baseline": {
+            "false_positives": 4,
+            "useful": 3
+          },
+          "candidate": {
+            "false_positives": 3,
+            "useful": 2
+          }
+        }
+      },
+      "rule": [
+        "code_lines",
+        46
+      ],
+      "selected": [
+        "code_lines",
+        46
+      ],
+      "split": "test",
+      "status": "adopt"
+    },
+    "typescript": {
+      "baseline": {
+        "false_positives": 8,
+        "useful": 10
+      },
+      "candidate": {
+        "false_positives": 5,
+        "useful": 8
+      },
+      "final": {
+        "false_positives": 5,
+        "useful": 8
+      },
+      "projects": {
+        "angular/angular-cli": {
+          "baseline": {
+            "false_positives": 3,
+            "useful": 4
+          },
+          "candidate": {
+            "false_positives": 0,
+            "useful": 2
+          }
+        },
+        "babel/babel": {
+          "baseline": {
+            "false_positives": 4,
+            "useful": 3
+          },
+          "candidate": {
+            "false_positives": 4,
+            "useful": 3
+          }
+        },
+        "jestjs/jest": {
+          "baseline": {
+            "false_positives": 1,
+            "useful": 3
+          },
+          "candidate": {
+            "false_positives": 1,
+            "useful": 3
+          }
+        }
+      },
+      "rule": [
+        "cyclomatic",
+        5
+      ],
+      "selected": [
+        "cyclomatic",
+        5
+      ],
+      "split": "test",
+      "status": "adopt"
+    }
+  },
+  "profile_sha256": "151d14bda397846e87e86d59f880355724cc181c087381d5aa61008976074aa9",
+  "protocol_sha256": "dc2837e96f7ced12275905cc81bfa4a5913c16dee732a04ebea66bb6d23f1047",
+  "workload": {
+    "angular/angular-cli": {
+      "baseline": 60,
+      "final": 19,
+      "functions": 4619,
+      "language": "typescript",
+      "parsed_files": 551,
+      "rejected_files": 9
+    },
+    "apache/airflow": {
+      "baseline": 171,
+      "final": 171,
+      "functions": 12452,
+      "language": "python",
+      "parsed_files": 1929,
+      "rejected_files": 0
+    },
+    "babel/babel": {
+      "baseline": 36,
+      "final": 32,
+      "functions": 4346,
+      "language": "typescript",
+      "parsed_files": 554,
+      "rejected_files": 6
+    },
+    "bevyengine/bevy": {
+      "baseline": 194,
+      "final": 119,
+      "functions": 12517,
+      "language": "rust",
+      "parsed_files": 784,
+      "rejected_files": 8
+    },
+    "bokeh/bokeh": {
+      "baseline": 17,
+      "final": 17,
+      "functions": 1965,
+      "language": "python",
+      "parsed_files": 353,
+      "rejected_files": 0
+    },
+    "denoland/deno_std": {
+      "baseline": 66,
+      "final": 11,
+      "functions": 4712,
+      "language": "typescript",
+      "parsed_files": 869,
+      "rejected_files": 0
+    },
+    "diesel-rs/diesel": {
+      "baseline": 18,
+      "final": 10,
+      "functions": 1860,
+      "language": "rust",
+      "parsed_files": 241,
+      "rejected_files": 1
+    },
+    "docker/cli": {
+      "baseline": 16,
+      "final": 16,
+      "functions": 2139,
+      "language": "go",
+      "parsed_files": 295,
+      "rejected_files": 0
+    },
+    "evanw/esbuild": {
+      "baseline": 19,
+      "final": 16,
+      "functions": 1530,
+      "language": "go",
+      "parsed_files": 96,
+      "rejected_files": 0
+    },
+    "go-delve/delve": {
+      "baseline": 18,
+      "final": 17,
+      "functions": 2302,
+      "language": "go",
+      "parsed_files": 196,
+      "rejected_files": 0
+    },
+    "golang/tools": {
+      "baseline": 10,
+      "final": 9,
+      "functions": 1782,
+      "language": "go",
+      "parsed_files": 230,
+      "rejected_files": 0
+    },
+    "google/blockly": {
+      "baseline": 20,
+      "final": 20,
+      "functions": 2431,
+      "language": "javascript",
+      "parsed_files": 256,
+      "rejected_files": 0
+    },
+    "grafana/loki": {
+      "baseline": 103,
+      "final": 92,
+      "functions": 8854,
+      "language": "go",
+      "parsed_files": 863,
+      "rejected_files": 0
+    },
+    "handsontable/handsontable": {
+      "baseline": 20,
+      "final": 20,
+      "functions": 4857,
+      "language": "javascript",
+      "parsed_files": 578,
+      "rejected_files": 0
+    },
+    "hashicorp/consul": {
+      "baseline": 99,
+      "final": 92,
+      "functions": 6413,
+      "language": "go",
+      "parsed_files": 685,
+      "rejected_files": 0
+    },
+    "helix-editor/helix": {
+      "baseline": 45,
+      "final": 27,
+      "functions": 3386,
+      "language": "rust",
+      "parsed_files": 108,
+      "rejected_files": 0
+    },
+    "jestjs/jest": {
+      "baseline": 23,
+      "final": 21,
+      "functions": 2604,
+      "language": "typescript",
+      "parsed_files": 342,
+      "rejected_files": 3
+    },
+    "josdejong/mathjs": {
+      "baseline": 8,
+      "final": 8,
+      "functions": 2681,
+      "language": "javascript",
+      "parsed_files": 658,
+      "rejected_files": 0
+    },
+    "jquery/jquery-ui": {
+      "baseline": 10,
+      "final": 10,
+      "functions": 1121,
+      "language": "javascript",
+      "parsed_files": 125,
+      "rejected_files": 1
+    },
+    "klauspost/compress": {
+      "baseline": 15,
+      "final": 15,
+      "functions": 1314,
+      "language": "go",
+      "parsed_files": 135,
+      "rejected_files": 0
+    },
+    "knex/knex": {
+      "baseline": 11,
+      "final": 11,
+      "functions": 1841,
+      "language": "javascript",
+      "parsed_files": 139,
+      "rejected_files": 1
+    },
+    "mermaid-js/mermaid": {
+      "baseline": 21,
+      "final": 21,
+      "functions": 866,
+      "language": "javascript",
+      "parsed_files": 82,
+      "rejected_files": 0
+    },
+    "moby/moby": {
+      "baseline": 28,
+      "final": 23,
+      "functions": 2217,
+      "language": "go",
+      "parsed_files": 325,
+      "rejected_files": 0
+    },
+    "networkx/networkx": {
+      "baseline": 250,
+      "final": 250,
+      "functions": 2163,
+      "language": "python",
+      "parsed_files": 282,
+      "rejected_files": 0
+    },
+    "nushell/nushell": {
+      "baseline": 215,
+      "final": 110,
+      "functions": 11612,
+      "language": "rust",
+      "parsed_files": 1097,
+      "rejected_files": 0
+    },
+    "parallax/jsPDF": {
+      "baseline": 14,
+      "final": 14,
+      "functions": 1440,
+      "language": "javascript",
+      "parsed_files": 52,
+      "rejected_files": 0
+    },
+    "phaserjs/phaser": {
+      "baseline": 92,
+      "final": 92,
+      "functions": 5508,
+      "language": "javascript",
+      "parsed_files": 1996,
+      "rejected_files": 0
+    },
+    "plotly/dash": {
+      "baseline": 11,
+      "final": 11,
+      "functions": 636,
+      "language": "python",
+      "parsed_files": 200,
+      "rejected_files": 0
+    },
+    "prisma/prisma": {
+      "baseline": 28,
+      "final": 13,
+      "functions": 2704,
+      "language": "typescript",
+      "parsed_files": 687,
+      "rejected_files": 5
+    },
+    "pypa/setuptools": {
+      "baseline": 31,
+      "final": 31,
+      "functions": 3186,
+      "language": "python",
+      "parsed_files": 233,
+      "rejected_files": 0
+    },
+    "python-pillow/Pillow": {
+      "baseline": 19,
+      "final": 19,
+      "functions": 1129,
+      "language": "python",
+      "parsed_files": 95,
+      "rejected_files": 0
+    },
+    "python/mypy": {
+      "baseline": 12,
+      "final": 12,
+      "functions": 4464,
+      "language": "python",
+      "parsed_files": 132,
+      "rejected_files": 0
+    },
+    "ratatui/ratatui": {
+      "baseline": 14,
+      "final": 10,
+      "functions": 1689,
+      "language": "rust",
+      "parsed_files": 79,
+      "rejected_files": 0
+    },
+    "rclone/rclone": {
+      "baseline": 112,
+      "final": 99,
+      "functions": 5915,
+      "language": "go",
+      "parsed_files": 350,
+      "rejected_files": 0
+    },
+    "scikit-learn/scikit-learn": {
+      "baseline": 189,
+      "final": 189,
+      "functions": 3550,
+      "language": "python",
+      "parsed_files": 272,
+      "rejected_files": 0
+    },
+    "sequelize/sequelize": {
+      "baseline": 12,
+      "final": 12,
+      "functions": 1587,
+      "language": "javascript",
+      "parsed_files": 81,
+      "rejected_files": 0
+    },
+    "sqlalchemy/sqlalchemy": {
+      "baseline": 136,
+      "final": 136,
+      "functions": 7895,
+      "language": "python",
+      "parsed_files": 217,
+      "rejected_files": 0
+    },
+    "starship/starship": {
+      "baseline": 18,
+      "final": 9,
+      "functions": 2541,
+      "language": "rust",
+      "parsed_files": 216,
+      "rejected_files": 0
+    },
+    "swagger-api/swagger-ui": {
+      "baseline": 19,
+      "final": 19,
+      "functions": 1448,
+      "language": "javascript",
+      "parsed_files": 376,
+      "rejected_files": 2
+    },
+    "sympy/sympy": {
+      "baseline": 98,
+      "final": 98,
+      "functions": 2744,
+      "language": "python",
+      "parsed_files": 106,
+      "rejected_files": 0
+    },
+    "traefik/traefik": {
+      "baseline": 28,
+      "final": 25,
+      "functions": 2293,
+      "language": "go",
+      "parsed_files": 306,
+      "rejected_files": 0
+    },
+    "typescript-eslint/typescript-eslint": {
+      "baseline": 29,
+      "final": 15,
+      "functions": 3101,
+      "language": "typescript",
+      "parsed_files": 761,
+      "rejected_files": 3
+    }
+  }
+}

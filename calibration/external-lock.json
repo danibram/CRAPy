@@ -1,0 +1,27 @@
+{
+  "typescript": {
+    "file": "flint-ts.zip",
+    "url": "https://zenodo.org/api/records/17315820/files/replication-pkg.zip/content",
+    "sha256": "7794d22e6cae72463175e96bb0bdebfa432568edfb87c8fffc10e1c8125c2315"
+  },
+  "python": {
+    "file": "codequal.zip",
+    "url": "https://zenodo.org/api/records/17765078/files/codequal_dataset.zip/content",
+    "sha256": "228ac20ae8c8b842c814b609fc01d6d6d387710d6066e7d2dc299f52967c5acc"
+  },
+  "javascript": {
+    "snippets": "https://www.howreadable.com/snippets/",
+    "results": "https://www.howreadable.com/results/",
+    "canonical_sha256": "5deeb889ab31bb60dc86705481d5ecc14ca90f9dd54b4111ad15ce2a671a5c41"
+  },
+  "go": {
+    "file": "go-survey.zip",
+    "url": "https://codeload.github.com/piternet/code-readability-thesis/zip/374c113682c9bcf5a2ccbd026d4f7b795cc0e7a8",
+    "sha256": "434c296c5164e4ee6037062d829b5a5395d640debd4d554020b53273e7dbb1ff"
+  },
+  "rust": {
+    "file": "rust-book.tgz",
+    "url": "https://zenodo.org/api/records/10798571/files/rust-book-supplemental-oopsla24-src.tar.gz/content",
+    "sha256": "cce5201a26cb5540dc077c975247e532f22f0dc9df8665c279b15f0634025324"
+  }
+}

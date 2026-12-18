@@ -1,0 +1,1625 @@
+{
+  "cargo_lock_sha256": "e8605035509c7c78c7bf7f4d1ae12a7a36d781f5c12252cd6c8e9045772d95cf",
+  "header": {
+    "policy": {
+      "clone_min_tokens": 40,
+      "code_lines": 60,
+      "cognitive": 15,
+      "cyclomatic": 10,
+      "exits": null,
+      "fan_out": null,
+      "identical_branches": 0,
+      "max_boolean_operators": 3,
+      "max_crap": null,
+      "max_halstead_difficulty": null,
+      "max_halstead_volume": null,
+      "min_maintainability": null,
+      "nesting": 4,
+      "parameters": 5,
+      "review_clones": false,
+      "review_cycles": false
+    },
+    "version": "0.2.0"
+  },
+  "lock_sha256": "f09d5fc83cff2ba989c58bac792987e9d634d61513fde313a20d0c08a57f5322",
+  "model": "uncapped seven plus one",
+  "outcomes": {
+    "long_method_priority": {
+      "candidates": {
+        "boolean_operators": {
+          "baseline_mae": 0.0933135,
+          "candidate_mae": 0.0923751,
+          "delta_mae": -0.0009384,
+          "improved": 6,
+          "nonzero": 556,
+          "observations": 2495,
+          "project_delta": {
+            "MonoGame/MonoGame": -0.0026101,
+            "OpenRA/OpenRA": 4.29e-05,
+            "ShareX/ShareX": -0.0007686,
+            "egordorichev/BurningKnight": -0.0013973,
+            "jellyfin/jellyfin": -0.0017917,
+            "nozzlegear/ShopifySharp": -0.0009032,
+            "ppy/osu": -0.0006858,
+            "wieslawsoltes/Core2D": 0.0006067
+          },
+          "projects": 8,
+          "worsened": 2
+        },
+        "cognitive_density": {
+          "baseline_mae": 0.0933135,
+          "candidate_mae": 0.0933135,
+          "delta_mae": 0.0,
+          "improved": 0,
+          "nonzero": 1782,
+          "observations": 2495,
+          "project_delta": {
+            "MonoGame/MonoGame": 0.0,
+            "OpenRA/OpenRA": 0.0,
+            "ShareX/ShareX": 0.0,
+            "egordorichev/BurningKnight": 0.0,
+            "jellyfin/jellyfin": 0.0,
+            "nozzlegear/ShopifySharp": 0.0,
+            "ppy/osu": 0.0,
+            "wieslawsoltes/Core2D": 0.0
+          },
+          "projects": 8,
+          "worsened": 0
+        },
+        "control_kind_entropy_bits": {
+          "baseline_mae": 0.0933135,
+          "candidate_mae": 0.0933135,
+          "delta_mae": 0.0,
+          "improved": 0,
+          "nonzero": 759,
+          "observations": 2495,
+          "project_delta": {
+            "MonoGame/MonoGame": 0.0,
+            "OpenRA/OpenRA": 0.0,
+            "ShareX/ShareX": 0.0,
+            "egordorichev/BurningKnight": 0.0,
+            "jellyfin/jellyfin": 0.0,
+            "nozzlegear/ShopifySharp": 0.0,
+            "ppy/osu": 0.0,
+            "wieslawsoltes/Core2D": 0.0
+          },
+          "projects": 8,
+          "worsened": 0
+        },
+        "halstead_difficulty": {
+          "baseline_mae": 0.0933135,
+          "candidate_mae": 0.0914416,
+          "delta_mae": -0.0018719,
+          "improved": 6,
+          "nonzero": 2495,
+          "observations": 2495,
+          "project_delta": {
+            "MonoGame/MonoGame": 0.0010077,
+            "OpenRA/OpenRA": -0.0023796,
+            "ShareX/ShareX": 0.0026841,
+            "egordorichev/BurningKnight": -0.0020694,
+            "jellyfin/jellyfin": -0.0054092,
+            "nozzlegear/ShopifySharp": -0.0002929,
+            "ppy/osu": -0.0072865,
+            "wieslawsoltes/Core2D": -0.0012299
+          },
+          "projects": 8,
+          "worsened": 2
+        },
+        "local_dependency_edges": {
+          "baseline_mae": 0.0933135,
+          "candidate_mae": 0.0926439,
+          "delta_mae": -0.0006696,
+          "improved": 5,
+          "nonzero": 1014,
+          "observations": 2495,
+          "project_delta": {
+            "MonoGame/MonoGame": -0.0011213,
+            "OpenRA/OpenRA": -0.006237,
+            "ShareX/ShareX": 0.0005195,
+            "egordorichev/BurningKnight": -0.0043058,
+            "jellyfin/jellyfin": -0.0044256,
+            "nozzlegear/ShopifySharp": 0.0185557,
+            "ppy/osu": -0.0181078,
+            "wieslawsoltes/Core2D": 0.009765
+          },
+          "projects": 8,
+          "worsened": 3
+        },
+        "local_duplicate_statements": {
+          "baseline_mae": 0.0933135,
+          "candidate_mae": 0.09272,
+          "delta_mae": -0.0005935,
+          "improved": 3,
+          "nonzero": 319,
+          "observations": 2495,
+          "project_delta": {
+            "MonoGame/MonoGame": 0.0004423,
+            "OpenRA/OpenRA": 0.0012548,
+            "ShareX/ShareX": 0.0001577,
+            "egordorichev/BurningKnight": 0.0003699,
+            "jellyfin/jellyfin": -0.0016172,
+            "nozzlegear/ShopifySharp": 0.0010011,
+            "ppy/osu": -0.0037814,
+            "wieslawsoltes/Core2D": -0.0025751
+          },
+          "projects": 8,
+          "worsened": 5
+        },
+        "local_reads": {
+          "baseline_mae": 0.0933135,
+          "candidate_mae": 0.0916621,
+          "delta_mae": -0.0016515,
+          "improved": 4,
+          "nonzero": 2102,
+          "observations": 2495,
+          "project_delta": {
+            "MonoGame/MonoGame": 0.0011834,
+            "OpenRA/OpenRA": -0.0014565,
+            "ShareX/ShareX": -0.0011659,
+            "egordorichev/BurningKnight": -0.0041282,
+            "jellyfin/jellyfin": 0.0010941,
+            "nozzlegear/ShopifySharp": 0.0024643,
+            "ppy/osu": -0.0141727,
+            "wieslawsoltes/Core2D": 0.0029699
+          },
+          "projects": 8,
+          "worsened": 4
+        },
+        "local_reassignments": {
+          "baseline_mae": 0.0933135,
+          "candidate_mae": 0.0916647,
+          "delta_mae": -0.0016488,
+          "improved": 5,
+          "nonzero": 598,
+          "observations": 2495,
+          "project_delta": {
+            "MonoGame/MonoGame": 0.0019181,
+            "OpenRA/OpenRA": 0.0003221,
+            "ShareX/ShareX": 0.0013818,
+            "egordorichev/BurningKnight": -0.0024072,
+            "jellyfin/jellyfin": -0.0046349,
+            "nozzlegear/ShopifySharp": -0.0021404,
+            "ppy/osu": -0.005414,
+            "wieslawsoltes/Core2D": -0.002216
+          },
+          "projects": 8,
+          "worsened": 3
+        },
+        "max_expression_operators": {
+          "baseline_mae": 0.0933135,
+          "candidate_mae": 0.0933135,
+          "delta_mae": 0.0,
+          "improved": 0,
+          "nonzero": 1674,
+          "observations": 2495,
+          "project_delta": {
+            "MonoGame/MonoGame": 0.0,
+            "OpenRA/OpenRA": 0.0,
+            "ShareX/ShareX": 0.0,
+            "egordorichev/BurningKnight": 0.0,
+            "jellyfin/jellyfin": 0.0,
+            "nozzlegear/ShopifySharp": 0.0,
+            "ppy/osu": 0.0,
+            "wieslawsoltes/Core2D": 0.0
+          },
+          "projects": 8,
+          "worsened": 0
+        },
+        "max_live_variables": {
+          "baseline_mae": 0.0933135,
+          "candidate_mae": 0.0926486,
+          "delta_mae": -0.000665,
+          "improved": 4,
+          "nonzero": 2102,
+          "observations": 2495,
+          "project_delta": {
+            "MonoGame/MonoGame": 0.0005391,
+            "OpenRA/OpenRA": -0.0010335,
+            "ShareX/ShareX": -0.0014604,
+            "egordorichev/BurningKnight": -0.0032671,
+            "jellyfin/jellyfin": 0.0015889,
+            "nozzlegear/ShopifySharp": 0.002004,
+            "ppy/osu": -0.0088399,
+            "wieslawsoltes/Core2D": 0.0051492
+          },
+          "projects": 8,
+          "worsened": 4
+        },
+        "max_variable_lifetime_tokens": {
+          "baseline_mae": 0.0933135,
+          "candidate_mae": 0.0930556,
+          "delta_mae": -0.0002579,
+          "improved": 4,
+          "nonzero": 2102,
+          "observations": 2495,
+          "project_delta": {
+            "MonoGame/MonoGame": 0.0006675,
+            "OpenRA/OpenRA": 8.64e-05,
+            "ShareX/ShareX": -0.0001306,
+            "egordorichev/BurningKnight": -0.0009506,
+            "jellyfin/jellyfin": 0.0004344,
+            "nozzlegear/ShopifySharp": 0.0003525,
+            "ppy/osu": -0.0023795,
+            "wieslawsoltes/Core2D": -0.0001434
+          },
+          "projects": 8,
+          "worsened": 4
+        },
+        "max_variable_span_tokens": {
+          "baseline_mae": 0.0933135,
+          "candidate_mae": 0.0925198,
+          "delta_mae": -0.0007937,
+          "improved": 3,
+          "nonzero": 2102,
+          "observations": 2495,
+          "project_delta": {
+            "MonoGame/MonoGame": 0.000684,
+            "OpenRA/OpenRA": 5.59e-05,
+            "ShareX/ShareX": -0.0007931,
+            "egordorichev/BurningKnight": -0.0019435,
+            "jellyfin/jellyfin": 0.0001272,
+            "nozzlegear/ShopifySharp": 0.0008252,
+            "ppy/osu": -0.0053424,
+            "wieslawsoltes/Core2D": 3.68e-05
+          },
+          "projects": 8,
+          "worsened": 5
+        },
+        "nesting_area": {
+          "baseline_mae": 0.0933135,
+          "candidate_mae": 0.0933135,
+          "delta_mae": 0.0,
+          "improved": 0,
+          "nonzero": 1706,
+          "observations": 2495,
+          "project_delta": {
+            "MonoGame/MonoGame": 0.0,
+            "OpenRA/OpenRA": 0.0,
+            "ShareX/ShareX": 0.0,
+            "egordorichev/BurningKnight": 0.0,
+            "jellyfin/jellyfin": 0.0,
+            "nozzlegear/ShopifySharp": 0.0,
+            "ppy/osu": 0.0,
+            "wieslawsoltes/Core2D": 0.0
+          },
+          "projects": 8,
+          "worsened": 0
+        },
+        "npath": {
+          "baseline_mae": 0.0854532,
+          "candidate_mae": 0.0820613,
+          "delta_mae": -0.0033919,
+          "improved": 8,
+          "nonzero": 1939,
+          "observations": 1939,
+          "project_delta": {
+            "MonoGame/MonoGame": -0.0069378,
+            "OpenRA/OpenRA": -0.0020807,
+            "ShareX/ShareX": -0.004556,
+            "egordorichev/BurningKnight": -0.0034885,
+            "jellyfin/jellyfin": -0.0034442,
+            "nozzlegear/ShopifySharp": -0.0010638,
+            "ppy/osu": -0.0054099,
+            "wieslawsoltes/Core2D": -0.0001543
+          },
+          "projects": 8,
+          "worsened": 0
+        },
+        "simple_statements": {
+          "baseline_mae": 0.0933135,
+          "candidate_mae": 0.0890783,
+          "delta_mae": -0.0042353,
+          "improved": 6,
+          "nonzero": 2479,
+          "observations": 2495,
+          "project_delta": {
+            "MonoGame/MonoGame": 0.004471,
+            "OpenRA/OpenRA": -0.0028464,
+            "ShareX/ShareX": -0.0058866,
+            "egordorichev/BurningKnight": -0.0020406,
+            "jellyfin/jellyfin": -0.005367,
+            "nozzlegear/ShopifySharp": 0.0028977,
+            "ppy/osu": -0.0230375,
+            "wieslawsoltes/Core2D": -0.0020728
+          },
+          "projects": 8,
+          "worsened": 2
+        },
+        "tokens": {
+          "baseline_mae": 0.0933135,
+          "candidate_mae": 0.0918194,
+          "delta_mae": -0.0014942,
+          "improved": 6,
+          "nonzero": 2495,
+          "observations": 2495,
+          "project_delta": {
+            "MonoGame/MonoGame": -0.0002228,
+            "OpenRA/OpenRA": 0.0004834,
+            "ShareX/ShareX": -0.0025374,
+            "egordorichev/BurningKnight": -0.0022268,
+            "jellyfin/jellyfin": -0.0033909,
+            "nozzlegear/ShopifySharp": 0.0013056,
+            "ppy/osu": -0.0047592,
+            "wieslawsoltes/Core2D": -0.0006051
+          },
+          "projects": 8,
+          "worsened": 2
+        },
+        "tracked_variables": {
+          "baseline_mae": 0.0933135,
+          "candidate_mae": 0.0913843,
+          "delta_mae": -0.0019292,
+          "improved": 5,
+          "nonzero": 2156,
+          "observations": 2495,
+          "project_delta": {
+            "MonoGame/MonoGame": -0.0009371,
+            "OpenRA/OpenRA": -0.0034064,
+            "ShareX/ShareX": -0.0029378,
+            "egordorichev/BurningKnight": -0.0057431,
+            "jellyfin/jellyfin": 0.0019773,
+            "nozzlegear/ShopifySharp": 0.0056224,
+            "ppy/osu": -0.0187572,
+            "wieslawsoltes/Core2D": 0.0087479
+          },
+          "projects": 8,
+          "worsened": 3
+        }
+      },
+      "nested": {
+        "baseline_mae": 0.0933135,
+        "held_out": {
+          "MonoGame/MonoGame": {
+            "baseline_mae": 0.1372941,
+            "delta_mae": 0.004471,
+            "fallback": 0,
+            "selected": "simple_statements",
+            "selected_mae": 0.1417651
+          },
+          "OpenRA/OpenRA": {
+            "baseline_mae": 0.0879466,
+            "delta_mae": -0.0028464,
+            "fallback": 0,
+            "selected": "simple_statements",
+            "selected_mae": 0.0851002
+          },
+          "ShareX/ShareX": {
+            "baseline_mae": 0.0911646,
+            "delta_mae": -0.0058866,
+            "fallback": 0,
+            "selected": "simple_statements",
+            "selected_mae": 0.085278
+          },
+          "egordorichev/BurningKnight": {
+            "baseline_mae": 0.0901351,
+            "delta_mae": -0.0020406,
+            "fallback": 0,
+            "selected": "simple_statements",
+            "selected_mae": 0.0880946
+          },
+          "jellyfin/jellyfin": {
+            "baseline_mae": 0.0818471,
+            "delta_mae": -0.005367,
+            "fallback": 0,
+            "selected": "simple_statements",
+            "selected_mae": 0.0764802
+          },
+          "nozzlegear/ShopifySharp": {
+            "baseline_mae": 0.0326794,
+            "delta_mae": 0.0028977,
+            "fallback": 0,
+            "selected": "simple_statements",
+            "selected_mae": 0.0355771
+          },
+          "ppy/osu": {
+            "baseline_mae": 0.1398843,
+            "delta_mae": -0.0230375,
+            "fallback": 0,
+            "selected": "simple_statements",
+            "selected_mae": 0.1168467
+          },
+          "wieslawsoltes/Core2D": {
+            "baseline_mae": 0.085557,
+            "delta_mae": -0.0020728,
+            "fallback": 0,
+            "selected": "simple_statements",
+            "selected_mae": 0.0834842
+          }
+        },
+        "improved": 6,
+        "selected_mae": 0.0890783,
+        "worsened": 2
+      },
+      "observations": 2495,
+      "projects": 8,
+      "replace_lines_with_statements": {
+        "improved": 3,
+        "macro_mae": 0.0934627,
+        "project_delta": {
+          "MonoGame/MonoGame": 0.0098412,
+          "OpenRA/OpenRA": 0.0080768,
+          "ShareX/ShareX": -0.0002252,
+          "egordorichev/BurningKnight": 0.0032523,
+          "jellyfin/jellyfin": -0.002977,
+          "nozzlegear/ShopifySharp": 0.0082619,
+          "ppy/osu": -0.0270416,
+          "wieslawsoltes/Core2D": 0.0020051
+        }
+      }
+    },
+    "maintenance_difficulty": {
+      "candidates": {
+        "boolean_operators": {
+          "baseline_mae": 0.1549233,
+          "candidate_mae": 0.1493988,
+          "delta_mae": -0.0055245,
+          "improved": 5,
+          "nonzero": 118,
+          "observations": 292,
+          "project_delta": {
+            "aoi": -0.0159629,
+            "argoUML": -0.0020627,
+            "diarymanagement": -0.0040115,
+            "jsweet": -0.0013098,
+            "junit4": -0.0042756
+          },
+          "projects": 5,
+          "worsened": 0
+        },
+        "cognitive_density": {
+          "baseline_mae": 0.1549233,
+          "candidate_mae": 0.1549233,
+          "delta_mae": 0.0,
+          "improved": 0,
+          "nonzero": 187,
+          "observations": 292,
+          "project_delta": {
+            "aoi": 0.0,
+            "argoUML": 0.0,
+            "diarymanagement": 0.0,
+            "jsweet": 0.0,
+            "junit4": 0.0
+          },
+          "projects": 5,
+          "worsened": 0
+        },
+        "control_kind_entropy_bits": {
+          "baseline_mae": 0.1549233,
+          "candidate_mae": 0.1549233,
+          "delta_mae": 0.0,
+          "improved": 0,
+          "nonzero": 145,
+          "observations": 292,
+          "project_delta": {
+            "aoi": 0.0,
+            "argoUML": 0.0,
+            "diarymanagement": 0.0,
+            "jsweet": 0.0,
+            "junit4": 0.0
+          },
+          "projects": 5,
+          "worsened": 0
+        },
+        "halstead_difficulty": {
+          "baseline_mae": 0.1549233,
+          "candidate_mae": 0.1570287,
+          "delta_mae": 0.0021054,
+          "improved": 1,
+          "nonzero": 292,
+          "observations": 292,
+          "project_delta": {
+            "aoi": 0.0,
+            "argoUML": -0.0006539,
+            "diarymanagement": 0.0031405,
+            "jsweet": 0.0062556,
+            "junit4": 0.0017849
+          },
+          "projects": 5,
+          "worsened": 3
+        },
+        "local_dependency_edges": {
+          "baseline_mae": 0.1549233,
+          "candidate_mae": 0.141108,
+          "delta_mae": -0.0138153,
+          "improved": 4,
+          "nonzero": 150,
+          "observations": 292,
+          "project_delta": {
+            "aoi": -0.0324464,
+            "argoUML": -0.0062425,
+            "diarymanagement": -0.0165854,
+            "jsweet": 0.0061018,
+            "junit4": -0.0199042
+          },
+          "projects": 5,
+          "worsened": 1
+        },
+        "local_duplicate_statements": {
+          "baseline_mae": 0.1549233,
+          "candidate_mae": 0.1447698,
+          "delta_mae": -0.0101536,
+          "improved": 4,
+          "nonzero": 95,
+          "observations": 292,
+          "project_delta": {
+            "aoi": -0.0290176,
+            "argoUML": -0.000707,
+            "diarymanagement": -0.0100496,
+            "jsweet": 0.0031114,
+            "junit4": -0.014105
+          },
+          "projects": 5,
+          "worsened": 1
+        },
+        "local_reads": {
+          "baseline_mae": 0.1549233,
+          "candidate_mae": 0.1457822,
+          "delta_mae": -0.0091412,
+          "improved": 4,
+          "nonzero": 263,
+          "observations": 292,
+          "project_delta": {
+            "aoi": -0.0127073,
+            "argoUML": -0.0062882,
+            "diarymanagement": -0.015561,
+            "jsweet": 0.0009962,
+            "junit4": -0.0121455
+          },
+          "projects": 5,
+          "worsened": 1
+        },
+        "local_reassignments": {
+          "baseline_mae": 0.1549233,
+          "candidate_mae": 0.1438229,
+          "delta_mae": -0.0111004,
+          "improved": 3,
+          "nonzero": 122,
+          "observations": 292,
+          "project_delta": {
+            "aoi": -0.0469676,
+            "argoUML": -0.0137025,
+            "diarymanagement": 0.0283486,
+            "jsweet": 0.0065473,
+            "junit4": -0.0297276
+          },
+          "projects": 5,
+          "worsened": 2
+        },
+        "max_expression_operators": {
+          "baseline_mae": 0.1549233,
+          "candidate_mae": 0.1550859,
+          "delta_mae": 0.0001625,
+          "improved": 0,
+          "nonzero": 179,
+          "observations": 292,
+          "project_delta": {
+            "aoi": 0.0,
+            "argoUML": 0.0,
+            "diarymanagement": 0.0,
+            "jsweet": 0.0,
+            "junit4": 0.0008127
+          },
+          "projects": 5,
+          "worsened": 1
+        },
+        "max_live_variables": {
+          "baseline_mae": 0.1549233,
+          "candidate_mae": 0.15586,
+          "delta_mae": 0.0009367,
+          "improved": 4,
+          "nonzero": 263,
+          "observations": 292,
+          "project_delta": {
+            "aoi": -0.0018112,
+            "argoUML": -0.0023625,
+            "diarymanagement": -0.0119482,
+            "jsweet": 0.0292299,
+            "junit4": -0.0084247
+          },
+          "projects": 5,
+          "worsened": 1
+        },
+        "max_variable_lifetime_tokens": {
+          "baseline_mae": 0.1549233,
+          "candidate_mae": 0.1549354,
+          "delta_mae": 1.21e-05,
+          "improved": 2,
+          "nonzero": 263,
+          "observations": 292,
+          "project_delta": {
+            "aoi": 0.0,
+            "argoUML": 0.0001232,
+            "diarymanagement": -0.0006699,
+            "jsweet": 0.0009295,
+            "junit4": -0.0003225
+          },
+          "projects": 5,
+          "worsened": 2
+        },
+        "max_variable_span_tokens": {
+          "baseline_mae": 0.1549233,
+          "candidate_mae": 0.154179,
+          "delta_mae": -0.0007443,
+          "improved": 4,
+          "nonzero": 263,
+          "observations": 292,
+          "project_delta": {
+            "aoi": -0.0019206,
+            "argoUML": -0.0003817,
+            "diarymanagement": -0.0003772,
+            "jsweet": 0.0039759,
+            "junit4": -0.005018
+          },
+          "projects": 5,
+          "worsened": 1
+        },
+        "nesting_area": {
+          "baseline_mae": 0.1549233,
+          "candidate_mae": 0.1549233,
+          "delta_mae": 0.0,
+          "improved": 0,
+          "nonzero": 186,
+          "observations": 292,
+          "project_delta": {
+            "aoi": 0.0,
+            "argoUML": 0.0,
+            "diarymanagement": 0.0,
+            "jsweet": 0.0,
+            "junit4": 0.0
+          },
+          "projects": 5,
+          "worsened": 0
+        },
+        "npath": {
+          "baseline_mae": 0.1515923,
+          "candidate_mae": 0.1451573,
+          "delta_mae": -0.006435,
+          "improved": 3,
+          "nonzero": 221,
+          "observations": 221,
+          "project_delta": {
+            "aoi": -0.0340223,
+            "argoUML": 0.0100062,
+            "diarymanagement": -1.73e-05,
+            "jsweet": 0.000718,
+            "junit4": -0.0088594
+          },
+          "projects": 5,
+          "worsened": 2
+        },
+        "simple_statements": {
+          "baseline_mae": 0.1549233,
+          "candidate_mae": 0.1558424,
+          "delta_mae": 0.000919,
+          "improved": 0,
+          "nonzero": 227,
+          "observations": 292,
+          "project_delta": {
+            "aoi": 0.0,
+            "argoUML": 0.0,
+            "diarymanagement": 0.0,
+            "jsweet": 0.0045952,
+            "junit4": 0.0
+          },
+          "projects": 5,
+          "worsened": 1
+        },
+        "tokens": {
+          "baseline_mae": 0.1549233,
+          "candidate_mae": 0.1524758,
+          "delta_mae": -0.0024475,
+          "improved": 4,
+          "nonzero": 292,
+          "observations": 292,
+          "project_delta": {
+            "aoi": -0.0013464,
+            "argoUML": 0.0006007,
+            "diarymanagement": -0.0052386,
+            "jsweet": -0.0038904,
+            "junit4": -0.0023629
+          },
+          "projects": 5,
+          "worsened": 1
+        },
+        "tracked_variables": {
+          "baseline_mae": 0.1549233,
+          "candidate_mae": 0.1505846,
+          "delta_mae": -0.0043387,
+          "improved": 5,
+          "nonzero": 268,
+          "observations": 292,
+          "project_delta": {
+            "aoi": -0.0024426,
+            "argoUML": -0.0015463,
+            "diarymanagement": -0.0116277,
+            "jsweet": -0.0018346,
+            "junit4": -0.0042422
+          },
+          "projects": 5,
+          "worsened": 0
+        }
+      },
+      "nested": {
+        "baseline_mae": 0.1549233,
+        "held_out": {
+          "aoi": {
+            "baseline_mae": 0.2176087,
+            "delta_mae": -0.0290176,
+            "fallback": 0,
+            "selected": "local_duplicate_statements",
+            "selected_mae": 0.1885912
+          },
+          "argoUML": {
+            "baseline_mae": 0.1251113,
+            "delta_mae": -0.0062425,
+            "fallback": 0,
+            "selected": "local_dependency_edges",
+            "selected_mae": 0.1188687
+          },
+          "diarymanagement": {
+            "baseline_mae": 0.2126143,
+            "delta_mae": 0.0283486,
+            "fallback": 0,
+            "selected": "local_reassignments",
+            "selected_mae": 0.2409629
+          },
+          "jsweet": {
+            "baseline_mae": 0.0548874,
+            "delta_mae": 0.0061018,
+            "fallback": 0,
+            "selected": "local_dependency_edges",
+            "selected_mae": 0.0609892
+          },
+          "junit4": {
+            "baseline_mae": 0.1643948,
+            "delta_mae": -0.0199042,
+            "fallback": 0,
+            "selected": "local_dependency_edges",
+            "selected_mae": 0.1444907
+          }
+        },
+        "improved": 3,
+        "selected_mae": 0.1507805,
+        "worsened": 2
+      },
+      "observations": 292,
+      "projects": 5,
+      "replace_lines_with_statements": {
+        "improved": 2,
+        "macro_mae": 0.1557677,
+        "project_delta": {
+          "aoi": 0.0,
+          "argoUML": 0.0,
+          "diarymanagement": -0.0001627,
+          "jsweet": 0.0045952,
+          "junit4": -0.0002107
+        }
+      }
+    },
+    "split_class": {
+      "candidates": {
+        "boolean_operators": {
+          "baseline_mae": 0.1472157,
+          "candidate_mae": 0.1430296,
+          "delta_mae": -0.0041861,
+          "improved": 5,
+          "nonzero": 118,
+          "observations": 292,
+          "project_delta": {
+            "aoi": -0.011104,
+            "argoUML": -0.0032876,
+            "diarymanagement": -0.0029979,
+            "jsweet": -0.0006179,
+            "junit4": -0.0029232
+          },
+          "projects": 5,
+          "worsened": 0
+        },
+        "cognitive_density": {
+          "baseline_mae": 0.1472157,
+          "candidate_mae": 0.1472157,
+          "delta_mae": 0.0,
+          "improved": 0,
+          "nonzero": 187,
+          "observations": 292,
+          "project_delta": {
+            "aoi": 0.0,
+            "argoUML": 0.0,
+            "diarymanagement": 0.0,
+            "jsweet": 0.0,
+            "junit4": 0.0
+          },
+          "projects": 5,
+          "worsened": 0
+        },
+        "control_kind_entropy_bits": {
+          "baseline_mae": 0.1472157,
+          "candidate_mae": 0.1472157,
+          "delta_mae": 0.0,
+          "improved": 0,
+          "nonzero": 145,
+          "observations": 292,
+          "project_delta": {
+            "aoi": 0.0,
+            "argoUML": 0.0,
+            "diarymanagement": 0.0,
+            "jsweet": 0.0,
+            "junit4": 0.0
+          },
+          "projects": 5,
+          "worsened": 0
+        },
+        "halstead_difficulty": {
+          "baseline_mae": 0.1472157,
+          "candidate_mae": 0.1487308,
+          "delta_mae": 0.0015151,
+          "improved": 1,
+          "nonzero": 292,
+          "observations": 292,
+          "project_delta": {
+            "aoi": 0.0,
+            "argoUML": -0.0017967,
+            "diarymanagement": 0.0031698,
+            "jsweet": 0.0019166,
+            "junit4": 0.0042858
+          },
+          "projects": 5,
+          "worsened": 3
+        },
+        "local_dependency_edges": {
+          "baseline_mae": 0.1472157,
+          "candidate_mae": 0.1250349,
+          "delta_mae": -0.0221808,
+          "improved": 4,
+          "nonzero": 150,
+          "observations": 292,
+          "project_delta": {
+            "aoi": -0.047816,
+            "argoUML": -0.0131172,
+            "diarymanagement": -0.0221395,
+            "jsweet": 0.0025952,
+            "junit4": -0.0304266
+          },
+          "projects": 5,
+          "worsened": 1
+        },
+        "local_duplicate_statements": {
+          "baseline_mae": 0.1472157,
+          "candidate_mae": 0.1248514,
+          "delta_mae": -0.0223642,
+          "improved": 4,
+          "nonzero": 95,
+          "observations": 292,
+          "project_delta": {
+            "aoi": -0.0432055,
+            "argoUML": -0.0195906,
+            "diarymanagement": -0.0329639,
+            "jsweet": 0.0043967,
+            "junit4": -0.0204578
+          },
+          "projects": 5,
+          "worsened": 1
+        },
+        "local_reads": {
+          "baseline_mae": 0.1472157,
+          "candidate_mae": 0.1421643,
+          "delta_mae": -0.0050514,
+          "improved": 4,
+          "nonzero": 263,
+          "observations": 292,
+          "project_delta": {
+            "aoi": -0.0121304,
+            "argoUML": -0.0088353,
+            "diarymanagement": -0.0071801,
+            "jsweet": 0.0125151,
+            "junit4": -0.0096263
+          },
+          "projects": 5,
+          "worsened": 1
+        },
+        "local_reassignments": {
+          "baseline_mae": 0.1472157,
+          "candidate_mae": 0.1272956,
+          "delta_mae": -0.0199201,
+          "improved": 3,
+          "nonzero": 122,
+          "observations": 292,
+          "project_delta": {
+            "aoi": -0.0687236,
+            "argoUML": -0.0320026,
+            "diarymanagement": 0.0267323,
+            "jsweet": 0.0049814,
+            "junit4": -0.0305879
+          },
+          "projects": 5,
+          "worsened": 2
+        },
+        "max_expression_operators": {
+          "baseline_mae": 0.1472157,
+          "candidate_mae": 0.1472157,
+          "delta_mae": 0.0,
+          "improved": 0,
+          "nonzero": 179,
+          "observations": 292,
+          "project_delta": {
+            "aoi": 0.0,
+            "argoUML": 0.0,
+            "diarymanagement": 0.0,
+            "jsweet": 0.0,
+            "junit4": 0.0
+          },
+          "projects": 5,
+          "worsened": 0
+        },
+        "max_live_variables": {
+          "baseline_mae": 0.1472157,
+          "candidate_mae": 0.1466419,
+          "delta_mae": -0.0005738,
+          "improved": 3,
+          "nonzero": 263,
+          "observations": 292,
+          "project_delta": {
+            "aoi": 0.0,
+            "argoUML": -0.0075684,
+            "diarymanagement": -0.0073148,
+            "jsweet": 0.0200524,
+            "junit4": -0.0080383
+          },
+          "projects": 5,
+          "worsened": 1
+        },
+        "max_variable_lifetime_tokens": {
+          "baseline_mae": 0.1472157,
+          "candidate_mae": 0.1477065,
+          "delta_mae": 0.0004908,
+          "improved": 1,
+          "nonzero": 263,
+          "observations": 292,
+          "project_delta": {
+            "aoi": 0.0,
+            "argoUML": -0.0004426,
+            "diarymanagement": 0.002396,
+            "jsweet": 0.0005005,
+            "junit4": 0.0
+          },
+          "projects": 5,
+          "worsened": 2
+        },
+        "max_variable_span_tokens": {
+          "baseline_mae": 0.1472157,
+          "candidate_mae": 0.147721,
+          "delta_mae": 0.0005053,
+          "improved": 2,
+          "nonzero": 263,
+          "observations": 292,
+          "project_delta": {
+            "aoi": 0.0,
+            "argoUML": -0.0015715,
+            "diarymanagement": 0.0051477,
+            "jsweet": 0.0012027,
+            "junit4": -0.0022526
+          },
+          "projects": 5,
+          "worsened": 2
+        },
+        "nesting_area": {
+          "baseline_mae": 0.1472157,
+          "candidate_mae": 0.1472157,
+          "delta_mae": 0.0,
+          "improved": 0,
+          "nonzero": 186,
+          "observations": 292,
+          "project_delta": {
+            "aoi": 0.0,
+            "argoUML": 0.0,
+            "diarymanagement": 0.0,
+            "jsweet": 0.0,
+            "junit4": 0.0
+          },
+          "projects": 5,
+          "worsened": 0
+        },
+        "npath": {
+          "baseline_mae": 0.1287837,
+          "candidate_mae": 0.1088773,
+          "delta_mae": -0.0199063,
+          "improved": 4,
+          "nonzero": 221,
+          "observations": 221,
+          "project_delta": {
+            "aoi": -0.0640255,
+            "argoUML": -0.0164316,
+            "diarymanagement": -0.0101865,
+            "jsweet": 0.0026728,
+            "junit4": -0.0115606
+          },
+          "projects": 5,
+          "worsened": 1
+        },
+        "simple_statements": {
+          "baseline_mae": 0.1472157,
+          "candidate_mae": 0.1483129,
+          "delta_mae": 0.0010973,
+          "improved": 0,
+          "nonzero": 227,
+          "observations": 292,
+          "project_delta": {
+            "aoi": 0.0,
+            "argoUML": 4.61e-05,
+            "diarymanagement": 0.0008105,
+            "jsweet": 0.0027366,
+            "junit4": 0.0018932
+          },
+          "projects": 5,
+          "worsened": 4
+        },
+        "tokens": {
+          "baseline_mae": 0.1472157,
+          "candidate_mae": 0.1471589,
+          "delta_mae": -5.68e-05,
+          "improved": 3,
+          "nonzero": 292,
+          "observations": 292,
+          "project_delta": {
+            "aoi": -0.0002828,
+            "argoUML": 4.19e-05,
+            "diarymanagement": -0.0004868,
+            "jsweet": 0.0009072,
+            "junit4": -0.0004637
+          },
+          "projects": 5,
+          "worsened": 2
+        },
+        "tracked_variables": {
+          "baseline_mae": 0.1472157,
+          "candidate_mae": 0.1445577,
+          "delta_mae": -0.002658,
+          "improved": 4,
+          "nonzero": 268,
+          "observations": 292,
+          "project_delta": {
+            "aoi": -0.0007733,
+            "argoUML": -0.0035306,
+            "diarymanagement": -0.0095174,
+            "jsweet": 0.004607,
+            "junit4": -0.0040759
+          },
+          "projects": 5,
+          "worsened": 1
+        }
+      },
+      "nested": {
+        "baseline_mae": 0.1472157,
+        "held_out": {
+          "aoi": {
+            "baseline_mae": 0.2486065,
+            "delta_mae": -0.0432055,
+            "fallback": 0,
+            "selected": "local_duplicate_statements",
+            "selected_mae": 0.205401
+          },
+          "argoUML": {
+            "baseline_mae": 0.1417261,
+            "delta_mae": -0.0131172,
+            "fallback": 0,
+            "selected": "local_dependency_edges",
+            "selected_mae": 0.1286089
+          },
+          "diarymanagement": {
+            "baseline_mae": 0.1548404,
+            "delta_mae": 0.0267323,
+            "fallback": 0,
+            "selected": "local_reassignments",
+            "selected_mae": 0.1815728
+          },
+          "jsweet": {
+            "baseline_mae": 0.0408758,
+            "delta_mae": 0.0043967,
+            "fallback": 0,
+            "selected": "local_duplicate_statements",
+            "selected_mae": 0.0452725
+          },
+          "junit4": {
+            "baseline_mae": 0.1500296,
+            "delta_mae": -0.0304266,
+            "fallback": 0,
+            "selected": "local_dependency_edges",
+            "selected_mae": 0.119603
+          }
+        },
+        "improved": 3,
+        "selected_mae": 0.1360916,
+        "worsened": 2
+      },
+      "observations": 292,
+      "projects": 5,
+      "replace_lines_with_statements": {
+        "improved": 0,
+        "macro_mae": 0.1483129,
+        "project_delta": {
+          "aoi": 0.0,
+          "argoUML": 4.61e-05,
+          "diarymanagement": 0.0008105,
+          "jsweet": 0.0027366,
+          "junit4": 0.0018932
+        }
+      }
+    },
+    "verification_error": {
+      "candidates": {
+        "boolean_operators": {
+          "baseline_mae": 0.1311073,
+          "candidate_mae": 0.1310697,
+          "delta_mae": -3.76e-05,
+          "improved": 2,
+          "nonzero": 10,
+          "observations": 50,
+          "project_delta": {
+            "MyExpenses": 0.0,
+            "antlr4-master": 0.0,
+            "car-report": -0.0002614,
+            "hibernate-orm": 0.0,
+            "k-9": 0.0,
+            "opencms-core": 0.0,
+            "phoenix": -0.0001146,
+            "pom": 0.0,
+            "spring-batch": 0.0,
+            "weka-dev": 0.0
+          },
+          "projects": 10,
+          "worsened": 0
+        },
+        "cognitive_density": {
+          "baseline_mae": 0.1311073,
+          "candidate_mae": 0.1324868,
+          "delta_mae": 0.0013794,
+          "improved": 2,
+          "nonzero": 35,
+          "observations": 50,
+          "project_delta": {
+            "MyExpenses": 0.0097222,
+            "antlr4-master": -2e-05,
+            "car-report": 0.0035447,
+            "hibernate-orm": 0.0,
+            "k-9": 8.71e-05,
+            "opencms-core": 0.0007528,
+            "phoenix": -0.0002922,
+            "pom": 0.0,
+            "spring-batch": 0.0,
+            "weka-dev": 0.0
+          },
+          "projects": 10,
+          "worsened": 4
+        },
+        "control_kind_entropy_bits": {
+          "baseline_mae": 0.1311073,
+          "candidate_mae": 0.1311073,
+          "delta_mae": 0.0,
+          "improved": 0,
+          "nonzero": 25,
+          "observations": 50,
+          "project_delta": {
+            "MyExpenses": 0.0,
+            "antlr4-master": 0.0,
+            "car-report": 0.0,
+            "hibernate-orm": 0.0,
+            "k-9": 0.0,
+            "opencms-core": 0.0,
+            "phoenix": 0.0,
+            "pom": 0.0,
+            "spring-batch": 0.0,
+            "weka-dev": 0.0
+          },
+          "projects": 10,
+          "worsened": 0
+        },
+        "halstead_difficulty": {
+          "baseline_mae": 0.1311073,
+          "candidate_mae": 0.1315928,
+          "delta_mae": 0.0004854,
+          "improved": 0,
+          "nonzero": 50,
+          "observations": 50,
+          "project_delta": {
+            "MyExpenses": 0.0,
+            "antlr4-master": 0.0021446,
+            "car-report": 0.000145,
+            "hibernate-orm": 0.0,
+            "k-9": 0.0,
+            "opencms-core": 0.0002305,
+            "phoenix": 0.0,
+            "pom": 0.0,
+            "spring-batch": 0.0,
+            "weka-dev": 0.0023344
+          },
+          "projects": 10,
+          "worsened": 4
+        },
+        "local_dependency_edges": {
+          "baseline_mae": 0.1311073,
+          "candidate_mae": 0.1343501,
+          "delta_mae": 0.0032427,
+          "improved": 0,
+          "nonzero": 33,
+          "observations": 50,
+          "project_delta": {
+            "MyExpenses": 0.0,
+            "antlr4-master": 0.0280719,
+            "car-report": 0.0043554,
+            "hibernate-orm": 0.0,
+            "k-9": 0.0,
+            "opencms-core": 0.0,
+            "phoenix": 0.0,
+            "pom": 0.0,
+            "spring-batch": 0.0,
+            "weka-dev": 0.0
+          },
+          "projects": 10,
+          "worsened": 2
+        },
+        "local_duplicate_statements": {
+          "baseline_mae": 0.1311073,
+          "candidate_mae": 0.1356641,
+          "delta_mae": 0.0045568,
+          "improved": 2,
+          "nonzero": 15,
+          "observations": 50,
+          "project_delta": {
+            "MyExpenses": -5.81e-05,
+            "antlr4-master": 0.0386773,
+            "car-report": 0.0071027,
+            "hibernate-orm": 1.02e-05,
+            "k-9": 0.0,
+            "opencms-core": 0.0,
+            "phoenix": 0.0,
+            "pom": -0.000164,
+            "spring-batch": 0.0,
+            "weka-dev": 0.0
+          },
+          "projects": 10,
+          "worsened": 3
+        },
+        "local_reads": {
+          "baseline_mae": 0.1311073,
+          "candidate_mae": 0.1311073,
+          "delta_mae": 0.0,
+          "improved": 0,
+          "nonzero": 45,
+          "observations": 50,
+          "project_delta": {
+            "MyExpenses": 0.0,
+            "antlr4-master": 0.0,
+            "car-report": 0.0,
+            "hibernate-orm": 0.0,
+            "k-9": 0.0,
+            "opencms-core": 0.0,
+            "phoenix": 0.0,
+            "pom": 0.0,
+            "spring-batch": 0.0,
+            "weka-dev": 0.0
+          },
+          "projects": 10,
+          "worsened": 0
+        },
+        "local_reassignments": {
+          "baseline_mae": 0.1311073,
+          "candidate_mae": 0.1311073,
+          "delta_mae": 0.0,
+          "improved": 0,
+          "nonzero": 23,
+          "observations": 50,
+          "project_delta": {
+            "MyExpenses": 0.0,
+            "antlr4-master": 0.0,
+            "car-report": 0.0,
+            "hibernate-orm": 0.0,
+            "k-9": 0.0,
+            "opencms-core": 0.0,
+            "phoenix": 0.0,
+            "pom": 0.0,
+            "spring-batch": 0.0,
+            "weka-dev": 0.0
+          },
+          "projects": 10,
+          "worsened": 0
+        },
+        "max_expression_operators": {
+          "baseline_mae": 0.1311073,
+          "candidate_mae": 0.1337543,
+          "delta_mae": 0.0026469,
+          "improved": 3,
+          "nonzero": 39,
+          "observations": 50,
+          "project_delta": {
+            "MyExpenses": -0.0015789,
+            "antlr4-master": 0.0081323,
+            "car-report": 0.0040883,
+            "hibernate-orm": 0.0004349,
+            "k-9": 0.0,
+            "opencms-core": 0.0,
+            "phoenix": 0.0004114,
+            "pom": -0.0001264,
+            "spring-batch": 0.0152774,
+            "weka-dev": -0.0001698
+          },
+          "projects": 10,
+          "worsened": 5
+        },
+        "max_live_variables": {
+          "baseline_mae": 0.1311073,
+          "candidate_mae": 0.1311073,
+          "delta_mae": 0.0,
+          "improved": 0,
+          "nonzero": 45,
+          "observations": 50,
+          "project_delta": {
+            "MyExpenses": 0.0,
+            "antlr4-master": 0.0,
+            "car-report": 0.0,
+            "hibernate-orm": 0.0,
+            "k-9": 0.0,
+            "opencms-core": 0.0,
+            "phoenix": 0.0,
+            "pom": 0.0,
+            "spring-batch": 0.0,
+            "weka-dev": 0.0
+          },
+          "projects": 10,
+          "worsened": 0
+        },
+        "max_variable_lifetime_tokens": {
+          "baseline_mae": 0.1311073,
+          "candidate_mae": 0.1311073,
+          "delta_mae": 0.0,
+          "improved": 0,
+          "nonzero": 45,
+          "observations": 50,
+          "project_delta": {
+            "MyExpenses": 0.0,
+            "antlr4-master": 0.0,
+            "car-report": 0.0,
+            "hibernate-orm": 0.0,
+            "k-9": 0.0,
+            "opencms-core": 0.0,
+            "phoenix": 0.0,
+            "pom": 0.0,
+            "spring-batch": 0.0,
+            "weka-dev": 0.0
+          },
+          "projects": 10,
+          "worsened": 0
+        },
+        "max_variable_span_tokens": {
+          "baseline_mae": 0.1311073,
+          "candidate_mae": 0.1311073,
+          "delta_mae": 0.0,
+          "improved": 0,
+          "nonzero": 45,
+          "observations": 50,
+          "project_delta": {
+            "MyExpenses": 0.0,
+            "antlr4-master": 0.0,
+            "car-report": 0.0,
+            "hibernate-orm": 0.0,
+            "k-9": 0.0,
+            "opencms-core": 0.0,
+            "phoenix": 0.0,
+            "pom": 0.0,
+            "spring-batch": 0.0,
+            "weka-dev": 0.0
+          },
+          "projects": 10,
+          "worsened": 0
+        },
+        "nesting_area": {
+          "baseline_mae": 0.1311073,
+          "candidate_mae": 0.1311073,
+          "delta_mae": 0.0,
+          "improved": 0,
+          "nonzero": 35,
+          "observations": 50,
+          "project_delta": {
+            "MyExpenses": 0.0,
+            "antlr4-master": 0.0,
+            "car-report": 0.0,
+            "hibernate-orm": 0.0,
+            "k-9": 0.0,
+            "opencms-core": 0.0,
+            "phoenix": 0.0,
+            "pom": 0.0,
+            "spring-batch": 0.0,
+            "weka-dev": 0.0
+          },
+          "projects": 10,
+          "worsened": 0
+        },
+        "npath": {
+          "baseline_mae": 0.1467181,
+          "candidate_mae": 0.1467181,
+          "delta_mae": 0.0,
+          "improved": 0,
+          "nonzero": 36,
+          "observations": 36,
+          "project_delta": {
+            "MyExpenses": 0.0,
+            "antlr4-master": 0.0,
+            "car-report": 0.0,
+            "hibernate-orm": 0.0,
+            "k-9": 0.0,
+            "opencms-core": 0.0,
+            "phoenix": 0.0,
+            "pom": 0.0,
+            "spring-batch": 0.0,
+            "weka-dev": 0.0
+          },
+          "projects": 10,
+          "worsened": 0
+        },
+        "simple_statements": {
+          "baseline_mae": 0.1311073,
+          "candidate_mae": 0.1311073,
+          "delta_mae": 0.0,
+          "improved": 0,
+          "nonzero": 50,
+          "observations": 50,
+          "project_delta": {
+            "MyExpenses": 0.0,
+            "antlr4-master": 0.0,
+            "car-report": 0.0,
+            "hibernate-orm": 0.0,
+            "k-9": 0.0,
+            "opencms-core": 0.0,
+            "phoenix": 0.0,
+            "pom": 0.0,
+            "spring-batch": 0.0,
+            "weka-dev": 0.0
+          },
+          "projects": 10,
+          "worsened": 0
+        },
+        "tokens": {
+          "baseline_mae": 0.1311073,
+          "candidate_mae": 0.1311073,
+          "delta_mae": 0.0,
+          "improved": 0,
+          "nonzero": 50,
+          "observations": 50,
+          "project_delta": {
+            "MyExpenses": 0.0,
+            "antlr4-master": 0.0,
+            "car-report": 0.0,
+            "hibernate-orm": 0.0,
+            "k-9": 0.0,
+            "opencms-core": 0.0,
+            "phoenix": 0.0,
+            "pom": 0.0,
+            "spring-batch": 0.0,
+            "weka-dev": 0.0
+          },
+          "projects": 10,
+          "worsened": 0
+        },
+        "tracked_variables": {
+          "baseline_mae": 0.1311073,
+          "candidate_mae": 0.1319517,
+          "delta_mae": 0.0008443,
+          "improved": 0,
+          "nonzero": 47,
+          "observations": 50,
+          "project_delta": {
+            "MyExpenses": 0.0,
+            "antlr4-master": 0.0080094,
+            "car-report": 0.0,
+            "hibernate-orm": 0.0,
+            "k-9": 0.0,
+            "opencms-core": 0.0,
+            "phoenix": 0.0,
+            "pom": 0.0,
+            "spring-batch": 0.0004339,
+            "weka-dev": 0.0
+          },
+          "projects": 10,
+          "worsened": 2
+        }
+      },
+      "nested": {
+        "baseline_mae": 0.1311073,
+        "held_out": {
+          "MyExpenses": {
+            "baseline_mae": 0.0570511,
+            "delta_mae": 0.0,
+            "fallback": 0,
+            "selected": "baseline",
+            "selected_mae": 0.0570511
+          },
+          "antlr4-master": {
+            "baseline_mae": 0.1326973,
+            "delta_mae": 0.0,
+            "fallback": 0,
+            "selected": "baseline",
+            "selected_mae": 0.1326973
+          },
+          "car-report": {
+            "baseline_mae": 0.1144094,
+            "delta_mae": 0.0,
+            "fallback": 0,
+            "selected": "baseline",
+            "selected_mae": 0.1144094
+          },
+          "hibernate-orm": {
+            "baseline_mae": 0.1166698,
+            "delta_mae": 0.0,
+            "fallback": 0,
+            "selected": "baseline",
+            "selected_mae": 0.1166698
+          },
+          "k-9": {
+            "baseline_mae": 0.0787023,
+            "delta_mae": 0.0,
+            "fallback": 0,
+            "selected": "boolean_operators",
+            "selected_mae": 0.0787023
+          },
+          "opencms-core": {
+            "baseline_mae": 0.185984,
+            "delta_mae": 0.0,
+            "fallback": 0,
+            "selected": "baseline",
+            "selected_mae": 0.185984
+          },
+          "phoenix": {
+            "baseline_mae": 0.2204119,
+            "delta_mae": 0.0,
+            "fallback": 0,
+            "selected": "baseline",
+            "selected_mae": 0.2204119
+          },
+          "pom": {
+            "baseline_mae": 0.1023245,
+            "delta_mae": 0.0,
+            "fallback": 0,
+            "selected": "baseline",
+            "selected_mae": 0.1023245
+          },
+          "spring-batch": {
+            "baseline_mae": 0.160628,
+            "delta_mae": 0.0,
+            "fallback": 0,
+            "selected": "baseline",
+            "selected_mae": 0.160628
+          },
+          "weka-dev": {
+            "baseline_mae": 0.142195,
+            "delta_mae": 0.0,
+            "fallback": 0,
+            "selected": "boolean_operators",
+            "selected_mae": 0.142195
+          }
+        },
+        "improved": 0,
+        "selected_mae": 0.1311073,
+        "worsened": 0
+      },
+      "observations": 50,
+      "projects": 10,
+      "replace_lines_with_statements": {
+        "improved": 0,
+        "macro_mae": 0.1311073,
+        "project_delta": {
+          "MyExpenses": 0.0,
+          "antlr4-master": 0.0,
+          "car-report": 0.0,
+          "hibernate-orm": 0.0,
+          "k-9": 0.0,
+          "opencms-core": 0.0,
+          "phoenix": 0.0,
+          "pom": 0.0,
+          "spring-batch": 0.0,
+          "weka-dev": 0.0
+        }
+      }
+    }
+  },
+  "ridge": 0.01
+}

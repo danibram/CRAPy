@@ -1,0 +1,18 @@
+{
+  "id": "crapy-structural-v3",
+  "scales": {
+    "cyclomatic": 20.5,
+    "cognitive": 30.0,
+    "parameters": 4.0,
+    "nesting": 4.0,
+    "max_boolean_operators": 2.0,
+    "identical_branches": 1,
+    "max_expression_operators": 4.5,
+    "local_dependency_edges": 8.5,
+    "local_reassignments": 5.0,
+    "simple_statements": 29.5,
+    "local_duplicate_statements": 2.5
+  },
+  "reference_sha256": "233d918ad954b3f2af953c505dab877a4e416449494f165075b6560945189fc1",
+  "v2_sha256": "b6fab60807093f8a3a5962bcbb691af18e79d1f1dedef838ae0f8d935f17699e"
+}

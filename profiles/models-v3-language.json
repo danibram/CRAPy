@@ -1,0 +1,81 @@
+{
+  "id": "crapy-structural-v3-language",
+  "languages": {
+    "go": {
+      "scales": {
+        "cognitive": 51,
+        "cyclomatic": 28,
+        "identical_branches": 1,
+        "local_dependency_edges": 8,
+        "local_duplicate_statements": 6,
+        "local_reassignments": 8,
+        "max_boolean_operators": 2,
+        "max_expression_operators": 5,
+        "nesting": 4,
+        "parameters": 3,
+        "simple_statements": 42
+      }
+    },
+    "javascript": {
+      "scales": {
+        "cognitive": 37,
+        "cyclomatic": 24,
+        "identical_branches": 1,
+        "local_dependency_edges": 16,
+        "local_duplicate_statements": 2,
+        "local_reassignments": 8,
+        "max_boolean_operators": 2,
+        "max_expression_operators": 6,
+        "nesting": 4,
+        "parameters": 4,
+        "simple_statements": 30
+      }
+    },
+    "python": {
+      "scales": {
+        "cognitive": 30,
+        "cyclomatic": 19,
+        "identical_branches": 1,
+        "local_dependency_edges": 13,
+        "local_duplicate_statements": 2,
+        "local_reassignments": 6,
+        "max_boolean_operators": 2,
+        "max_expression_operators": 3,
+        "nesting": 3,
+        "parameters": 8,
+        "simple_statements": 29
+      }
+    },
+    "rust": {
+      "scales": {
+        "cognitive": 22,
+        "cyclomatic": 19,
+        "identical_branches": 1,
+        "local_dependency_edges": 7,
+        "local_duplicate_statements": 3,
+        "local_reassignments": 1,
+        "max_boolean_operators": 1,
+        "max_expression_operators": 2,
+        "nesting": 4,
+        "parameters": 4,
+        "simple_statements": 30
+      }
+    },
+    "typescript": {
+      "scales": {
+        "cognitive": 30,
+        "cyclomatic": 22,
+        "identical_branches": 1,
+        "local_dependency_edges": 9,
+        "local_duplicate_statements": 2,
+        "local_reassignments": 3,
+        "max_boolean_operators": 2,
+        "max_expression_operators": 5,
+        "nesting": 4,
+        "parameters": 3,
+        "simple_statements": 24
+      }
+    }
+  },
+  "reference_sha256": "233d918ad954b3f2af953c505dab877a4e416449494f165075b6560945189fc1"
+}

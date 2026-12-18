@@ -1,0 +1,46 @@
+{
+  "adoption": "Fewer false positives and at least 80% retained requests in test, both labels in at least two projects. Otherwise keep baseline.",
+  "exclude": "(?:^|[./_-])(?:tests?|specs?)(?:[./_-]|$)",
+  "inputs": {
+    "warning-followup-votes.jsonl": "fcbac2a6be8bc69eb79d2d78d7a559028c62f42ece7ac47dfbc8e0de2126bbc4",
+    "warning-typescript.tsv": "b1374cce6b4f31b18ee2d1f865bdfb129dd987d34db3fc1d674bec1771fa89db",
+    "warning-validation.json": "4daf7ff1cdbf0031f1934466fa9dcf859b6fe7ebc5b29fb117c36406d9004271"
+  },
+  "populations": {
+    "excalidraw/excalidraw": {
+      "pool": 4009,
+      "warnings": 54
+    },
+    "jupyterlab/jupyterlab": {
+      "pool": 8310,
+      "warnings": 80
+    },
+    "pixijs/pixijs": {
+      "pool": 2830,
+      "warnings": 43
+    },
+    "tinymce/tinymce": {
+      "pool": 14949,
+      "warnings": 61
+    }
+  },
+  "reviewer_type": "ai",
+  "reviewers": [
+    "topaz",
+    "amber",
+    "cobalt"
+  ],
+  "rule": [
+    "cyclomatic",
+    5
+  ],
+  "samples": {
+    "typescript": {
+      "key_sha256": "f3eb1d67ff87975cf5df23265eec92e9bb66e07c4ca29384d6e8da8eeda373ea",
+      "study": "c8db7ed8fdc839260bc658cddd9e170a2cb7826130e2bf163fdd3b363edf8564",
+      "tasks": 60
+    }
+  },
+  "seed": 440,
+  "selection": "No refit. Apply the same adoption criteria to the fixed TypeScript rule once. Sample 12 warnings and 3 controls per project."
+}

@@ -1,0 +1,16 @@
+cyclomatic = 10
+cognitive = 15
+parameters = 5
+code_lines = 60
+nesting = 4
+clone_min_tokens = 40
+max_boolean_operators = 3
+identical_branches = 0
+
+# Optional limits apply to every measured function.
+# exits = 4
+# fan_out = 12
+# min_maintainability = 20
+# max_halstead_volume = 3000
+# max_halstead_difficulty = 30
+# max_crap = 30

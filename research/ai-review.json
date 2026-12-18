@@ -1,0 +1,643 @@
+{
+  "forms": 90,
+  "human_votes": 0,
+  "inputs": {
+    "ai-votes.jsonl": "fc254a29731be747248700629637e165d6d7a5bcdc81eb1e4e5077605796c6b7",
+    "confirmation.json": "cdb9fc560409d5cf9e57c3ee0119664e60b9034dce13a53c1465720c9aed5118"
+  },
+  "languages": {
+    "go": {
+      "by_agent": {
+        "ai-alpha": {
+          "continue": 34,
+          "review": 14
+        },
+        "ai-bravo": {
+          "continue": 36,
+          "review": 12
+        },
+        "ai-charlie": {
+          "continue": 36,
+          "review": 12
+        }
+      },
+      "majority": {
+        "default": {
+          "balanced_accuracy": 0.789010989010989,
+          "raw": {
+            "balanced_accuracy": 0.78901,
+            "caught": 9,
+            "flagged_approvals": 4,
+            "missed": 4,
+            "passed_approvals": 31,
+            "sensitivity": 0.69231,
+            "specificity": 0.88571
+          },
+          "sensitivity": 0.6923076923076923,
+          "specificity": 0.8857142857142857
+        },
+        "default_meets_targets": true,
+        "missing_groups": 0,
+        "requests": 13,
+        "resolved": 48,
+        "scaled": {
+          "all_projects_factor": 0.5,
+          "all_projects_limits": {
+            "code_lines": 30,
+            "cognitive": 7,
+            "cyclomatic": 5,
+            "identical_branches": 0,
+            "max_boolean_operators": 1,
+            "nesting": 2,
+            "parameters": 2
+          },
+          "delta_balanced_accuracy_95": [
+            -0.09217,
+            0.11111
+          ],
+          "delta_without_each_project": {
+            "go-kit/kit": -0.06897,
+            "go-sql-driver/mysql": -0.06667,
+            "gorilla/websocket": 0.0,
+            "labstack/echo": 0.06113,
+            "nats-io/nats.go": -0.05799,
+            "valyala/fasthttp": -0.06667
+          },
+          "draws_with_both_outcomes": 2000,
+          "fold_factors": {
+            "go-kit/kit": 0.5,
+            "go-sql-driver/mysql": 0.5,
+            "gorilla/websocket": 0.5,
+            "labstack/echo": 0.5,
+            "nats-io/nats.go": 0.5,
+            "valyala/fasthttp": 1.25
+          },
+          "held_out": {
+            "balanced_accuracy": 0.7901098901098902,
+            "raw": {
+              "balanced_accuracy": 0.79011,
+              "caught": 12,
+              "flagged_approvals": 12,
+              "missed": 1,
+              "passed_approvals": 23,
+              "sensitivity": 0.92308,
+              "specificity": 0.65714
+            },
+            "sensitivity": 0.9230769230769231,
+            "specificity": 0.6571428571428571
+          },
+          "meets_numeric_targets": true,
+          "stable_improvement": false,
+          "status": "exploratory_ai_only"
+        },
+        "status": "default_meets_targets"
+      },
+      "split": 3,
+      "strict": {
+        "default": {
+          "balanced_accuracy": 0.8274725274725274,
+          "raw": {
+            "balanced_accuracy": 0.81952,
+            "caught": 8,
+            "flagged_approvals": 3,
+            "missed": 3,
+            "passed_approvals": 31,
+            "sensitivity": 0.72727,
+            "specificity": 0.91176
+          },
+          "sensitivity": 0.7692307692307693,
+          "specificity": 0.8857142857142857
+        },
+        "default_meets_targets": true,
+        "missing_groups": 0,
+        "requests": 11,
+        "resolved": 45,
+        "status": "default_meets_targets"
+      },
+      "tasks": 48
+    },
+    "javascript": {
+      "by_agent": {
+        "ai-alpha": {
+          "continue": 31,
+          "review": 17
+        },
+        "ai-bravo": {
+          "continue": 32,
+          "review": 16
+        },
+        "ai-charlie": {
+          "continue": 33,
+          "review": 15
+        }
+      },
+      "majority": {
+        "default": {
+          "balanced_accuracy": 0.7212121212121212,
+          "raw": {
+            "balanced_accuracy": 0.72121,
+            "caught": 8,
+            "flagged_approvals": 3,
+            "missed": 7,
+            "passed_approvals": 30,
+            "sensitivity": 0.53333,
+            "specificity": 0.90909
+          },
+          "sensitivity": 0.5333333333333333,
+          "specificity": 0.9090909090909091
+        },
+        "default_meets_targets": false,
+        "missing_groups": 0,
+        "requests": 15,
+        "resolved": 48,
+        "scaled": {
+          "all_projects_factor": 1.25,
+          "all_projects_limits": {
+            "code_lines": 75,
+            "cognitive": 18,
+            "cyclomatic": 12,
+            "identical_branches": 0,
+            "max_boolean_operators": 3,
+            "nesting": 5,
+            "parameters": 6
+          },
+          "delta_balanced_accuracy_95": [
+            -0.22222,
+            0.01351
+          ],
+          "delta_without_each_project": {
+            "highlightjs/highlight.js": -0.12963,
+            "less/less.js": -0.11111,
+            "markedjs/marked": -0.03419,
+            "mithriljs/mithril.js": -0.08333,
+            "mochajs/mocha": -0.00595,
+            "postcss/postcss": -0.13462
+          },
+          "draws_with_both_outcomes": 2000,
+          "fold_factors": {
+            "highlightjs/highlight.js": 0.5,
+            "less/less.js": 0.5,
+            "markedjs/marked": 0.5,
+            "mithriljs/mithril.js": 1.25,
+            "mochajs/mocha": 1.25,
+            "postcss/postcss": 1.25
+          },
+          "held_out": {
+            "balanced_accuracy": 0.6151515151515152,
+            "raw": {
+              "balanced_accuracy": 0.61515,
+              "caught": 8,
+              "flagged_approvals": 10,
+              "missed": 7,
+              "passed_approvals": 23,
+              "sensitivity": 0.53333,
+              "specificity": 0.69697
+            },
+            "sensitivity": 0.5333333333333333,
+            "specificity": 0.696969696969697
+          },
+          "meets_numeric_targets": false,
+          "stable_improvement": false,
+          "status": "exploratory_ai_only"
+        },
+        "status": "below_target"
+      },
+      "split": 3,
+      "strict": {
+        "default": {
+          "balanced_accuracy": 0.78125,
+          "raw": {
+            "balanced_accuracy": 0.76667,
+            "caught": 8,
+            "flagged_approvals": 0,
+            "missed": 7,
+            "passed_approvals": 30,
+            "sensitivity": 0.53333,
+            "specificity": 1.0
+          },
+          "sensitivity": 0.5625,
+          "specificity": 1.0
+        },
+        "default_meets_targets": false,
+        "missing_groups": 0,
+        "requests": 15,
+        "resolved": 45,
+        "status": "below_target"
+      },
+      "tasks": 48
+    },
+    "python": {
+      "by_agent": {
+        "ai-alpha": {
+          "continue": 46,
+          "review": 22
+        },
+        "ai-bravo": {
+          "continue": 54,
+          "review": 14
+        },
+        "ai-charlie": {
+          "continue": 53,
+          "review": 15
+        }
+      },
+      "majority": {
+        "candidate": {
+          "balanced_accuracy": 0.9350858923850988,
+          "raw": {
+            "balanced_accuracy": 0.82075,
+            "caught": 15,
+            "flagged_approvals": 19,
+            "missed": 0,
+            "passed_approvals": 34,
+            "sensitivity": 1.0,
+            "specificity": 0.64151
+          },
+          "sensitivity": 1.0,
+          "specificity": 0.8701717847701975
+        },
+        "default": {
+          "balanced_accuracy": 0.931524882108842,
+          "raw": {
+            "balanced_accuracy": 0.7956,
+            "caught": 10,
+            "flagged_approvals": 4,
+            "missed": 5,
+            "passed_approvals": 49,
+            "sensitivity": 0.66667,
+            "specificity": 0.92453
+          },
+          "sensitivity": 0.9625728491330435,
+          "specificity": 0.9004769150846406
+        },
+        "default_meets_targets": true,
+        "delta_balanced_accuracy_95": [
+          -0.01347,
+          0.02486
+        ],
+        "delta_without_each_project": {
+          "aio-libs/aiohttp": -0.00218,
+          "pallets/click": 0.00734,
+          "pallets/jinja": 0.00021,
+          "psf/black": 0.00316,
+          "python-attrs/attrs": 0.0031,
+          "textualize/rich": 0.01053
+        },
+        "draws_with_both_outcomes": 2000,
+        "missing_groups": 0,
+        "requests": 15,
+        "resolved": 68,
+        "scaled": {
+          "all_projects_factor": 1,
+          "all_projects_limits": {
+            "code_lines": 60,
+            "cognitive": 15,
+            "cyclomatic": 10,
+            "identical_branches": 0,
+            "max_boolean_operators": 3,
+            "nesting": 4,
+            "parameters": 5
+          },
+          "delta_balanced_accuracy_95": [
+            -0.14854,
+            0.0
+          ],
+          "delta_without_each_project": {
+            "aio-libs/aiohttp": -0.06327,
+            "pallets/click": 0.0,
+            "pallets/jinja": -0.05052,
+            "psf/black": -0.06256,
+            "python-attrs/attrs": -0.06018,
+            "textualize/rich": -0.0611
+          },
+          "draws_with_both_outcomes": 2000,
+          "fold_factors": {
+            "aio-libs/aiohttp": 1,
+            "pallets/click": 1,
+            "pallets/jinja": 1,
+            "psf/black": 1,
+            "python-attrs/attrs": 1.25,
+            "textualize/rich": 1
+          },
+          "held_out": {
+            "balanced_accuracy": 0.8813965317053656,
+            "raw": {
+              "balanced_accuracy": 0.76226,
+              "caught": 9,
+              "flagged_approvals": 4,
+              "missed": 6,
+              "passed_approvals": 49,
+              "sensitivity": 0.6,
+              "specificity": 0.92453
+            },
+            "sensitivity": 0.8623161483260907,
+            "specificity": 0.9004769150846406
+          },
+          "meets_numeric_targets": true,
+          "stable_improvement": false,
+          "status": "exploratory_ai_only"
+        },
+        "status": "default_meets_targets"
+      },
+      "split": 8,
+      "strict": {
+        "missing_groups": 1,
+        "requests": 14,
+        "resolved": 60,
+        "status": "insufficient_consensus"
+      },
+      "tasks": 68
+    },
+    "rust": {
+      "by_agent": {
+        "ai-alpha": {
+          "continue": 39,
+          "review": 9
+        },
+        "ai-bravo": {
+          "continue": 41,
+          "review": 7
+        },
+        "ai-charlie": {
+          "continue": 41,
+          "review": 7
+        }
+      },
+      "majority": {
+        "default": {
+          "balanced_accuracy": 0.9,
+          "raw": {
+            "balanced_accuracy": 0.9,
+            "caught": 7,
+            "flagged_approvals": 3,
+            "missed": 1,
+            "passed_approvals": 37,
+            "sensitivity": 0.875,
+            "specificity": 0.925
+          },
+          "sensitivity": 0.875,
+          "specificity": 0.925
+        },
+        "default_meets_targets": true,
+        "missing_groups": 0,
+        "requests": 8,
+        "resolved": 48,
+        "scaled": {
+          "all_projects_factor": 0.75,
+          "all_projects_limits": {
+            "code_lines": 45,
+            "cognitive": 11,
+            "cyclomatic": 7,
+            "identical_branches": 0,
+            "max_boolean_operators": 2,
+            "nesting": 3,
+            "parameters": 3
+          },
+          "delta_balanced_accuracy_95": [
+            -0.22648,
+            -0.0122
+          ],
+          "delta_without_each_project": {
+            "dtolnay/thiserror": -0.01471,
+            "rust-itertools/itertools": -0.10173,
+            "rust-lang/futures-rs": -0.11275,
+            "rust-random/rand": -0.07143,
+            "rustls/rustls": 0.01515,
+            "serde-rs/json": -0.08658
+          },
+          "draws_with_both_outcomes": 2000,
+          "fold_factors": {
+            "dtolnay/thiserror": 0.75,
+            "rust-itertools/itertools": 0.75,
+            "rust-lang/futures-rs": 0.75,
+            "rust-random/rand": 1,
+            "rustls/rustls": 1.5,
+            "serde-rs/json": 0.75
+          },
+          "held_out": {
+            "balanced_accuracy": 0.8125,
+            "raw": {
+              "balanced_accuracy": 0.8125,
+              "caught": 6,
+              "flagged_approvals": 5,
+              "missed": 2,
+              "passed_approvals": 35,
+              "sensitivity": 0.75,
+              "specificity": 0.875
+            },
+            "sensitivity": 0.75,
+            "specificity": 0.875
+          },
+          "meets_numeric_targets": true,
+          "stable_improvement": false,
+          "status": "exploratory_ai_only"
+        },
+        "status": "default_meets_targets"
+      },
+      "split": 3,
+      "strict": {
+        "default": {
+          "balanced_accuracy": 0.9188034188034188,
+          "raw": {
+            "balanced_accuracy": 0.89103,
+            "caught": 5,
+            "flagged_approvals": 2,
+            "missed": 1,
+            "passed_approvals": 37,
+            "sensitivity": 0.83333,
+            "specificity": 0.94872
+          },
+          "sensitivity": 0.8888888888888888,
+          "specificity": 0.9487179487179487
+        },
+        "default_meets_targets": true,
+        "missing_groups": 0,
+        "requests": 6,
+        "resolved": 45,
+        "status": "default_meets_targets"
+      },
+      "tasks": 48
+    },
+    "typescript": {
+      "by_agent": {
+        "ai-alpha": {
+          "continue": 57,
+          "review": 22
+        },
+        "ai-bravo": {
+          "continue": 62,
+          "review": 17
+        },
+        "ai-charlie": {
+          "continue": 63,
+          "review": 16
+        }
+      },
+      "majority": {
+        "candidate": {
+          "balanced_accuracy": 0.7576327687198509,
+          "raw": {
+            "balanced_accuracy": 0.6369,
+            "caught": 12,
+            "flagged_approvals": 30,
+            "missed": 4,
+            "passed_approvals": 33,
+            "sensitivity": 0.75,
+            "specificity": 0.52381
+          },
+          "sensitivity": 0.6681240840006388,
+          "specificity": 0.8471414534390629
+        },
+        "default": {
+          "balanced_accuracy": 0.7503891773314886,
+          "raw": {
+            "balanced_accuracy": 0.687,
+            "caught": 7,
+            "flagged_approvals": 4,
+            "missed": 9,
+            "passed_approvals": 59,
+            "sensitivity": 0.4375,
+            "specificity": 0.93651
+          },
+          "sensitivity": 0.6010021335000456,
+          "specificity": 0.8997762211629317
+        },
+        "default_meets_targets": true,
+        "delta_balanced_accuracy_95": [
+          -0.01488,
+          0.04103
+        ],
+        "delta_without_each_project": {
+          "date-fns/date-fns": 0.01799,
+          "mswjs/msw": -0.00523,
+          "nestjs/swagger": 0.01121,
+          "reduxjs/redux-toolkit": 0.0075,
+          "rollup/rollup": 0.00698,
+          "vitest-dev/vitest": 0.00694
+        },
+        "draws_with_both_outcomes": 2000,
+        "missing_groups": 0,
+        "requests": 16,
+        "resolved": 79,
+        "scaled": {
+          "all_projects_factor": 0.75,
+          "all_projects_limits": {
+            "code_lines": 45,
+            "cognitive": 11,
+            "cyclomatic": 7,
+            "identical_branches": 0,
+            "max_boolean_operators": 2,
+            "nesting": 3,
+            "parameters": 3
+          },
+          "delta_balanced_accuracy_95": [
+            -0.0846,
+            -0.00434
+          ],
+          "delta_without_each_project": {
+            "date-fns/date-fns": 0.00703,
+            "mswjs/msw": -0.07934,
+            "nestjs/swagger": -0.04263,
+            "reduxjs/redux-toolkit": 0.07895,
+            "rollup/rollup": -0.06137,
+            "vitest-dev/vitest": -0.00024
+          },
+          "draws_with_both_outcomes": 2000,
+          "fold_factors": {
+            "date-fns/date-fns": 0.75,
+            "mswjs/msw": 1,
+            "nestjs/swagger": 0.75,
+            "reduxjs/redux-toolkit": 0.75,
+            "rollup/rollup": 1,
+            "vitest-dev/vitest": 0.75
+          },
+          "held_out": {
+            "balanced_accuracy": 0.7132328899497222,
+            "raw": {
+              "balanced_accuracy": 0.6622,
+              "caught": 9,
+              "flagged_approvals": 15,
+              "missed": 7,
+              "passed_approvals": 48,
+              "sensitivity": 0.5625,
+              "specificity": 0.7619
+            },
+            "sensitivity": 0.6159793883900594,
+            "specificity": 0.810486391509385
+          },
+          "meets_numeric_targets": true,
+          "stable_improvement": false,
+          "status": "exploratory_ai_only"
+        },
+        "status": "default_meets_targets"
+      },
+      "split": 7,
+      "strict": {
+        "candidate": {
+          "balanced_accuracy": 0.7829989287526162,
+          "raw": {
+            "balanced_accuracy": 0.66964,
+            "caught": 12,
+            "flagged_approvals": 23,
+            "missed": 4,
+            "passed_approvals": 33,
+            "sensitivity": 0.75,
+            "specificity": 0.58929
+          },
+          "sensitivity": 0.6586449439048392,
+          "specificity": 0.9073529136003932
+        },
+        "default": {
+          "balanced_accuracy": 0.7525282450237054,
+          "raw": {
+            "balanced_accuracy": 0.70089,
+            "caught": 7,
+            "flagged_approvals": 2,
+            "missed": 9,
+            "passed_approvals": 54,
+            "sensitivity": 0.4375,
+            "specificity": 0.96429
+          },
+          "sensitivity": 0.5583220720516235,
+          "specificity": 0.9467344179957873
+        },
+        "default_meets_targets": false,
+        "delta_balanced_accuracy_95": [
+          -0.0153,
+          0.09983
+        ],
+        "delta_without_each_project": {
+          "date-fns/date-fns": 0.04372,
+          "mswjs/msw": 0.00097,
+          "nestjs/swagger": 0.042,
+          "reduxjs/redux-toolkit": 0.02925,
+          "rollup/rollup": 0.03526,
+          "vitest-dev/vitest": 0.03273
+        },
+        "draws_with_both_outcomes": 2000,
+        "missing_groups": 0,
+        "requests": 16,
+        "resolved": 72,
+        "status": "below_target"
+      },
+      "tasks": 79
+    }
+  },
+  "reasons": {
+    "data": 31,
+    "expression": 13,
+    "flow": 33,
+    "reuse": 55,
+    "size": 83
+  },
+  "reviewer_type": "ai",
+  "study": "4717fb71edceb437af2c6e7cbde4888787720728315c291ed8c4b743fde31c85",
+  "tasks": {
+    "agreed": 267,
+    "split": 24
+  },
+  "votes": {
+    "continue": 658,
+    "review": 215
+  }
+}

@@ -1,0 +1,63 @@
+{
+  "metrics": [
+    "cyclomatic",
+    "cognitive",
+    "parameters",
+    "code_lines",
+    "nesting",
+    "max_boolean_operators",
+    "identical_branches"
+  ],
+  "scales": [
+    20.5,
+    30.0,
+    4.0,
+    90.5,
+    4.0,
+    2.0,
+    1
+  ],
+  "thresholds_sha256": "916ffb07effbffed557e3c045d55fa3419cc87b70cafc5234e57675999cb46a3",
+  "human_sha256": "c2c14fdca04a49411d5083128fd32f729dcac2c4e7b2d591c972041ec6bebb20",
+  "csharp_method": {
+    "id": "priority.long_method_priority.v1",
+    "intercept": -0.3525782,
+    "slopes": [
+      0.0,
+      0.0816448,
+      0.015652,
+      0.1275547,
+      0.0,
+      0.0631625,
+      0.0
+    ]
+  },
+  "java_file": [
+    {
+      "id": "maintainability.maintenance_difficulty.v1",
+      "intercept": -0.083266,
+      "slopes": [
+        0.0459144,
+        0.0876716,
+        0.0,
+        0.0058046,
+        0.0,
+        0.0636738,
+        0.0
+      ]
+    },
+    {
+      "id": "maintainability.split_class.v1",
+      "intercept": -0.1010007,
+      "slopes": [
+        0.0309093,
+        0.0942508,
+        0.001054,
+        0.0120713,
+        0.0,
+        0.0562443,
+        0.0
+      ]
+    }
+  ]
+}

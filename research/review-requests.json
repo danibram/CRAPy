@@ -1,0 +1,403 @@
+{
+  "all": {
+    "additional_flags": 0,
+    "default_flags": 6,
+    "requests": 16
+  },
+  "cases": [
+    {
+      "additional": false,
+      "body": "977afb566e597a6f34e50a1e65d6f4860bd684458f39a5e73013bcd717eccef6",
+      "category": "readability",
+      "counts": [
+        12,
+        17,
+        1,
+        30,
+        3,
+        2,
+        0
+      ],
+      "default": true,
+      "end": 96,
+      "first_line": 82,
+      "language": "go",
+      "line": 82,
+      "source_sha256": "9953bd6cf03f745a9c2d68cb0fcdf4e3f961b43a6674340befc539d72d4d4e49",
+      "start": 67,
+      "task": "github__GoogleCloudPlatform__terraform-google-conversion__pull_806__comment_947033816__readability"
+    },
+    {
+      "additional": false,
+      "body": "5f319bb7feca231850d2a9f10552995b8a9bbbdefa60ed543c733b597a9575a1",
+      "category": "api_design",
+      "counts": [
+        10,
+        6,
+        3,
+        56,
+        1,
+        0,
+        0
+      ],
+      "default": false,
+      "end": 160,
+      "first_line": 132,
+      "language": "rust",
+      "line": 132,
+      "source_sha256": "857f749de6768fbb1f1127aa2a803c19f621ba366fdd0042cf04f0e926a1d153",
+      "start": 93,
+      "task": "github__apache__arrow-rs__pull_6637__comment_1961509233__api_design"
+    },
+    {
+      "additional": false,
+      "body": "addc6048fd9442c94a7ee9d3097791ffa83fefb6dfafcbfd7cce229999e97d44",
+      "category": "complexity",
+      "counts": [
+        7,
+        1,
+        5,
+        14,
+        1,
+        0,
+        0
+      ],
+      "default": false,
+      "end": 163,
+      "first_line": 147,
+      "language": "rust",
+      "line": 148,
+      "source_sha256": "46ad16491fe7e595cb9a5550c58a29e2fa2d8aaed0a1faac587ce1455874fda4",
+      "start": 143,
+      "task": "github__axelarnetwork__axelar-amplifier__pull_671__comment_1823219669__complexity"
+    },
+    {
+      "additional": false,
+      "body": "d6914fda54be4c5b9dc2680ed7974d952497d0c839a93778dbfc9c48079e289f",
+      "category": "api_design",
+      "counts": [
+        10,
+        5,
+        1,
+        37,
+        1,
+        0,
+        0
+      ],
+      "default": false,
+      "end": 548,
+      "first_line": 514,
+      "language": "rust",
+      "line": 514,
+      "source_sha256": "347ac7e11256cf331af5f3a5a45b4fa50af57bc6d9f764fe86eb2534f2db78ce",
+      "start": 458,
+      "task": "github__diesel-rs__diesel__pull_4916__comment_2721231640__architecture"
+    },
+    {
+      "additional": false,
+      "body": "e907a1bb8faadaad1a1e2ea07ddcc1ee7b61aaf51997e7dceda0afbbf004a545",
+      "category": "modularity",
+      "counts": [
+        28,
+        72,
+        2,
+        85,
+        7,
+        0,
+        0
+      ],
+      "default": true,
+      "end": 334,
+      "first_line": 252,
+      "language": "typescript",
+      "line": 258,
+      "local_dependency_edges": 4,
+      "source_sha256": "023933491d88840be19799fb95d7a2151330a437c25fdd4a841d640c43b7f15f",
+      "start": 231,
+      "task": "github__gemini-testing__html-reporter__pull_623__comment_1879870196__modularity"
+    },
+    {
+      "additional": false,
+      "body": "3d2e2ce41ae66559d95bc93ab06e2b805e912f50f9c2043b0c51dd10ee46d6de",
+      "category": "duplication",
+      "counts": [
+        2,
+        3,
+        6,
+        62,
+        1,
+        0,
+        0
+      ],
+      "default": true,
+      "end": 218,
+      "first_line": 202,
+      "language": "javascript",
+      "line": 202,
+      "source_sha256": "3efc38abc8e4e16d85012649a9d5c107ba11dc3595ddb1ea7e993a6f24f8db55",
+      "start": 122,
+      "task": "github__hiero-ledger__hiero-mirror-node__pull_6034__comment_1207163967__duplication"
+    },
+    {
+      "additional": false,
+      "body": "1576313eff17951b9dff410015de47bbf0c793f4be8729ec83224c9e498a5262",
+      "category": "api_design",
+      "counts": [
+        1,
+        0,
+        0,
+        8,
+        0,
+        0,
+        0
+      ],
+      "default": false,
+      "end": 25,
+      "first_line": 17,
+      "language": "rust",
+      "line": 17,
+      "source_sha256": "a09e0d6515f46f77bc32e9cb2bcfc6f9038535b11d360fa75b16ad7f4e4ff50a",
+      "start": 17,
+      "task": "github__image-rs__image__pull_2672__comment_2602759902__api_design"
+    },
+    {
+      "additional": false,
+      "body": "b5cd0ef543347ef022b499684d323d896e6977ca34058761704d5034ff84b131",
+      "category": "api_design",
+      "counts": [
+        1,
+        0,
+        0,
+        4,
+        0,
+        0,
+        0
+      ],
+      "default": false,
+      "end": 272,
+      "first_line": 260,
+      "language": "typescript",
+      "line": 260,
+      "local_dependency_edges": 0,
+      "source_sha256": "c617de30fe5e5b175db8cbd5fd280163ce495003dda810b61c33018e453da244",
+      "start": 260,
+      "task": "github__jwplayer__ott-web-app__pull_202__comment_1041482941__api_design"
+    },
+    {
+      "additional": false,
+      "body": "52ff35cd8d5addc0a1bc319be80f12d70dccae719a9656ca529f6d35b986902e",
+      "category": "api_design",
+      "counts": [
+        5,
+        5,
+        1,
+        23,
+        2,
+        0,
+        0
+      ],
+      "default": false,
+      "end": 127,
+      "first_line": 107,
+      "language": "go",
+      "line": 107,
+      "source_sha256": "1f94c38c133de5a71f08aae146d761ad5b96d2273ea98c2eb851c84ced223d15",
+      "start": 102,
+      "task": "github__kubewarden__audit-scanner__pull_51__comment_1232230872__api_design"
+    },
+    {
+      "additional": false,
+      "body": "ebfc1e0f1c9ec16f46efe2c447814352cdc0cb92dd0a773dd9fa738322676492",
+      "category": "complexity",
+      "counts": [
+        5,
+        4,
+        1,
+        22,
+        2,
+        0,
+        0
+      ],
+      "default": false,
+      "end": 591,
+      "first_line": 574,
+      "language": "rust",
+      "line": 577,
+      "source_sha256": "f107d9b21881ff03d93872fdf2f15bc8fa6c73d353d8667f60d31cf2e8b6b382",
+      "start": 561,
+      "task": "github__libp2p__rust-libp2p__pull_4811__comment_1388724471__complexity"
+    },
+    {
+      "additional": false,
+      "body": "6c33b5424433a6db6255e60b9ee209c2e389ace6dba2c0ae0c973d60be13917c",
+      "category": "testability",
+      "counts": [
+        2,
+        2,
+        2,
+        9,
+        1,
+        0,
+        0
+      ],
+      "default": false,
+      "end": 63,
+      "first_line": 60,
+      "language": "go",
+      "line": 62,
+      "source_sha256": "bb8fb248647309328c9e6e05a5d3fa0ae785bb703331dbbbac0229a06ee30f97",
+      "start": 54,
+      "task": "github__mongodb__mongodb-atlas-cli__pull_1010__comment_819752977__testability"
+    },
+    {
+      "additional": false,
+      "body": "ad59d216d3d445f3336059ea058906b1554e46fc12f1692a814288e1f950310e",
+      "category": "complexity",
+      "counts": [
+        4,
+        2,
+        0,
+        11,
+        1,
+        0,
+        0
+      ],
+      "default": false,
+      "end": 872,
+      "first_line": 861,
+      "language": "rust",
+      "line": 861,
+      "source_sha256": "22604108febe3d461fb5b7b3a5ffc14b4819cccfa84508c51d5da163b10744ed",
+      "start": 861,
+      "task": "github__paritytech__jsonrpsee__pull_799__comment_908485920__complexity"
+    },
+    {
+      "additional": false,
+      "body": "68166582feb8c8b0209e203755e19e59891e479f1704efb6a04dbf7acb16062f",
+      "category": "duplication",
+      "counts": [
+        19,
+        12,
+        1,
+        91,
+        2,
+        0,
+        0
+      ],
+      "default": true,
+      "end": 547,
+      "first_line": 432,
+      "language": "rust",
+      "line": 432,
+      "source_sha256": "51469fc38fe2bc40a95797bf55daba51f74ef90ac3d6852533003653fca22d58",
+      "start": 432,
+      "task": "github__paritytech__jsonrpsee__pull_831__comment_930966025__duplication"
+    },
+    {
+      "additional": false,
+      "body": "252ef9dce9c10f8691ea669bbbc22e45cc2250a78376f48997b86ab9f1aa9827",
+      "category": "duplication",
+      "counts": [
+        13,
+        18,
+        2,
+        55,
+        3,
+        1,
+        0
+      ],
+      "default": true,
+      "end": 447,
+      "first_line": 407,
+      "language": "go",
+      "line": 407,
+      "source_sha256": "5ddd65a647c26dd009ef2a3973b81480d774c43dc245f7ca06579ca9c263c9ee",
+      "start": 374,
+      "task": "github__thunder-id__thunderid__pull_958__comment_2660493624__duplication"
+    },
+    {
+      "additional": false,
+      "body": "b01d01c3c44f8804e604de213f204c3b379e4b043888111eaad85412d9fe62eb",
+      "category": "api_design",
+      "counts": [
+        14,
+        15,
+        1,
+        47,
+        3,
+        1,
+        0
+      ],
+      "default": true,
+      "end": 508,
+      "first_line": 460,
+      "language": "rust",
+      "line": 460,
+      "source_sha256": "68af1951795d2243b8d733872522ed2464cee9f77543468c77864961e93fd9fa",
+      "start": 458,
+      "task": "github__use-ink__cargo-contract__pull_1213__comment_1291334340__api_design"
+    },
+    {
+      "additional": false,
+      "body": "d2d2cdd218df398887efbcdb7ec8cea72db5cd514ec6aa18bf3edd4d0c659174",
+      "category": "modularity",
+      "counts": [
+        8,
+        7,
+        1,
+        26,
+        1,
+        0,
+        0
+      ],
+      "default": false,
+      "end": 87,
+      "first_line": 50,
+      "language": "go",
+      "line": 50,
+      "source_sha256": "062e95cf9e00155d232fac81e5d5ea90628b73403006edd3e44f2789636ec78b",
+      "start": 49,
+      "task": "github__weaveworks__weave-gitops-enterprise__pull_3371__comment_1330605683__modularity"
+    }
+  ],
+  "excluded": {
+    "no_single_function": 9,
+    "previous_project": 5,
+    "unconfirmed_line": 8
+  },
+  "languages": {
+    "go": {
+      "additional_flags": 0,
+      "default_flags": 2,
+      "requests": 5
+    },
+    "javascript": {
+      "additional_flags": 0,
+      "default_flags": 1,
+      "requests": 1
+    },
+    "python": {
+      "additional_flags": 0,
+      "default_flags": 0,
+      "requests": 0
+    },
+    "rust": {
+      "additional_flags": 0,
+      "default_flags": 2,
+      "requests": 8
+    },
+    "typescript": {
+      "additional_flags": 0,
+      "default_flags": 1,
+      "requests": 2
+    }
+  },
+  "revision": "6d12392b9c215def665ff727a44c35d65dd4cf37",
+  "structural_categories": {
+    "additional_flags": 0,
+    "default_flags": 4,
+    "requests": 8
+  },
+  "task_sha256": "d3d3bec776e62bd17f54bff3eb2f33a9d37c2e36d8c4db81484ccc3bb7b3b3a4",
+  "tasks": 38
+}

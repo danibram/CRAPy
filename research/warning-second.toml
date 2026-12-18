@@ -1,0 +1,6 @@
+[length_warnings]
+javascript = { code_lines = 40 }
+typescript = { code_lines = 40, min_cyclomatic = 5 }
+go = { code_lines = 41 }
+python = { code_lines = 40 }
+rust = { code_lines = 46 }

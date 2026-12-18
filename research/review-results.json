@@ -1,0 +1,878 @@
+{
+  "default": {
+    "code_lines": 60,
+    "cognitive": 15,
+    "cyclomatic": 10,
+    "identical_branches": 0,
+    "max_boolean_operators": 3,
+    "nesting": 4,
+    "parameters": 5
+  },
+  "draws": 2000,
+  "factors": [
+    1,
+    1.25,
+    0.75,
+    1.5,
+    0.5,
+    2,
+    0.25
+  ],
+  "languages": {
+    "go": {
+      "approval_projects": 40,
+      "assessments": {
+        "approval": 84,
+        "decompose": 13,
+        "reuse": 19,
+        "simplify": 6
+      },
+      "default": {
+        "balanced_accuracy": 0.57613,
+        "caught": 18,
+        "flagged_approvals": 27,
+        "missed": 20,
+        "passed_approvals": 57,
+        "sensitivity": 0.47368,
+        "specificity": 0.67857
+      },
+      "default_flags_by_assessment": {
+        "approval": 27,
+        "decompose": 6,
+        "reuse": 8,
+        "simplify": 4
+      },
+      "delta_balanced_accuracy_95": [
+        -0.07143,
+        0.04819
+      ],
+      "draws_with_both_outcomes": 2000,
+      "fitted_lines": {
+        "balanced_accuracy": 0.59806,
+        "caught": 26,
+        "flagged_approvals": 41,
+        "missed": 12,
+        "passed_approvals": 43,
+        "sensitivity": 0.68421,
+        "specificity": 0.5119
+      },
+      "fold_factors": {
+        "1.25": 56,
+        "1.5": 1
+      },
+      "full_sample_factor": 1.25,
+      "full_sample_limits": {
+        "code_lines": 75,
+        "cognitive": 18,
+        "cyclomatic": 12,
+        "identical_branches": 0,
+        "max_boolean_operators": 3,
+        "nesting": 5,
+        "parameters": 6
+      },
+      "functions": 122,
+      "one_limit": {
+        "balanced_accuracy": 0.526,
+        "caught": 16,
+        "delta_balanced_accuracy_95": [
+          -0.09529,
+          -0.01041
+        ],
+        "draws_with_both_outcomes": 2000,
+        "flagged_approvals": 31,
+        "full_sample_changes": {
+          "cognitive": 22
+        },
+        "missed": 22,
+        "passed_approvals": 53,
+        "sensitivity": 0.42105,
+        "specificity": 0.63095
+      },
+      "projects": 57,
+      "request_projects": 19,
+      "scaled_policy": {
+        "balanced_accuracy": 0.55921,
+        "caught": 14,
+        "flagged_approvals": 21,
+        "missed": 24,
+        "passed_approvals": 63,
+        "sensitivity": 0.36842,
+        "specificity": 0.75
+      },
+      "status": "exploratory"
+    },
+    "javascript": {
+      "approval_projects": 19,
+      "assessments": {
+        "approval": 31,
+        "decompose": 3,
+        "reuse": 11,
+        "simplify": 5
+      },
+      "default": {
+        "balanced_accuracy": 0.53311,
+        "caught": 8,
+        "flagged_approvals": 11,
+        "missed": 11,
+        "passed_approvals": 20,
+        "sensitivity": 0.42105,
+        "specificity": 0.64516
+      },
+      "default_flags_by_assessment": {
+        "approval": 11,
+        "reuse": 5,
+        "simplify": 3
+      },
+      "delta_balanced_accuracy_95": [
+        -0.13115,
+        0.1129
+      ],
+      "draws_with_both_outcomes": 2000,
+      "fitted_lines": {
+        "balanced_accuracy": 0.21647,
+        "caught": 7,
+        "flagged_approvals": 29,
+        "missed": 12,
+        "passed_approvals": 2,
+        "sensitivity": 0.36842,
+        "specificity": 0.06452
+      },
+      "fold_factors": {
+        "1": 1,
+        "2": 31
+      },
+      "full_sample_factor": 2,
+      "full_sample_limits": {
+        "code_lines": 120,
+        "cognitive": 30,
+        "cyclomatic": 20,
+        "identical_branches": 0,
+        "max_boolean_operators": 6,
+        "nesting": 8,
+        "parameters": 10
+      },
+      "functions": 50,
+      "one_limit": {
+        "balanced_accuracy": 0.56537,
+        "caught": 8,
+        "delta_balanced_accuracy_95": [
+          0.0,
+          0.07407
+        ],
+        "draws_with_both_outcomes": 2000,
+        "flagged_approvals": 9,
+        "full_sample_changes": {
+          "code_lines": 120
+        },
+        "missed": 11,
+        "passed_approvals": 22,
+        "sensitivity": 0.42105,
+        "specificity": 0.70968
+      },
+      "projects": 32,
+      "request_projects": 14,
+      "scaled_policy": {
+        "balanced_accuracy": 0.52462,
+        "caught": 4,
+        "flagged_approvals": 5,
+        "missed": 15,
+        "passed_approvals": 26,
+        "sensitivity": 0.21053,
+        "specificity": 0.83871
+      },
+      "status": "exploratory"
+    },
+    "python": {
+      "approval_projects": 75,
+      "assessments": {
+        "approval": 139,
+        "decompose": 10,
+        "reuse": 14,
+        "simplify": 15
+      },
+      "default": {
+        "balanced_accuracy": 0.55248,
+        "caught": 17,
+        "flagged_approvals": 46,
+        "missed": 22,
+        "passed_approvals": 93,
+        "sensitivity": 0.4359,
+        "specificity": 0.66906
+      },
+      "default_flags_by_assessment": {
+        "approval": 46,
+        "decompose": 2,
+        "reuse": 7,
+        "simplify": 8
+      },
+      "delta_balanced_accuracy_95": [
+        -0.08333,
+        -0.0243
+      ],
+      "draws_with_both_outcomes": 2000,
+      "fitted_lines": {
+        "balanced_accuracy": 0.53311,
+        "caught": 11,
+        "flagged_approvals": 30,
+        "missed": 28,
+        "passed_approvals": 109,
+        "sensitivity": 0.28205,
+        "specificity": 0.78417
+      },
+      "fold_factors": {
+        "0.5": 2,
+        "0.75": 89,
+        "1": 5
+      },
+      "full_sample_factor": 0.75,
+      "full_sample_limits": {
+        "code_lines": 45,
+        "cognitive": 11,
+        "cyclomatic": 7,
+        "identical_branches": 0,
+        "max_boolean_operators": 2,
+        "nesting": 3,
+        "parameters": 3
+      },
+      "functions": 178,
+      "one_limit": {
+        "balanced_accuracy": 0.43534,
+        "caught": 16,
+        "delta_balanced_accuracy_95": [
+          -0.15824,
+          -0.08333
+        ],
+        "draws_with_both_outcomes": 2000,
+        "flagged_approvals": 75,
+        "full_sample_changes": {
+          "cognitive": 3
+        },
+        "missed": 23,
+        "passed_approvals": 64,
+        "sensitivity": 0.41026,
+        "specificity": 0.46043
+      },
+      "projects": 96,
+      "request_projects": 29,
+      "scaled_policy": {
+        "balanced_accuracy": 0.49852,
+        "caught": 17,
+        "flagged_approvals": 61,
+        "missed": 22,
+        "passed_approvals": 78,
+        "sensitivity": 0.4359,
+        "specificity": 0.56115
+      },
+      "status": "exploratory"
+    },
+    "rust": {
+      "approval_projects": 29,
+      "assessments": {
+        "approval": 77,
+        "decompose": 9,
+        "reuse": 16,
+        "simplify": 5
+      },
+      "default": {
+        "balanced_accuracy": 0.58766,
+        "caught": 15,
+        "flagged_approvals": 25,
+        "missed": 15,
+        "passed_approvals": 52,
+        "sensitivity": 0.5,
+        "specificity": 0.67532
+      },
+      "default_flags_by_assessment": {
+        "approval": 25,
+        "decompose": 6,
+        "reuse": 6,
+        "simplify": 3
+      },
+      "delta_balanced_accuracy_95": [
+        -0.21876,
+        -0.02999
+      ],
+      "draws_with_both_outcomes": 2000,
+      "fitted_lines": {
+        "balanced_accuracy": 0.60065,
+        "caught": 15,
+        "flagged_approvals": 23,
+        "missed": 15,
+        "passed_approvals": 54,
+        "sensitivity": 0.5,
+        "specificity": 0.7013
+      },
+      "fold_factors": {
+        "0.5": 1,
+        "0.75": 5,
+        "1": 4,
+        "1.25": 40
+      },
+      "full_sample_factor": 1.25,
+      "full_sample_limits": {
+        "code_lines": 75,
+        "cognitive": 18,
+        "cyclomatic": 12,
+        "identical_branches": 0,
+        "max_boolean_operators": 3,
+        "nesting": 5,
+        "parameters": 6
+      },
+      "functions": 107,
+      "one_limit": {
+        "balanced_accuracy": 0.49307,
+        "caught": 14,
+        "delta_balanced_accuracy_95": [
+          -0.14239,
+          -0.02564
+        ],
+        "draws_with_both_outcomes": 2000,
+        "flagged_approvals": 37,
+        "full_sample_changes": {
+          "parameters": 10
+        },
+        "missed": 16,
+        "passed_approvals": 40,
+        "sensitivity": 0.46667,
+        "specificity": 0.51948
+      },
+      "projects": 50,
+      "request_projects": 24,
+      "scaled_policy": {
+        "balanced_accuracy": 0.44026,
+        "caught": 12,
+        "flagged_approvals": 40,
+        "missed": 18,
+        "passed_approvals": 37,
+        "sensitivity": 0.4,
+        "specificity": 0.48052
+      },
+      "status": "exploratory"
+    },
+    "typescript": {
+      "approval_projects": 98,
+      "assessments": {
+        "approval": 183,
+        "decompose": 18,
+        "reuse": 35,
+        "simplify": 27
+      },
+      "default": {
+        "balanced_accuracy": 0.56612,
+        "caught": 32,
+        "flagged_approvals": 49,
+        "missed": 48,
+        "passed_approvals": 134,
+        "sensitivity": 0.4,
+        "specificity": 0.73224
+      },
+      "default_flags_by_assessment": {
+        "approval": 49,
+        "decompose": 7,
+        "reuse": 12,
+        "simplify": 13
+      },
+      "delta_balanced_accuracy_95": [
+        0.0,
+        0.0
+      ],
+      "draws_with_both_outcomes": 2000,
+      "fitted_lines": {
+        "balanced_accuracy": 0.46274,
+        "caught": 43,
+        "flagged_approvals": 112,
+        "missed": 37,
+        "passed_approvals": 71,
+        "sensitivity": 0.5375,
+        "specificity": 0.38798
+      },
+      "fold_factors": {
+        "1": 141
+      },
+      "full_sample_factor": 1,
+      "full_sample_limits": {
+        "code_lines": 60,
+        "cognitive": 15,
+        "cyclomatic": 10,
+        "identical_branches": 0,
+        "max_boolean_operators": 3,
+        "nesting": 4,
+        "parameters": 5
+      },
+      "functions": 263,
+      "one_limit": {
+        "balanced_accuracy": 0.58562,
+        "caught": 29,
+        "delta_balanced_accuracy_95": [
+          -0.01073,
+          0.04563
+        ],
+        "draws_with_both_outcomes": 2000,
+        "flagged_approvals": 35,
+        "full_sample_changes": {
+          "code_lines": 120
+        },
+        "missed": 51,
+        "passed_approvals": 148,
+        "sensitivity": 0.3625,
+        "specificity": 0.80874
+      },
+      "projects": 141,
+      "request_projects": 57,
+      "scaled_policy": {
+        "balanced_accuracy": 0.56612,
+        "caught": 32,
+        "flagged_approvals": 49,
+        "missed": 48,
+        "passed_approvals": 134,
+        "sensitivity": 0.4,
+        "specificity": 0.73224
+      },
+      "status": "exploratory"
+    }
+  },
+  "line_limits": [
+    60,
+    40,
+    30,
+    20,
+    15,
+    10,
+    5,
+    0,
+    90,
+    120
+  ],
+  "observations_sha256": "0855bc647ea19a43bc4ee1912424552e851ce1463077aac975ea7bd393776cd7",
+  "seed": 437,
+  "without_largest_project": {
+    "go": {
+      "comparison": {
+        "approval_projects": 39,
+        "assessments": {
+          "approval": 69,
+          "decompose": 13,
+          "reuse": 19,
+          "simplify": 6
+        },
+        "default": {
+          "balanced_accuracy": 0.58467,
+          "caught": 18,
+          "flagged_approvals": 21,
+          "missed": 20,
+          "passed_approvals": 48,
+          "sensitivity": 0.47368,
+          "specificity": 0.69565
+        },
+        "default_flags_by_assessment": {
+          "approval": 21,
+          "decompose": 6,
+          "reuse": 8,
+          "simplify": 4
+        },
+        "delta_balanced_accuracy_95": [
+          -0.1,
+          0.0
+        ],
+        "draws_with_both_outcomes": 2000,
+        "fitted_lines": {
+          "balanced_accuracy": 0.61747,
+          "caught": 26,
+          "flagged_approvals": 31,
+          "missed": 12,
+          "passed_approvals": 38,
+          "sensitivity": 0.68421,
+          "specificity": 0.55072
+        },
+        "fold_factors": {
+          "1": 5,
+          "1.25": 50,
+          "1.5": 1
+        },
+        "full_sample_factor": 1.25,
+        "full_sample_limits": {
+          "code_lines": 75,
+          "cognitive": 18,
+          "cyclomatic": 12,
+          "identical_branches": 0,
+          "max_boolean_operators": 3,
+          "nesting": 5,
+          "parameters": 6
+        },
+        "functions": 107,
+        "one_limit": {
+          "balanced_accuracy": 0.53852,
+          "caught": 20,
+          "delta_balanced_accuracy_95": [
+            -0.10564,
+            0.00753
+          ],
+          "draws_with_both_outcomes": 2000,
+          "flagged_approvals": 31,
+          "full_sample_changes": {
+            "cognitive": 22
+          },
+          "missed": 18,
+          "passed_approvals": 38,
+          "sensitivity": 0.52632,
+          "specificity": 0.55072
+        },
+        "projects": 56,
+        "request_projects": 19,
+        "scaled_policy": {
+          "balanced_accuracy": 0.53204,
+          "caught": 14,
+          "flagged_approvals": 21,
+          "missed": 24,
+          "passed_approvals": 48,
+          "sensitivity": 0.36842,
+          "specificity": 0.69565
+        },
+        "status": "exploratory"
+      },
+      "omitted_count": 15,
+      "omitted_project": "github/gh-aw"
+    },
+    "javascript": {
+      "comparison": {
+        "approval_projects": 18,
+        "assessments": {
+          "approval": 25,
+          "decompose": 3,
+          "reuse": 11,
+          "simplify": 5
+        },
+        "default": {
+          "balanced_accuracy": 0.55053,
+          "caught": 8,
+          "flagged_approvals": 8,
+          "missed": 11,
+          "passed_approvals": 17,
+          "sensitivity": 0.42105,
+          "specificity": 0.68
+        },
+        "default_flags_by_assessment": {
+          "approval": 8,
+          "reuse": 5,
+          "simplify": 3
+        },
+        "delta_balanced_accuracy_95": [
+          -0.10281,
+          0.1759
+        ],
+        "draws_with_both_outcomes": 2000,
+        "fitted_lines": {
+          "balanced_accuracy": 0.45158,
+          "caught": 5,
+          "flagged_approvals": 9,
+          "missed": 14,
+          "passed_approvals": 16,
+          "sensitivity": 0.26316,
+          "specificity": 0.64
+        },
+        "fold_factors": {
+          "2": 31
+        },
+        "full_sample_factor": 2,
+        "full_sample_limits": {
+          "code_lines": 120,
+          "cognitive": 30,
+          "cyclomatic": 20,
+          "identical_branches": 0,
+          "max_boolean_operators": 6,
+          "nesting": 8,
+          "parameters": 10
+        },
+        "functions": 44,
+        "one_limit": {
+          "balanced_accuracy": 0.51053,
+          "caught": 8,
+          "delta_balanced_accuracy_95": [
+            -0.09677,
+            0.0
+          ],
+          "draws_with_both_outcomes": 2000,
+          "flagged_approvals": 10,
+          "full_sample_changes": {
+            "code_lines": 120
+          },
+          "missed": 11,
+          "passed_approvals": 15,
+          "sensitivity": 0.42105,
+          "specificity": 0.6
+        },
+        "projects": 31,
+        "request_projects": 14,
+        "scaled_policy": {
+          "balanced_accuracy": 0.58526,
+          "caught": 4,
+          "flagged_approvals": 1,
+          "missed": 15,
+          "passed_approvals": 24,
+          "sensitivity": 0.21053,
+          "specificity": 0.96
+        },
+        "status": "exploratory"
+      },
+      "omitted_count": 6,
+      "omitted_project": "github/gh-aw"
+    },
+    "python": {
+      "comparison": {
+        "approval_projects": 74,
+        "assessments": {
+          "approval": 124,
+          "decompose": 10,
+          "reuse": 14,
+          "simplify": 15
+        },
+        "default": {
+          "balanced_accuracy": 0.56472,
+          "caught": 17,
+          "flagged_approvals": 38,
+          "missed": 22,
+          "passed_approvals": 86,
+          "sensitivity": 0.4359,
+          "specificity": 0.69355
+        },
+        "default_flags_by_assessment": {
+          "approval": 38,
+          "decompose": 2,
+          "reuse": 7,
+          "simplify": 8
+        },
+        "delta_balanced_accuracy_95": [
+          -0.08621,
+          -0.02049
+        ],
+        "draws_with_both_outcomes": 2000,
+        "fitted_lines": {
+          "balanced_accuracy": 0.55635,
+          "caught": 11,
+          "flagged_approvals": 21,
+          "missed": 28,
+          "passed_approvals": 103,
+          "sensitivity": 0.28205,
+          "specificity": 0.83065
+        },
+        "fold_factors": {
+          "0.75": 90,
+          "1": 5
+        },
+        "full_sample_factor": 0.75,
+        "full_sample_limits": {
+          "code_lines": 45,
+          "cognitive": 11,
+          "cyclomatic": 7,
+          "identical_branches": 0,
+          "max_boolean_operators": 2,
+          "nesting": 3,
+          "parameters": 3
+        },
+        "functions": 163,
+        "one_limit": {
+          "balanced_accuracy": 0.49835,
+          "caught": 20,
+          "delta_balanced_accuracy_95": [
+            -0.125,
+            -0.00886
+          ],
+          "draws_with_both_outcomes": 2000,
+          "flagged_approvals": 64,
+          "full_sample_changes": {
+            "cognitive": 3
+          },
+          "missed": 19,
+          "passed_approvals": 60,
+          "sensitivity": 0.51282,
+          "specificity": 0.48387
+        },
+        "projects": 95,
+        "request_projects": 29,
+        "scaled_policy": {
+          "balanced_accuracy": 0.5123,
+          "caught": 17,
+          "flagged_approvals": 51,
+          "missed": 22,
+          "passed_approvals": 73,
+          "sensitivity": 0.4359,
+          "specificity": 0.58871
+        },
+        "status": "exploratory"
+      },
+      "omitted_count": 15,
+      "omitted_project": "marin-community/marin"
+    },
+    "rust": {
+      "comparison": {
+        "approval_projects": 28,
+        "assessments": {
+          "approval": 43,
+          "decompose": 8,
+          "reuse": 16,
+          "simplify": 5
+        },
+        "default": {
+          "balanced_accuracy": 0.56696,
+          "caught": 14,
+          "flagged_approvals": 15,
+          "missed": 15,
+          "passed_approvals": 28,
+          "sensitivity": 0.48276,
+          "specificity": 0.65116
+        },
+        "default_flags_by_assessment": {
+          "approval": 15,
+          "decompose": 5,
+          "reuse": 6,
+          "simplify": 3
+        },
+        "delta_balanced_accuracy_95": [
+          -0.13554,
+          0.01491
+        ],
+        "draws_with_both_outcomes": 2000,
+        "fitted_lines": {
+          "balanced_accuracy": 0.53208,
+          "caught": 14,
+          "flagged_approvals": 18,
+          "missed": 15,
+          "passed_approvals": 25,
+          "sensitivity": 0.48276,
+          "specificity": 0.5814
+        },
+        "fold_factors": {
+          "0.5": 45,
+          "0.75": 4
+        },
+        "full_sample_factor": 0.5,
+        "full_sample_limits": {
+          "code_lines": 30,
+          "cognitive": 7,
+          "cyclomatic": 5,
+          "identical_branches": 0,
+          "max_boolean_operators": 1,
+          "nesting": 2,
+          "parameters": 2
+        },
+        "functions": 72,
+        "one_limit": {
+          "balanced_accuracy": 0.53208,
+          "caught": 14,
+          "delta_balanced_accuracy_95": [
+            -0.07147,
+            0.0
+          ],
+          "draws_with_both_outcomes": 2000,
+          "flagged_approvals": 18,
+          "full_sample_changes": {
+            "cyclomatic": 5
+          },
+          "missed": 15,
+          "passed_approvals": 25,
+          "sensitivity": 0.48276,
+          "specificity": 0.5814
+        },
+        "projects": 49,
+        "request_projects": 23,
+        "scaled_policy": {
+          "balanced_accuracy": 0.50241,
+          "caught": 17,
+          "flagged_approvals": 25,
+          "missed": 12,
+          "passed_approvals": 18,
+          "sensitivity": 0.58621,
+          "specificity": 0.4186
+        },
+        "status": "exploratory"
+      },
+      "omitted_count": 35,
+      "omitted_project": "openai/codex"
+    },
+    "typescript": {
+      "comparison": {
+        "approval_projects": 97,
+        "assessments": {
+          "approval": 152,
+          "decompose": 18,
+          "reuse": 35,
+          "simplify": 27
+        },
+        "default": {
+          "balanced_accuracy": 0.55526,
+          "caught": 32,
+          "flagged_approvals": 44,
+          "missed": 48,
+          "passed_approvals": 108,
+          "sensitivity": 0.4,
+          "specificity": 0.71053
+        },
+        "default_flags_by_assessment": {
+          "approval": 44,
+          "decompose": 7,
+          "reuse": 12,
+          "simplify": 13
+        },
+        "delta_balanced_accuracy_95": [
+          0.0,
+          0.0
+        ],
+        "draws_with_both_outcomes": 2000,
+        "fitted_lines": {
+          "balanced_accuracy": 0.39507,
+          "caught": 29,
+          "flagged_approvals": 87,
+          "missed": 51,
+          "passed_approvals": 65,
+          "sensitivity": 0.3625,
+          "specificity": 0.42763
+        },
+        "fold_factors": {
+          "1": 140
+        },
+        "full_sample_factor": 1,
+        "full_sample_limits": {
+          "code_lines": 60,
+          "cognitive": 15,
+          "cyclomatic": 10,
+          "identical_branches": 0,
+          "max_boolean_operators": 3,
+          "nesting": 4,
+          "parameters": 5
+        },
+        "functions": 232,
+        "one_limit": {
+          "balanced_accuracy": 0.49704,
+          "caught": 29,
+          "delta_balanced_accuracy_95": [
+            -0.08711,
+            -0.03026
+          ],
+          "draws_with_both_outcomes": 2000,
+          "flagged_approvals": 56,
+          "full_sample_changes": {
+            "code_lines": 120
+          },
+          "missed": 51,
+          "passed_approvals": 96,
+          "sensitivity": 0.3625,
+          "specificity": 0.63158
+        },
+        "projects": 140,
+        "request_projects": 57,
+        "scaled_policy": {
+          "balanced_accuracy": 0.55526,
+          "caught": 32,
+          "flagged_approvals": 44,
+          "missed": 48,
+          "passed_approvals": 108,
+          "sensitivity": 0.4,
+          "specificity": 0.71053
+        },
+        "status": "exploratory"
+      },
+      "omitted_count": 31,
+      "omitted_project": "liam-hq/liam"
+    }
+  }
+}

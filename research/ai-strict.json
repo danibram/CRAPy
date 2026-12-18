@@ -1,0 +1,1163 @@
+{
+  "coverage": {
+    "go": {
+      "adapted": 0,
+      "adapted_functions": 0,
+      "eligible": 190,
+      "functions": 2713,
+      "parsed": 190,
+      "passes": true,
+      "projects": {
+        "go-yaml/yaml": {
+          "adapted": 0,
+          "adapted_functions": 0,
+          "eligible": 13,
+          "errors": [],
+          "functions": 302,
+          "parsed": 13
+        },
+        "golang/net": {
+          "adapted": 0,
+          "adapted_functions": 0,
+          "eligible": 29,
+          "errors": [],
+          "functions": 646,
+          "parsed": 29
+        },
+        "google/go-cmp": {
+          "adapted": 0,
+          "adapted_functions": 0,
+          "eligible": 32,
+          "errors": [],
+          "functions": 393,
+          "parsed": 32
+        },
+        "jmoiron/sqlx": {
+          "adapted": 0,
+          "adapted_functions": 0,
+          "eligible": 9,
+          "errors": [],
+          "functions": 197,
+          "parsed": 9
+        },
+        "prometheus/client_golang": {
+          "adapted": 0,
+          "adapted_functions": 0,
+          "eligible": 68,
+          "errors": [],
+          "functions": 634,
+          "parsed": 68
+        },
+        "spf13/afero": {
+          "adapted": 0,
+          "adapted_functions": 0,
+          "eligible": 39,
+          "errors": [],
+          "functions": 541,
+          "parsed": 39
+        }
+      }
+    },
+    "javascript": {
+      "adapted": 0,
+      "adapted_functions": 0,
+      "eligible": 396,
+      "functions": 4829,
+      "parsed": 395,
+      "passes": true,
+      "projects": {
+        "Leaflet/Leaflet": {
+          "adapted": 0,
+          "adapted_functions": 0,
+          "eligible": 83,
+          "errors": [],
+          "functions": 901,
+          "parsed": 83
+        },
+        "acornjs/acorn": {
+          "adapted": 0,
+          "adapted_functions": 0,
+          "eligible": 21,
+          "errors": [],
+          "functions": 354,
+          "parsed": 21
+        },
+        "chaijs/chai": {
+          "adapted": 0,
+          "adapted_functions": 0,
+          "eligible": 32,
+          "errors": [],
+          "functions": 297,
+          "parsed": 32
+        },
+        "nodejs/undici": {
+          "adapted": 0,
+          "adapted_functions": 0,
+          "eligible": 96,
+          "errors": [
+            [
+              "lib/handler/unwrap-handler.js",
+              "line 12, column 9: parser rejected ;"
+            ]
+          ],
+          "functions": 1428,
+          "parsed": 95
+        },
+        "sinonjs/sinon": {
+          "adapted": 0,
+          "adapted_functions": 0,
+          "eligible": 41,
+          "errors": [],
+          "functions": 375,
+          "parsed": 41
+        },
+        "videojs/video.js": {
+          "adapted": 0,
+          "adapted_functions": 0,
+          "eligible": 123,
+          "errors": [],
+          "functions": 1474,
+          "parsed": 123
+        }
+      }
+    },
+    "python": {
+      "adapted": 0,
+      "adapted_functions": 0,
+      "eligible": 486,
+      "functions": 5817,
+      "parsed": 486,
+      "passes": true,
+      "projects": {
+        "encode/starlette": {
+          "adapted": 0,
+          "adapted_functions": 0,
+          "eligible": 34,
+          "errors": [],
+          "functions": 503,
+          "parsed": 34
+        },
+        "pallets/werkzeug": {
+          "adapted": 0,
+          "adapted_functions": 0,
+          "eligible": 52,
+          "errors": [],
+          "functions": 1113,
+          "parsed": 52
+        },
+        "pypa/pip": {
+          "adapted": 0,
+          "adapted_functions": 0,
+          "eligible": 139,
+          "errors": [],
+          "functions": 1485,
+          "parsed": 139
+        },
+        "pytest-dev/pluggy": {
+          "adapted": 0,
+          "adapted_functions": 0,
+          "eligible": 7,
+          "errors": [],
+          "functions": 90,
+          "parsed": 7
+        },
+        "python-poetry/poetry-core": {
+          "adapted": 0,
+          "adapted_functions": 0,
+          "eligible": 142,
+          "errors": [],
+          "functions": 1723,
+          "parsed": 142
+        },
+        "tox-dev/tox": {
+          "adapted": 0,
+          "adapted_functions": 0,
+          "eligible": 112,
+          "errors": [],
+          "functions": 903,
+          "parsed": 112
+        }
+      }
+    },
+    "rust": {
+      "adapted": 1,
+      "adapted_functions": 5,
+      "eligible": 196,
+      "functions": 4711,
+      "parsed": 195,
+      "passes": true,
+      "projects": {
+        "BurntSushi/aho-corasick": {
+          "adapted": 0,
+          "adapted_functions": 0,
+          "eligible": 32,
+          "errors": [],
+          "functions": 849,
+          "parsed": 32
+        },
+        "crossbeam-rs/crossbeam": {
+          "adapted": 0,
+          "adapted_functions": 0,
+          "eligible": 16,
+          "errors": [],
+          "functions": 367,
+          "parsed": 16
+        },
+        "hyperium/http": {
+          "adapted": 0,
+          "adapted_functions": 0,
+          "eligible": 21,
+          "errors": [],
+          "functions": 759,
+          "parsed": 21
+        },
+        "rust-lang/rust-bindgen": {
+          "adapted": 0,
+          "adapted_functions": 0,
+          "eligible": 57,
+          "errors": [
+            [
+              "bindgen/options/cli.rs",
+              "line 652, column 9: parser rejected ERROR"
+            ]
+          ],
+          "functions": 1482,
+          "parsed": 56
+        },
+        "rust-lang/rustup": {
+          "adapted": 1,
+          "adapted_functions": 5,
+          "eligible": 51,
+          "errors": [],
+          "functions": 918,
+          "parsed": 51
+        },
+        "rustls/webpki": {
+          "adapted": 0,
+          "adapted_functions": 0,
+          "eligible": 19,
+          "errors": [],
+          "functions": 336,
+          "parsed": 19
+        }
+      }
+    },
+    "typescript": {
+      "adapted": 7,
+      "adapted_functions": 0,
+      "eligible": 825,
+      "functions": 6625,
+      "parsed": 823,
+      "passes": true,
+      "projects": {
+        "TypeStrong/ts-node": {
+          "adapted": 0,
+          "adapted_functions": 0,
+          "eligible": 28,
+          "errors": [],
+          "functions": 272,
+          "parsed": 28
+        },
+        "angular/components": {
+          "adapted": 0,
+          "adapted_functions": 0,
+          "eligible": 320,
+          "errors": [],
+          "functions": 2301,
+          "parsed": 320
+        },
+        "apollographql/apollo-client": {
+          "adapted": 7,
+          "adapted_functions": 0,
+          "eligible": 204,
+          "errors": [
+            [
+              "src/masking/internal/types.ts",
+              "line 191, column 15: parser rejected ERROR"
+            ]
+          ],
+          "functions": 1491,
+          "parsed": 203
+        },
+        "nuxt/nuxt": {
+          "adapted": 0,
+          "adapted_functions": 0,
+          "eligible": 145,
+          "errors": [],
+          "functions": 1475,
+          "parsed": 145
+        },
+        "pnpm/pnpm": {
+          "adapted": 0,
+          "adapted_functions": 0,
+          "eligible": 83,
+          "errors": [],
+          "functions": 639,
+          "parsed": 83
+        },
+        "statelyai/xstate": {
+          "adapted": 0,
+          "adapted_functions": 0,
+          "eligible": 45,
+          "errors": [
+            [
+              "packages/core/src/types.ts",
+              "line 2209, column 3: parser rejected ERROR"
+            ]
+          ],
+          "functions": 447,
+          "parsed": 44
+        }
+      }
+    }
+  },
+  "forms": 180,
+  "human_votes": 0,
+  "inputs": {
+    "ai-strict-sample.json": "a55e53bf6a0ad1ddeeb784fcf53073b244574cc011ae8022cdee453da4368db1",
+    "ai-strict-votes.jsonl": "8a86aba2bd81013b3b0bb27c8a4e6e377677c680728dc80b8b843e1520876d9d"
+  },
+  "languages": {
+    "go": {
+      "default_without_each_project": {
+        "go-yaml/yaml": {
+          "balanced_accuracy": 0.8563067367415194,
+          "raw": {
+            "balanced_accuracy": 0.85776,
+            "caught": 16,
+            "flagged_approvals": 10,
+            "missed": 3,
+            "passed_approvals": 69,
+            "sensitivity": 0.84211,
+            "specificity": 0.87342
+          },
+          "sensitivity": 0.8461538461538461,
+          "specificity": 0.8664596273291925
+        },
+        "golang/net": {
+          "balanced_accuracy": 0.8745000740631017,
+          "raw": {
+            "balanced_accuracy": 0.87594,
+            "caught": 18,
+            "flagged_approvals": 8,
+            "missed": 3,
+            "passed_approvals": 68,
+            "sensitivity": 0.85714,
+            "specificity": 0.89474
+          },
+          "sensitivity": 0.8604651162790699,
+          "specificity": 0.8885350318471337
+        },
+        "google/go-cmp": {
+          "balanced_accuracy": 0.8840542141904904,
+          "raw": {
+            "balanced_accuracy": 0.88312,
+            "caught": 18,
+            "flagged_approvals": 7,
+            "missed": 3,
+            "passed_approvals": 70,
+            "sensitivity": 0.85714,
+            "specificity": 0.90909
+          },
+          "sensitivity": 0.8604651162790699,
+          "specificity": 0.9076433121019107
+        },
+        "jmoiron/sqlx": {
+          "balanced_accuracy": 0.8592192053996011,
+          "raw": {
+            "balanced_accuracy": 0.86006,
+            "caught": 17,
+            "flagged_approvals": 10,
+            "missed": 3,
+            "passed_approvals": 67,
+            "sensitivity": 0.85,
+            "specificity": 0.87013
+          },
+          "sensitivity": 0.8536585365853657,
+          "specificity": 0.8647798742138364
+        },
+        "prometheus/client_golang": {
+          "balanced_accuracy": 0.9070220527275741,
+          "raw": {
+            "balanced_accuracy": 0.90893,
+            "caught": 17,
+            "flagged_approvals": 10,
+            "missed": 1,
+            "passed_approvals": 69,
+            "sensitivity": 0.94444,
+            "specificity": 0.87342
+          },
+          "sensitivity": 0.9459459459459459,
+          "specificity": 0.8680981595092023
+        },
+        "spf13/afero": {
+          "balanced_accuracy": 0.8859252561784208,
+          "raw": {
+            "balanced_accuracy": 0.88745,
+            "caught": 19,
+            "flagged_approvals": 10,
+            "missed": 2,
+            "passed_approvals": 67,
+            "sensitivity": 0.90476,
+            "specificity": 0.87013
+          },
+          "sensitivity": 0.9047619047619048,
+          "specificity": 0.8670886075949367
+        }
+      },
+      "reasons": {
+        "data": 9,
+        "expression": 9,
+        "flow": 16,
+        "reuse": 14,
+        "size": 28
+      },
+      "reviewers": {
+        "ai-go-a": {
+          "continue": 95,
+          "review": 25
+        },
+        "ai-go-b": {
+          "continue": 94,
+          "review": 26
+        },
+        "ai-go-c": {
+          "continue": 95,
+          "review": 25
+        }
+      },
+      "selected": "default",
+      "strict": {
+        "candidate": {
+          "balanced_accuracy": 0.880649642055775,
+          "raw": {
+            "balanced_accuracy": 0.88306,
+            "caught": 22,
+            "flagged_approvals": 14,
+            "missed": 2,
+            "passed_approvals": 79,
+            "sensitivity": 0.91667,
+            "specificity": 0.84946
+          },
+          "sensitivity": 0.9183673469387754,
+          "specificity": 0.8429319371727747
+        },
+        "default": {
+          "balanced_accuracy": 0.8772571855967517,
+          "raw": {
+            "balanced_accuracy": 0.87836,
+            "caught": 21,
+            "flagged_approvals": 11,
+            "missed": 3,
+            "passed_approvals": 82,
+            "sensitivity": 0.875,
+            "specificity": 0.88172
+          },
+          "sensitivity": 0.8775510204081632,
+          "specificity": 0.8769633507853402
+        },
+        "default_meets_targets": true,
+        "delta_balanced_accuracy_95": [
+          -0.02979,
+          0.04277
+        ],
+        "delta_without_each_project": {
+          "go-yaml/yaml": 0.01167,
+          "golang/net": 0.00892,
+          "google/go-cmp": 0.00256,
+          "jmoiron/sqlx": 0.00395,
+          "prometheus/client_golang": -0.01994,
+          "spf13/afero": 0.01115
+        },
+        "draws_with_both_outcomes": 2000,
+        "missing_groups": 0,
+        "requests": 24,
+        "resolved": 117,
+        "status": "default_meets_targets"
+      },
+      "tasks": {
+        "agreed": 117,
+        "split": 3
+      },
+      "votes": {
+        "continue": 284,
+        "review": 76
+      }
+    },
+    "javascript": {
+      "default_without_each_project": {
+        "acornjs/acorn": {
+          "balanced_accuracy": 0.8869565217391304,
+          "raw": {
+            "balanced_accuracy": 0.88462,
+            "caught": 20,
+            "flagged_approvals": 0,
+            "missed": 6,
+            "passed_approvals": 65,
+            "sensitivity": 0.76923,
+            "specificity": 1.0
+          },
+          "sensitivity": 0.773913043478261,
+          "specificity": 1.0
+        },
+        "chaijs/chai": {
+          "balanced_accuracy": 0.861803293123184,
+          "raw": {
+            "balanced_accuracy": 0.85938,
+            "caught": 21,
+            "flagged_approvals": 2,
+            "missed": 7,
+            "passed_approvals": 62,
+            "sensitivity": 0.75,
+            "specificity": 0.96875
+          },
+          "sensitivity": 0.7560975609756099,
+          "specificity": 0.9675090252707581
+        },
+        "leaflet/leaflet": {
+          "balanced_accuracy": 0.8811542787920741,
+          "raw": {
+            "balanced_accuracy": 0.88093,
+            "caught": 23,
+            "flagged_approvals": 2,
+            "missed": 6,
+            "passed_approvals": 62,
+            "sensitivity": 0.7931,
+            "specificity": 0.96875
+          },
+          "sensitivity": 0.7952755905511812,
+          "specificity": 0.967032967032967
+        },
+        "nodejs/undici": {
+          "balanced_accuracy": 0.8882058072448691,
+          "raw": {
+            "balanced_accuracy": 0.88485,
+            "caught": 20,
+            "flagged_approvals": 2,
+            "missed": 5,
+            "passed_approvals": 64,
+            "sensitivity": 0.8,
+            "specificity": 0.9697
+          },
+          "sensitivity": 0.8073394495412844,
+          "specificity": 0.9690721649484536
+        },
+        "sinonjs/sinon": {
+          "balanced_accuracy": 0.861803293123184,
+          "raw": {
+            "balanced_accuracy": 0.8672,
+            "caught": 23,
+            "flagged_approvals": 2,
+            "missed": 7,
+            "passed_approvals": 60,
+            "sensitivity": 0.76667,
+            "specificity": 0.96774
+          },
+          "sensitivity": 0.7560975609756099,
+          "specificity": 0.9675090252707581
+        },
+        "videojs/video.js": {
+          "balanced_accuracy": 0.9120086548864047,
+          "raw": {
+            "balanced_accuracy": 0.9103,
+            "caught": 23,
+            "flagged_approvals": 2,
+            "missed": 4,
+            "passed_approvals": 62,
+            "sensitivity": 0.85185,
+            "specificity": 0.96875
+          },
+          "sensitivity": 0.8559322033898307,
+          "specificity": 0.9680851063829787
+        }
+      },
+      "reasons": {
+        "data": 19,
+        "expression": 3,
+        "flow": 22,
+        "reuse": 21,
+        "size": 46
+      },
+      "reviewers": {
+        "ai-javascript-a": {
+          "continue": 84,
+          "review": 36
+        },
+        "ai-javascript-b": {
+          "continue": 79,
+          "review": 41
+        },
+        "ai-javascript-c": {
+          "continue": 86,
+          "review": 34
+        }
+      },
+      "selected": "default",
+      "strict": {
+        "candidate": {
+          "balanced_accuracy": 0.9177751032350439,
+          "raw": {
+            "balanced_accuracy": 0.91991,
+            "caught": 29,
+            "flagged_approvals": 3,
+            "missed": 4,
+            "passed_approvals": 74,
+            "sensitivity": 0.87879,
+            "specificity": 0.96104
+          },
+          "sensitivity": 0.8741258741258742,
+          "specificity": 0.9614243323442137
+        },
+        "default": {
+          "balanced_accuracy": 0.8817517793778922,
+          "raw": {
+            "balanced_accuracy": 0.88095,
+            "caught": 26,
+            "flagged_approvals": 2,
+            "missed": 7,
+            "passed_approvals": 75,
+            "sensitivity": 0.78788,
+            "specificity": 0.97403
+          },
+          "sensitivity": 0.7902097902097903,
+          "specificity": 0.973293768545994
+        },
+        "default_meets_targets": true,
+        "delta_balanced_accuracy_95": [
+          0.0,
+          0.09485
+        ],
+        "delta_without_each_project": {
+          "acornjs/acorn": 0.04516,
+          "chaijs/chai": 0.04156,
+          "leaflet/leaflet": 0.0315,
+          "nodejs/undici": 0.04817,
+          "sinonjs/sinon": 0.04156,
+          "videojs/video.js": 0.00986
+        },
+        "draws_with_both_outcomes": 2000,
+        "missing_groups": 0,
+        "requests": 33,
+        "resolved": 110,
+        "status": "default_meets_targets"
+      },
+      "tasks": {
+        "agreed": 110,
+        "split": 10
+      },
+      "votes": {
+        "continue": 249,
+        "review": 111
+      }
+    },
+    "python": {
+      "default_without_each_project": {
+        "encode/starlette": {
+          "balanced_accuracy": 0.8240802042939563,
+          "raw": {
+            "balanced_accuracy": 0.82733,
+            "caught": 23,
+            "flagged_approvals": 14,
+            "missed": 4,
+            "passed_approvals": 57,
+            "sensitivity": 0.85185,
+            "specificity": 0.80282
+          },
+          "sensitivity": 0.8440366972477065,
+          "specificity": 0.8041237113402061
+        },
+        "pallets/werkzeug": {
+          "balanced_accuracy": 0.8254756251734452,
+          "raw": {
+            "balanced_accuracy": 0.82998,
+            "caught": 24,
+            "flagged_approvals": 14,
+            "missed": 4,
+            "passed_approvals": 57,
+            "sensitivity": 0.85714,
+            "specificity": 0.80282
+          },
+          "sensitivity": 0.8495575221238938,
+          "specificity": 0.8013937282229965
+        },
+        "pypa/pip": {
+          "balanced_accuracy": 0.8539045997667013,
+          "raw": {
+            "balanced_accuracy": 0.85733,
+            "caught": 25,
+            "flagged_approvals": 15,
+            "missed": 2,
+            "passed_approvals": 56,
+            "sensitivity": 0.92593,
+            "specificity": 0.78873
+          },
+          "sensitivity": 0.9174311926605505,
+          "specificity": 0.7903780068728521
+        },
+        "pytest-dev/pluggy": {
+          "balanced_accuracy": 0.8482647296206618,
+          "raw": {
+            "balanced_accuracy": 0.85203,
+            "caught": 23,
+            "flagged_approvals": 13,
+            "missed": 3,
+            "passed_approvals": 59,
+            "sensitivity": 0.88462,
+            "specificity": 0.81944
+          },
+          "sensitivity": 0.8761904761904762,
+          "specificity": 0.8203389830508473
+        },
+        "python-poetry/poetry-core": {
+          "balanced_accuracy": 0.8359967715899919,
+          "raw": {
+            "balanced_accuracy": 0.83974,
+            "caught": 22,
+            "flagged_approvals": 12,
+            "missed": 4,
+            "passed_approvals": 60,
+            "sensitivity": 0.84615,
+            "specificity": 0.83333
+          },
+          "sensitivity": 0.838095238095238,
+          "specificity": 0.8338983050847457
+        },
+        "tox-dev/tox": {
+          "balanced_accuracy": 0.8612266112266111,
+          "raw": {
+            "balanced_accuracy": 0.86012,
+            "caught": 23,
+            "flagged_approvals": 12,
+            "missed": 3,
+            "passed_approvals": 61,
+            "sensitivity": 0.88462,
+            "specificity": 0.83562
+          },
+          "sensitivity": 0.8846153846153847,
+          "specificity": 0.8378378378378377
+        }
+      },
+      "reasons": {
+        "data": 13,
+        "expression": 3,
+        "flow": 25,
+        "other": 2,
+        "reuse": 24,
+        "size": 31
+      },
+      "reviewers": {
+        "ai-python-a": {
+          "continue": 87,
+          "review": 33
+        },
+        "ai-python-b": {
+          "continue": 87,
+          "review": 32,
+          "unsure": 1
+        },
+        "ai-python-c": {
+          "continue": 86,
+          "review": 33,
+          "unsure": 1
+        }
+      },
+      "selected": "default",
+      "strict": {
+        "candidate": {
+          "balanced_accuracy": 0.8513218048101768,
+          "raw": {
+            "balanced_accuracy": 0.85429,
+            "caught": 29,
+            "flagged_approvals": 17,
+            "missed": 3,
+            "passed_approvals": 69,
+            "sensitivity": 0.90625,
+            "specificity": 0.80233
+          },
+          "sensitivity": 0.8992248062015504,
+          "specificity": 0.8034188034188032
+        },
+        "default": {
+          "balanced_accuracy": 0.8415159345391903,
+          "raw": {
+            "balanced_accuracy": 0.84448,
+            "caught": 28,
+            "flagged_approvals": 16,
+            "missed": 4,
+            "passed_approvals": 70,
+            "sensitivity": 0.875,
+            "specificity": 0.81395
+          },
+          "sensitivity": 0.8682170542635659,
+          "specificity": 0.8148148148148145
+        },
+        "default_meets_targets": true,
+        "delta_balanced_accuracy_95": [
+          -0.01671,
+          0.04286
+        ],
+        "delta_without_each_project": {
+          "encode/starlette": 0.01148,
+          "pallets/werkzeug": 0.01073,
+          "pypa/pip": 0.01835,
+          "pytest-dev/pluggy": -0.00678,
+          "python-poetry/poetry-core": 0.01227,
+          "tox-dev/tox": 0.01247
+        },
+        "draws_with_both_outcomes": 2000,
+        "missing_groups": 0,
+        "requests": 32,
+        "resolved": 118,
+        "status": "default_meets_targets"
+      },
+      "tasks": {
+        "agreed": 118,
+        "insufficient": 1,
+        "split": 1
+      },
+      "votes": {
+        "continue": 260,
+        "review": 98,
+        "unsure": 2
+      }
+    },
+    "rust": {
+      "default_without_each_project": {
+        "burntsushi/aho-corasick": {
+          "balanced_accuracy": 0.7938680115628267,
+          "raw": {
+            "balanced_accuracy": 0.7923,
+            "caught": 15,
+            "flagged_approvals": 5,
+            "missed": 8,
+            "passed_approvals": 69,
+            "sensitivity": 0.65217,
+            "specificity": 0.93243
+          },
+          "sensitivity": 0.6619718309859155,
+          "specificity": 0.9257641921397379
+        },
+        "crossbeam-rs/crossbeam": {
+          "balanced_accuracy": 0.8306041784302653,
+          "raw": {
+            "balanced_accuracy": 0.82902,
+            "caught": 17,
+            "flagged_approvals": 6,
+            "missed": 6,
+            "passed_approvals": 68,
+            "sensitivity": 0.73913,
+            "specificity": 0.91892
+          },
+          "sensitivity": 0.7391304347826088,
+          "specificity": 0.922077922077922
+        },
+        "hyperium/http": {
+          "balanced_accuracy": 0.8245436105476673,
+          "raw": {
+            "balanced_accuracy": 0.8231,
+            "caught": 16,
+            "flagged_approvals": 6,
+            "missed": 6,
+            "passed_approvals": 68,
+            "sensitivity": 0.72727,
+            "specificity": 0.91892
+          },
+          "sensitivity": 0.7352941176470589,
+          "specificity": 0.9137931034482757
+        },
+        "rust-lang/rust-bindgen": {
+          "balanced_accuracy": 0.7488923271678739,
+          "raw": {
+            "balanced_accuracy": 0.74342,
+            "caught": 11,
+            "flagged_approvals": 7,
+            "missed": 8,
+            "passed_approvals": 69,
+            "sensitivity": 0.57895,
+            "specificity": 0.90789
+          },
+          "sensitivity": 0.5932203389830508,
+          "specificity": 0.904564315352697
+        },
+        "rust-lang/rustup": {
+          "balanced_accuracy": 0.8253682487725041,
+          "raw": {
+            "balanced_accuracy": 0.82336,
+            "caught": 15,
+            "flagged_approvals": 5,
+            "missed": 6,
+            "passed_approvals": 69,
+            "sensitivity": 0.71429,
+            "specificity": 0.93243
+          },
+          "sensitivity": 0.7230769230769232,
+          "specificity": 0.9276595744680851
+        },
+        "rustls/webpki": {
+          "balanced_accuracy": 0.8245436105476673,
+          "raw": {
+            "balanced_accuracy": 0.82254,
+            "caught": 16,
+            "flagged_approvals": 6,
+            "missed": 6,
+            "passed_approvals": 67,
+            "sensitivity": 0.72727,
+            "specificity": 0.91781
+          },
+          "sensitivity": 0.7352941176470589,
+          "specificity": 0.9137931034482758
+        }
+      },
+      "reasons": {
+        "data": 16,
+        "expression": 1,
+        "flow": 13,
+        "reuse": 30,
+        "size": 24
+      },
+      "reviewers": {
+        "ai-rust-a": {
+          "continue": 85,
+          "review": 28,
+          "unsure": 7
+        },
+        "ai-rust-b": {
+          "continue": 93,
+          "review": 27
+        },
+        "ai-rust-c": {
+          "continue": 91,
+          "review": 29
+        }
+      },
+      "selected": "default",
+      "strict": {
+        "candidate": {
+          "balanced_accuracy": 0.8642857142857143,
+          "raw": {
+            "balanced_accuracy": 0.8669,
+            "caught": 22,
+            "flagged_approvals": 10,
+            "missed": 4,
+            "passed_approvals": 79,
+            "sensitivity": 0.84615,
+            "specificity": 0.88764
+          },
+          "sensitivity": 0.8500000000000001,
+          "specificity": 0.8785714285714284
+        },
+        "default": {
+          "balanced_accuracy": 0.8089285714285714,
+          "raw": {
+            "balanced_accuracy": 0.80683,
+            "caught": 18,
+            "flagged_approvals": 7,
+            "missed": 8,
+            "passed_approvals": 82,
+            "sensitivity": 0.69231,
+            "specificity": 0.92135
+          },
+          "sensitivity": 0.7000000000000001,
+          "specificity": 0.9178571428571427
+        },
+        "default_meets_targets": true,
+        "delta_balanced_accuracy_95": [
+          -0.03873,
+          0.16036
+        ],
+        "delta_without_each_project": {
+          "burntsushi/aho-corasick": 0.06049,
+          "crossbeam-rs/crossbeam": 0.07397,
+          "hyperium/http": 0.02041,
+          "rust-lang/rust-bindgen": 0.07887,
+          "rust-lang/rustup": 0.02275,
+          "rustls/webpki": 0.07746
+        },
+        "draws_with_both_outcomes": 2000,
+        "missing_groups": 0,
+        "requests": 26,
+        "resolved": 115,
+        "status": "default_meets_targets"
+      },
+      "tasks": {
+        "agreed": 115,
+        "split": 5
+      },
+      "votes": {
+        "continue": 269,
+        "review": 84,
+        "unsure": 7
+      }
+    },
+    "typescript": {
+      "default_without_each_project": {
+        "angular/components": {
+          "balanced_accuracy": 0.7418843033313905,
+          "raw": {
+            "balanced_accuracy": 0.73388,
+            "caught": 17,
+            "flagged_approvals": 4,
+            "missed": 15,
+            "passed_approvals": 59,
+            "sensitivity": 0.53125,
+            "specificity": 0.93651
+          },
+          "sensitivity": 0.5547445255474452,
+          "specificity": 0.9290240811153359
+        },
+        "apollographql/apollo-client": {
+          "balanced_accuracy": 0.7734283203491414,
+          "raw": {
+            "balanced_accuracy": 0.76511,
+            "caught": 17,
+            "flagged_approvals": 5,
+            "missed": 11,
+            "passed_approvals": 60,
+            "sensitivity": 0.60714,
+            "specificity": 0.92308
+          },
+          "sensitivity": 0.628099173553719,
+          "specificity": 0.9187574671445639
+        },
+        "nuxt/nuxt": {
+          "balanced_accuracy": 0.7518382352941175,
+          "raw": {
+            "balanced_accuracy": 0.74389,
+            "caught": 17,
+            "flagged_approvals": 4,
+            "missed": 14,
+            "passed_approvals": 62,
+            "sensitivity": 0.54839,
+            "specificity": 0.93939
+          },
+          "sensitivity": 0.5625,
+          "specificity": 0.9411764705882352
+        },
+        "pnpm/pnpm": {
+          "balanced_accuracy": 0.7446294230384165,
+          "raw": {
+            "balanced_accuracy": 0.74245,
+            "caught": 17,
+            "flagged_approvals": 4,
+            "missed": 14,
+            "passed_approvals": 59,
+            "sensitivity": 0.54839,
+            "specificity": 0.93651
+          },
+          "sensitivity": 0.558139534883721,
+          "specificity": 0.9311193111931119
+        },
+        "statelyai/xstate": {
+          "balanced_accuracy": 0.8018332276282807,
+          "raw": {
+            "balanced_accuracy": 0.79545,
+            "caught": 18,
+            "flagged_approvals": 5,
+            "missed": 9,
+            "passed_approvals": 61,
+            "sensitivity": 0.66667,
+            "specificity": 0.92424
+          },
+          "sensitivity": 0.6837606837606838,
+          "specificity": 0.9199057714958775
+        },
+        "typestrong/ts-node": {
+          "balanced_accuracy": 0.7883238057691044,
+          "raw": {
+            "balanced_accuracy": 0.78226,
+            "caught": 19,
+            "flagged_approvals": 3,
+            "missed": 12,
+            "passed_approvals": 59,
+            "sensitivity": 0.6129,
+            "specificity": 0.95161
+          },
+          "sensitivity": 0.6315789473684211,
+          "specificity": 0.9450686641697876
+        }
+      },
+      "reasons": {
+        "data": 11,
+        "expression": 5,
+        "flow": 28,
+        "reuse": 21,
+        "size": 53
+      },
+      "reviewers": {
+        "ai-typescript-a": {
+          "continue": 81,
+          "review": 39
+        },
+        "ai-typescript-b": {
+          "continue": 83,
+          "review": 37
+        },
+        "ai-typescript-c": {
+          "continue": 78,
+          "review": 42
+        }
+      },
+      "selected": "default",
+      "strict": {
+        "candidate": {
+          "balanced_accuracy": 0.7999340408946454,
+          "raw": {
+            "balanced_accuracy": 0.79527,
+            "caught": 25,
+            "flagged_approvals": 8,
+            "missed": 11,
+            "passed_approvals": 69,
+            "sensitivity": 0.69444,
+            "specificity": 0.8961
+          },
+          "sensitivity": 0.7058823529411765,
+          "specificity": 0.8939857288481141
+        },
+        "default": {
+          "balanced_accuracy": 0.7659950830485098,
+          "raw": {
+            "balanced_accuracy": 0.7592,
+            "caught": 21,
+            "flagged_approvals": 5,
+            "missed": 15,
+            "passed_approvals": 72,
+            "sensitivity": 0.58333,
+            "specificity": 0.93506
+          },
+          "sensitivity": 0.6013071895424836,
+          "specificity": 0.930682976554536
+        },
+        "default_meets_targets": true,
+        "delta_balanced_accuracy_95": [
+          -0.01223,
+          0.0873
+        ],
+        "delta_without_each_project": {
+          "angular/components": 0.03558,
+          "apollographql/apollo-client": 0.05178,
+          "nuxt/nuxt": 0.04044,
+          "pnpm/pnpm": 0.03988,
+          "statelyai/xstate": 0.02005,
+          "typestrong/ts-node": 0.01509
+        },
+        "draws_with_both_outcomes": 2000,
+        "missing_groups": 0,
+        "requests": 36,
+        "resolved": 113,
+        "status": "default_meets_targets"
+      },
+      "tasks": {
+        "agreed": 113,
+        "split": 7
+      },
+      "votes": {
+        "continue": 242,
+        "review": 118
+      }
+    }
+  },
+  "passes": true,
+  "reviewer_type": "ai",
+  "study": "81e932427056899e0df8b9e7439b5d99ffbb65489c6dee5e398763d1b4711d94",
+  "submissions": 1800
+}

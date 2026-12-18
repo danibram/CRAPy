@@ -1,0 +1,5 @@
+language	project	version	roots	url	sha256
+typescript	jupyterlab/jupyterlab	v4.3.5	packages	https://codeload.github.com/jupyterlab/jupyterlab/tar.gz/refs/tags/v4.3.5	7453b5539e59aeef5e3f24f21ffff1aaa44cfd794bf71d1b0e2cb11f0ff12ad6
+typescript	tinymce/tinymce	7.6.1	modules	https://codeload.github.com/tinymce/tinymce/tar.gz/refs/tags/7.6.1	3fee04c0b6d17678db9f39cabd73bca76b60e4ed7da120b9f4e18bb075bacc20
+typescript	excalidraw/excalidraw	v0.18.0	packages	https://codeload.github.com/excalidraw/excalidraw/tar.gz/refs/tags/v0.18.0	c6b7856aee49d7a126bbd3b95596e4a175bf19c0e50d2ce70a425300b30f456c
+typescript	pixijs/pixijs	v8.8.0	src	https://codeload.github.com/pixijs/pixijs/tar.gz/refs/tags/v8.8.0	e5c069a6079835882568db0952663420c0e613fb826e000c9f48d1487c2a9a70

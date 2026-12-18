@@ -1,0 +1,292 @@
+{
+  "inputs": {
+    "ai-strict.json": "83ab52632423344dc3882a9bd3d83f760f06c03913f5e817e0bc4e96eaf99444",
+    "corpus.tsv": "e20d6238bdf03edc13654be70ebaff7ada058847aa7462265813c372dac55f23",
+    "length.toml": "35d2baf2cfa1ec367c885626ec5b49ee296987b3539a51a764cc2484c6d446ce",
+    "review-observations.json": "0855bc647ea19a43bc4ee1912424552e851ce1463077aac975ea7bd393776cd7"
+  },
+  "projects": {
+    "ReactiveX/rxjs": {
+      "code_lines": {
+        "warnings": 0
+      },
+      "cyclomatic": {
+        "warnings": 3
+      },
+      "default_reviews": 17,
+      "functions": 850,
+      "language": "typescript",
+      "parameters": {
+        "warnings": 10
+      },
+      "parsed_files": 244,
+      "rejected_files": 0,
+      "roots": "packages/rxjs/src,src",
+      "version": "7.8.2"
+    },
+    "caddyserver/caddy": {
+      "code_lines": {
+        "warnings": 15
+      },
+      "cyclomatic": {
+        "warnings": 41
+      },
+      "default_reviews": 234,
+      "functions": 2077,
+      "language": "go",
+      "parameters": {
+        "warnings": 21
+      },
+      "parsed_files": 207,
+      "rejected_files": 0,
+      "roots": ".",
+      "version": "v2.9.1"
+    },
+    "chartjs/Chart.js": {
+      "code_lines": {
+        "warnings": 13
+      },
+      "cyclomatic": {
+        "warnings": 24
+      },
+      "default_reviews": 37,
+      "functions": 986,
+      "language": "javascript",
+      "parameters": {
+        "warnings": 94
+      },
+      "parsed_files": 57,
+      "rejected_files": 0,
+      "roots": "src",
+      "version": "v4.4.8"
+    },
+    "fastapi/fastapi": {
+      "code_lines": {
+        "warnings": 1
+      },
+      "cyclomatic": {
+        "warnings": 1
+      },
+      "default_reviews": 64,
+      "functions": 252,
+      "language": "python",
+      "parameters": {
+        "warnings": 30
+      },
+      "parsed_files": 44,
+      "rejected_files": 0,
+      "roots": "fastapi",
+      "version": "0.115.11"
+    },
+    "go-gorm/gorm": {
+      "code_lines": {
+        "warnings": 3
+      },
+      "cyclomatic": {
+        "warnings": 6
+      },
+      "default_reviews": 96,
+      "functions": 515,
+      "language": "go",
+      "parameters": {
+        "warnings": 10
+      },
+      "parsed_files": 61,
+      "rejected_files": 0,
+      "roots": ".",
+      "version": "v1.25.12"
+    },
+    "nodejs/node": {
+      "code_lines": {
+        "warnings": 34
+      },
+      "cyclomatic": {
+        "warnings": 113
+      },
+      "default_reviews": 508,
+      "functions": 6704,
+      "language": "javascript",
+      "parameters": {
+        "warnings": 284
+      },
+      "parsed_files": 330,
+      "rejected_files": 0,
+      "roots": "lib",
+      "version": "v22.14.0"
+    },
+    "pydantic/pydantic": {
+      "code_lines": {
+        "warnings": 11
+      },
+      "cyclomatic": {
+        "warnings": 33
+      },
+      "default_reviews": 210,
+      "functions": 1655,
+      "language": "python",
+      "parameters": {
+        "warnings": 103
+      },
+      "parsed_files": 103,
+      "rejected_files": 0,
+      "roots": "pydantic",
+      "version": "v2.10.6"
+    },
+    "rust-lang/cargo": {
+      "code_lines": {
+        "warnings": 56
+      },
+      "cyclomatic": {
+        "warnings": 88
+      },
+      "default_reviews": 362,
+      "functions": 4790,
+      "language": "rust",
+      "parameters": {
+        "warnings": 120
+      },
+      "parsed_files": 216,
+      "rejected_files": 1,
+      "roots": "src",
+      "version": "0.86.0"
+    },
+    "rust-lang/rust-analyzer": {
+      "code_lines": {
+        "warnings": 408
+      },
+      "cyclomatic": {
+        "warnings": 217
+      },
+      "default_reviews": 1225,
+      "functions": 19754,
+      "language": "rust",
+      "parameters": {
+        "warnings": 526
+      },
+      "parsed_files": 717,
+      "rejected_files": 3,
+      "roots": "crates",
+      "version": "2025-03-10"
+    },
+    "trpc/trpc": {
+      "code_lines": {
+        "warnings": 4
+      },
+      "cyclomatic": {
+        "warnings": 5
+      },
+      "default_reviews": 21,
+      "functions": 651,
+      "language": "typescript",
+      "parameters": {
+        "warnings": 0
+      },
+      "parsed_files": 162,
+      "rejected_files": 0,
+      "roots": "packages",
+      "version": "v10.45.2"
+    }
+  },
+  "strict_ai_consensus": {
+    "go": {
+      "code_lines": {
+        "accepted": 3,
+        "requested": 1,
+        "warnings": 4
+      },
+      "cyclomatic": {
+        "accepted": 4,
+        "requested": 1,
+        "warnings": 5
+      },
+      "default_reviews": 32,
+      "functions": 117,
+      "parameters": {
+        "accepted": 1,
+        "requested": 0,
+        "warnings": 1
+      }
+    },
+    "javascript": {
+      "code_lines": {
+        "accepted": 1,
+        "requested": 3,
+        "warnings": 4
+      },
+      "cyclomatic": {
+        "accepted": 2,
+        "requested": 1,
+        "warnings": 3
+      },
+      "default_reviews": 28,
+      "functions": 110,
+      "parameters": {
+        "accepted": 4,
+        "requested": 0,
+        "warnings": 4
+      }
+    },
+    "python": {
+      "code_lines": {
+        "accepted": 1,
+        "requested": 1,
+        "warnings": 2
+      },
+      "cyclomatic": {
+        "accepted": 1,
+        "requested": 2,
+        "warnings": 3
+      },
+      "default_reviews": 44,
+      "functions": 118,
+      "parameters": {
+        "accepted": 12,
+        "requested": 0,
+        "warnings": 12
+      }
+    },
+    "rust": {
+      "code_lines": {
+        "accepted": 3,
+        "requested": 4,
+        "warnings": 7
+      },
+      "cyclomatic": {
+        "accepted": 2,
+        "requested": 3,
+        "warnings": 5
+      },
+      "default_reviews": 25,
+      "functions": 115,
+      "parameters": {
+        "accepted": 1,
+        "requested": 0,
+        "warnings": 1
+      }
+    },
+    "typescript": {
+      "code_lines": {
+        "accepted": 3,
+        "requested": 4,
+        "warnings": 7
+      },
+      "cyclomatic": {
+        "accepted": 2,
+        "requested": 2,
+        "warnings": 4
+      },
+      "default_reviews": 26,
+      "functions": 113,
+      "parameters": {
+        "accepted": 3,
+        "requested": 1,
+        "warnings": 4
+      }
+    }
+  },
+  "trials": {
+    "code_lines": 40,
+    "cyclomatic": 8,
+    "parameters": 3
+  }
+}

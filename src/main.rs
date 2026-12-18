@@ -1,0 +1,273 @@
+use clap::Parser;
+use crapy::{
+    Contribution, Estimate, Experimental, HealthModel, Policy, Report, analyze_with_coverages,
+};
+use std::path::PathBuf;
+use std::process::ExitCode;
+
+#[derive(Parser)]
+#[command(
+    name = "CRAPy",
+    version,
+    about = "Check one source file or directory against explicit maintainability limits"
+)]
+struct Cli {
+    #[arg(default_value = ".")]
+    path: PathBuf,
+    /// Print machine-readable results with all native metrics
+    #[arg(long)]
+    json: bool,
+    /// Override the built-in policy with a TOML file
+    #[arg(long)]
+    config: Option<PathBuf>,
+    /// Read LCOV, Istanbul JSON, Go coverprofile or coverage.py JSON.
+    /// Repeat for reports that cover different files.
+    #[arg(long, visible_alias = "lcov")]
+    coverage: Vec<PathBuf>,
+    /// Show every measured function in the text report
+    #[arg(long)]
+    functions: bool,
+    /// Explain structural point losses and experimental estimates for every function or file
+    #[arg(long)]
+    explain: bool,
+    /// Choose v1 for policy limits, v2 for continuous scoring,
+    /// v3 for five structural dimensions or v3-language for
+    /// language-specific references in JS, TS, Go, Python and Rust
+    #[arg(long, default_value = "v2")]
+    health_model: HealthModel,
+    /// Include advisory cross-file duplicates and JS/TS dependencies
+    #[arg(long)]
+    context: bool,
+}
+
+fn print_terms(terms: &[Contribution], sign: char, digits: usize) {
+    for term in terms {
+        println!("    {} {sign}{:.*}", term.metric, digits, term.points);
+    }
+}
+
+fn print_estimates(estimates: &[Estimate], explain: bool, location: &str) {
+    for estimate in estimates {
+        println!(
+            "  {location}  experimental {}  {:.4}/1",
+            estimate.model, estimate.value
+        );
+        if explain {
+            println!("    intercept {:+.4}", estimate.intercept);
+            print_terms(&estimate.contributions, '+', 4);
+        }
+    }
+}
+
+fn print_experimental(m: &Experimental) {
+    let npath = m
+        .npath
+        .map(|v| v.to_string())
+        .unwrap_or_else(|| m.npath_unavailable.unwrap_or("n/a").into());
+    let density = m
+        .cognitive_density
+        .map_or_else(|| "n/a".into(), |x| format!("{x:.3}"));
+    println!(
+        "  Experimental  NPath {npath}  nesting area {}  cognitive density {density}  control mix {:.2} bits",
+        m.nesting_area, m.control_kind_entropy_bits
+    );
+    println!(
+        "    simple statements {}  repeated {}  max expression operators {}  boolean operators {}",
+        m.simple_statements,
+        m.local_duplicate_statements,
+        m.max_expression_operators,
+        m.boolean_operators
+    );
+    println!(
+        "    tracked variables {}  reads {}  reassignments {}  dependencies {}  peak live {}",
+        m.tracked_variables,
+        m.local_reads,
+        m.local_reassignments,
+        m.local_dependency_edges,
+        m.max_live_variables
+    );
+    println!(
+        "    longest lifetime {} tokens  largest span {} tokens",
+        m.max_variable_lifetime_tokens, m.max_variable_span_tokens
+    );
+}
+
+fn print_functions(report: &Report, explain: bool) {
+    for file in &report.files {
+        print_estimates(&file.estimates, explain, &file.path);
+        if explain && !file.objective_estimates.is_empty() {
+            println!("  Java file estimates with v3 dimensions");
+            print_estimates(&file.objective_estimates, true, &file.path);
+        }
+        for c in &file.cohesion {
+            println!(
+                "{}:{} {}  methods {}  connected groups {}  shared pairs {}/{}{}",
+                file.path,
+                c.line,
+                c.name,
+                c.methods,
+                c.connected_groups,
+                c.shared_member_pairs,
+                c.total_pairs,
+                if c.large_disconnected {
+                    "  large_disconnected"
+                } else {
+                    ""
+                }
+            );
+        }
+        for f in &file.functions {
+            println!(
+                "{}:{} {}  CC {}  cognitive {}  depth {}  lines {}  args {}  CRAP {}  health {:.2}/100  {}{}",
+                file.path,
+                f.line,
+                f.name,
+                f.cyclomatic,
+                f.cognitive,
+                f.nesting,
+                f.code_lines,
+                f.parameters,
+                f.crap.map_or_else(|| "n/a".into(), |x| format!("{x:.2}")),
+                f.structural_health,
+                f.verdict,
+                if f.smells.is_empty() {
+                    String::new()
+                } else {
+                    format!("  {}", f.smells.join(", "))
+                }
+            );
+            if explain {
+                for d in &f.health_dimensions {
+                    println!(
+                        "  {}  {:.2}/100  {:.2} points lost overall",
+                        d.name, d.health, d.points_lost
+                    );
+                }
+            }
+            if explain && !f.health_points_lost.is_empty() {
+                println!("  Structural points lost");
+                print_terms(&f.health_points_lost, '-', 2);
+            }
+            print_estimates(&f.estimates, explain, &f.name);
+            if explain && let Some(metrics) = &f.experimental {
+                print_experimental(metrics);
+            }
+        }
+    }
+}
+
+fn print_report(report: &Report, details: bool, explain: bool) {
+    let s = &report.summary;
+    println!(
+        "CRAPy  {}   {} files   {} functions   {} flagged",
+        report.verdict.to_uppercase(),
+        s.files,
+        s.functions,
+        s.flagged_functions
+    );
+    println!("{}   {}", report.engine, report.health_model);
+    for file in &report.files {
+        if !file.syntax_adaptations.is_empty() {
+            println!(
+                "{}  grammar compatibility  {}",
+                file.path,
+                file.syntax_adaptations.join(", ")
+            );
+        }
+        if let Some(applied) = file
+            .functions
+            .iter()
+            .filter_map(|f| f.applied_health_model)
+            .find(|&m| m != report.health_model)
+        {
+            println!(
+                "{}  {} unavailable for {}, using {}",
+                file.path,
+                report.health_model.trim_start_matches("crapy-structural-"),
+                file.language,
+                applied.trim_start_matches("crapy-structural-")
+            );
+        }
+    }
+    println!(
+        "{:<22} {:>8} {:>10} {:>10} {:>10} {:>10}",
+        "Metric", "Count", "Min", "Mean", "P95", "Max"
+    );
+    for (name, d) in &s.distributions {
+        println!(
+            "{name:<22} {:>8} {:>10.2} {:>10.2} {:>10.2} {:>10.2}",
+            d.measured, d.min, d.mean, d.p95, d.max
+        );
+    }
+    if details || explain {
+        print_functions(report, explain);
+    }
+    for (prefix, items) in [("", &report.findings), ("Warning  ", &report.warnings)] {
+        for item in items {
+            println!(
+                "{prefix}{}:{} {}  {} {:.2} ({} {})",
+                item.file,
+                item.line,
+                item.function,
+                item.metric,
+                item.value,
+                item.bound,
+                item.limit
+            );
+        }
+    }
+    for group in &report.clones {
+        println!("Duplicate body  {}", group.join(" | "));
+    }
+    for group in &report.modules.cycles {
+        println!("Cyclic imports  {}", group.join(" | "));
+    }
+    for err in &report.errors {
+        println!("Unverified  {err}");
+    }
+}
+
+fn run(cli: &Cli) -> Result<Report, String> {
+    let policy = match &cli.config {
+        None => Policy::default(),
+        Some(path) => {
+            let text =
+                std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
+            toml::from_str(&text).map_err(|e| e.to_string())?
+        }
+    };
+    let report = analyze_with_coverages(&cli.path, policy, &cli.coverage, cli.health_model)?;
+    Ok(if cli.context {
+        report.with_context()
+    } else {
+        report
+    })
+}
+
+fn main() -> ExitCode {
+    let cli = Cli::parse();
+    match run(&cli) {
+        Ok(report) => {
+            if cli.json {
+                println!(
+                    "{}",
+                    serde_json::to_string(&report).expect("serializable report")
+                );
+            } else {
+                print_report(&report, cli.functions, cli.explain);
+            }
+            report.exit_code().into()
+        }
+        Err(e) => {
+            if cli.json {
+                println!(
+                    "{}",
+                    serde_json::json!({"verdict":"unverified","errors":[e]})
+                );
+            } else {
+                eprintln!("Unverified  {e}");
+            }
+            2.into()
+        }
+    }
+}

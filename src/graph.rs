@@ -1,0 +1,111 @@
+use crate::FileReport;
+use petgraph::{Direction, algo::kosaraju_scc, graphmap::DiGraphMap};
+use serde::Serialize;
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::{Component, Path, PathBuf};
+
+#[derive(Default, Debug, Serialize)]
+pub struct Modules {
+    pub javascript_and_typescript: BTreeMap<String, Dependencies>,
+    pub cycles: Vec<Vec<String>>,
+}
+
+impl Modules {
+    pub fn is_empty(&self) -> bool {
+        self.javascript_and_typescript.is_empty()
+    }
+}
+
+#[derive(Debug, Serialize)]
+pub struct Dependencies {
+    pub imports: BTreeSet<String>,
+    pub fan_in: usize,
+    pub fan_out: usize,
+    pub instability: Option<f64>,
+}
+
+fn relative_path(file: &str, import: &str) -> Option<PathBuf> {
+    let mut path = PathBuf::new();
+    for part in Path::new(file).parent()?.join(import).components() {
+        match part {
+            Component::Normal(p) => path.push(p),
+            Component::ParentDir if path.pop() => {}
+            Component::CurDir => {}
+            _ => return None,
+        }
+    }
+    Some(path)
+}
+
+fn source_extensions(path: &Path) -> &'static [&'static str] {
+    match path.extension().and_then(|e| e.to_str()) {
+        Some("js") | Some("jsx") => &["ts", "tsx"],
+        Some("mjs") => &["mts"],
+        Some("cjs") => &["cts"],
+        _ => &[],
+    }
+}
+
+fn resolve<'a>(file: &str, import: &str, paths: &BTreeSet<&'a str>) -> Option<&'a str> {
+    if !import.starts_with('.') {
+        return None;
+    }
+    let path = relative_path(file, import)?;
+    let base = path.to_str()?;
+    if let Some(p) = paths.get(base) {
+        return Some(*p);
+    }
+    let alternatives = source_extensions(&path);
+    for ext in alternatives {
+        if let Some(p) = paths.get(path.with_extension(ext).to_str()?) {
+            return Some(*p);
+        }
+    }
+    ["ts", "tsx", "js", "jsx", "mjs", "cjs", "mts", "cts"]
+        .into_iter()
+        .flat_map(|ext| [format!("{base}.{ext}"), format!("{base}/index.{ext}")])
+        .find_map(|candidate| paths.get(candidate.as_str()).copied())
+}
+
+pub fn analyze(files: &[FileReport]) -> Modules {
+    let mut graph = DiGraphMap::<&str, ()>::new();
+    let mut result = Modules::default();
+    let sources = files
+        .iter()
+        .filter(|f| matches!(f.language.as_str(), "javascript" | "typescript" | "tsx"));
+    let paths: BTreeSet<_> = sources.clone().map(|f| f.path.as_str()).collect();
+    for f in sources {
+        let path = f.path.as_str();
+        graph.add_node(path);
+        for import in &f.imports {
+            if let Some(target) = resolve(path, import, &paths) {
+                graph.add_edge(path, target, ());
+            }
+        }
+    }
+    for path in graph.nodes() {
+        let imports: BTreeSet<_> = graph.neighbors(path).map(String::from).collect();
+        let fan_in = graph.neighbors_directed(path, Direction::Incoming).count();
+        let fan_out = imports.len();
+        let total = fan_in + fan_out;
+        let instability = (total > 0).then(|| fan_out as f64 / total as f64);
+        result.javascript_and_typescript.insert(
+            path.into(),
+            Dependencies {
+                imports,
+                fan_in,
+                fan_out,
+                instability,
+            },
+        );
+    }
+    for group in kosaraju_scc(&graph) {
+        if group.len() > 1 || graph.contains_edge(group[0], group[0]) {
+            let mut members: Vec<String> = group.into_iter().map(String::from).collect();
+            members.sort();
+            result.cycles.push(members);
+        }
+    }
+    result.cycles.sort();
+    result
+}

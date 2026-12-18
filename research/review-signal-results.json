@@ -1,0 +1,755 @@
+{
+  "draws": 2000,
+  "inputs": {
+    "corpus.tsv": "e20d6238bdf03edc13654be70ebaff7ada058847aa7462265813c372dac55f23",
+    "models-v2.json": "b6fab60807093f8a3a5962bcbb691af18e79d1f1dedef838ae0f8d935f17699e",
+    "models-v3-language.json": "b1690825838e78a054210d9701078e5593129b9549121a81f8c75b3c802e5e0b",
+    "models-v3.json": "f1cfaebc0938f48bb0b9e0e609018d6bd83268afae943f6a1200965b34a8adb9",
+    "review-observations.json": "0855bc647ea19a43bc4ee1912424552e851ce1463077aac975ea7bd393776cd7",
+    "review-signals.json": "8c314104ca2140e1f540ca08710c48584c62adba2c057de030a1c649a4df610d"
+  },
+  "languages": {
+    "go": {
+      "all": {
+        "functions_in_mixed_groups": 122,
+        "groups": 1,
+        "macro_concordance": {
+          "body_lines": 0.57487,
+          "default": 0.57613,
+          "v2": 0.55201,
+          "v3": 0.57832,
+          "v3_language": 0.5755
+        },
+        "mixed_groups": 1,
+        "pairs": 3192
+      },
+      "default": {
+        "balanced_accuracy": 0.57613,
+        "caught": 18,
+        "flagged_approvals": 27,
+        "missed": 20,
+        "passed_approvals": 57,
+        "sensitivity": 0.47368,
+        "specificity": 0.67857
+      },
+      "duplicate_trigger": {
+        "additional_flags": {
+          "approval": 14,
+          "decompose": 1,
+          "reuse": 4,
+          "simplify": 2
+        },
+        "balanced_accuracy": 0.5849,
+        "caught": 25,
+        "delta_balanced_accuracy_95": [
+          -0.06008,
+          0.11204
+        ],
+        "draws_with_both_outcomes": 2000,
+        "flagged_approvals": 41,
+        "missed": 13,
+        "passed_approvals": 43,
+        "sensitivity": 0.65789,
+        "specificity": 0.5119
+      },
+      "functions": 122,
+      "one_extra_trigger": {
+        "additional_flags": {
+          "approval": 10,
+          "simplify": 1
+        },
+        "balanced_accuracy": 0.52976,
+        "caught": 19,
+        "delta_balanced_accuracy_95": [
+          -0.09028,
+          0.01043
+        ],
+        "draws_with_both_outcomes": 2000,
+        "flagged_approvals": 37,
+        "fold_choices": {
+          "local_duplicate_statements>0": 6,
+          "local_reassignments>4": 51
+        },
+        "folds_with_other_reviewer_cases_removed": 2,
+        "missed": 19,
+        "passed_approvals": 47,
+        "sensitivity": 0.5,
+        "specificity": 0.55952
+      },
+      "sensitivity": {
+        "largest": {
+          "default": {
+            "balanced_accuracy": 0.58467,
+            "caught": 18,
+            "flagged_approvals": 21,
+            "missed": 20,
+            "passed_approvals": 48,
+            "sensitivity": 0.47368,
+            "specificity": 0.69565
+          },
+          "omitted_projects": [
+            "github/gh-aw"
+          ],
+          "one_extra_trigger": {
+            "additional_flags": {
+              "approval": 12,
+              "simplify": 1
+            },
+            "balanced_accuracy": 0.51087,
+            "caught": 19,
+            "delta_balanced_accuracy_95": [
+              -0.12963,
+              -0.01025
+            ],
+            "draws_with_both_outcomes": 2000,
+            "flagged_approvals": 33,
+            "fold_choices": {
+              "local_duplicate_statements>0": 21,
+              "local_reassignments>4": 35
+            },
+            "folds_with_other_reviewer_cases_removed": 2,
+            "missed": 19,
+            "passed_approvals": 36,
+            "sensitivity": 0.5,
+            "specificity": 0.52174
+          }
+        }
+      },
+      "within_project": {
+        "functions_in_mixed_groups": 8,
+        "groups": 57,
+        "macro_concordance": {
+          "body_lines": 0.9,
+          "default": 0.95,
+          "v2": 0.7,
+          "v3": 0.7,
+          "v3_language": 0.7
+        },
+        "mixed_groups": 2,
+        "pairs": 6
+      },
+      "within_project_and_reviewer": {
+        "functions_in_mixed_groups": 0,
+        "groups": 69,
+        "macro_concordance": null,
+        "mixed_groups": 0,
+        "pairs": 0
+      },
+      "within_reviewer": {
+        "functions_in_mixed_groups": 0,
+        "groups": 68,
+        "macro_concordance": null,
+        "mixed_groups": 0,
+        "pairs": 0
+      }
+    },
+    "javascript": {
+      "all": {
+        "functions_in_mixed_groups": 50,
+        "groups": 1,
+        "macro_concordance": {
+          "body_lines": 0.46859,
+          "default": 0.53311,
+          "v2": 0.47878,
+          "v3": 0.46689,
+          "v3_language": 0.46689
+        },
+        "mixed_groups": 1,
+        "pairs": 589
+      },
+      "default": {
+        "balanced_accuracy": 0.53311,
+        "caught": 8,
+        "flagged_approvals": 11,
+        "missed": 11,
+        "passed_approvals": 20,
+        "sensitivity": 0.42105,
+        "specificity": 0.64516
+      },
+      "duplicate_trigger": {
+        "additional_flags": {
+          "approval": 1,
+          "reuse": 1
+        },
+        "balanced_accuracy": 0.54329,
+        "caught": 9,
+        "delta_balanced_accuracy_95": [
+          -0.04764,
+          0.07501
+        ],
+        "draws_with_both_outcomes": 2000,
+        "flagged_approvals": 12,
+        "missed": 10,
+        "passed_approvals": 19,
+        "sensitivity": 0.47368,
+        "specificity": 0.6129
+      },
+      "functions": 50,
+      "one_extra_trigger": {
+        "additional_flags": {},
+        "balanced_accuracy": 0.53311,
+        "caught": 8,
+        "delta_balanced_accuracy_95": [
+          0.0,
+          0.0
+        ],
+        "draws_with_both_outcomes": 2000,
+        "flagged_approvals": 11,
+        "fold_choices": {
+          "local_dependency_edges>8": 31,
+          "local_reassignments>4": 1
+        },
+        "folds_with_other_reviewer_cases_removed": 0,
+        "missed": 11,
+        "passed_approvals": 20,
+        "sensitivity": 0.42105,
+        "specificity": 0.64516
+      },
+      "sensitivity": {
+        "largest": {
+          "default": {
+            "balanced_accuracy": 0.55053,
+            "caught": 8,
+            "flagged_approvals": 8,
+            "missed": 11,
+            "passed_approvals": 17,
+            "sensitivity": 0.42105,
+            "specificity": 0.68
+          },
+          "omitted_projects": [
+            "github/gh-aw"
+          ],
+          "one_extra_trigger": {
+            "additional_flags": {},
+            "balanced_accuracy": 0.55053,
+            "caught": 8,
+            "delta_balanced_accuracy_95": [
+              0.0,
+              0.0
+            ],
+            "draws_with_both_outcomes": 2000,
+            "flagged_approvals": 8,
+            "fold_choices": {
+              "local_dependency_edges>8": 30,
+              "local_reassignments>4": 1
+            },
+            "folds_with_other_reviewer_cases_removed": 0,
+            "missed": 11,
+            "passed_approvals": 17,
+            "sensitivity": 0.42105,
+            "specificity": 0.68
+          }
+        }
+      },
+      "within_project": {
+        "functions_in_mixed_groups": 2,
+        "groups": 32,
+        "macro_concordance": {
+          "body_lines": 1.0,
+          "default": 0.5,
+          "v2": 0.0,
+          "v3": 1.0,
+          "v3_language": 1.0
+        },
+        "mixed_groups": 1,
+        "pairs": 1
+      },
+      "within_project_and_reviewer": {
+        "functions_in_mixed_groups": 0,
+        "groups": 38,
+        "macro_concordance": null,
+        "mixed_groups": 0,
+        "pairs": 0
+      },
+      "within_reviewer": {
+        "functions_in_mixed_groups": 0,
+        "groups": 38,
+        "macro_concordance": null,
+        "mixed_groups": 0,
+        "pairs": 0
+      }
+    },
+    "python": {
+      "all": {
+        "functions_in_mixed_groups": 178,
+        "groups": 1,
+        "macro_concordance": {
+          "body_lines": 0.576,
+          "default": 0.55248,
+          "v2": 0.52629,
+          "v3": 0.59758,
+          "v3_language": 0.60293
+        },
+        "mixed_groups": 1,
+        "pairs": 5421
+      },
+      "default": {
+        "balanced_accuracy": 0.55248,
+        "caught": 17,
+        "flagged_approvals": 46,
+        "missed": 22,
+        "passed_approvals": 93,
+        "sensitivity": 0.4359,
+        "specificity": 0.66906
+      },
+      "duplicate_trigger": {
+        "additional_flags": {
+          "approval": 14,
+          "decompose": 3,
+          "reuse": 1,
+          "simplify": 2
+        },
+        "balanced_accuracy": 0.57904,
+        "caught": 23,
+        "delta_balanced_accuracy_95": [
+          -0.0325,
+          0.09112
+        ],
+        "draws_with_both_outcomes": 2000,
+        "flagged_approvals": 60,
+        "missed": 16,
+        "passed_approvals": 79,
+        "sensitivity": 0.58974,
+        "specificity": 0.56835
+      },
+      "functions": 178,
+      "one_extra_trigger": {
+        "additional_flags": {
+          "approval": 7,
+          "decompose": 4,
+          "reuse": 2,
+          "simplify": 2
+        },
+        "balanced_accuracy": 0.62987,
+        "caught": 25,
+        "delta_balanced_accuracy_95": [
+          0.0177,
+          0.13677
+        ],
+        "draws_with_both_outcomes": 2000,
+        "flagged_approvals": 53,
+        "fold_choices": {
+          "simple_statements>14": 96
+        },
+        "folds_with_other_reviewer_cases_removed": 8,
+        "missed": 14,
+        "passed_approvals": 86,
+        "sensitivity": 0.64103,
+        "specificity": 0.61871
+      },
+      "sensitivity": {
+        "largest": {
+          "default": {
+            "balanced_accuracy": 0.56472,
+            "caught": 17,
+            "flagged_approvals": 38,
+            "missed": 22,
+            "passed_approvals": 86,
+            "sensitivity": 0.4359,
+            "specificity": 0.69355
+          },
+          "omitted_projects": [
+            "marin-community/marin"
+          ],
+          "one_extra_trigger": {
+            "additional_flags": {
+              "approval": 7,
+              "decompose": 4,
+              "reuse": 2,
+              "simplify": 2
+            },
+            "balanced_accuracy": 0.63906,
+            "caught": 25,
+            "delta_balanced_accuracy_95": [
+              0.01712,
+              0.13631
+            ],
+            "draws_with_both_outcomes": 2000,
+            "flagged_approvals": 45,
+            "fold_choices": {
+              "simple_statements>14": 95
+            },
+            "folds_with_other_reviewer_cases_removed": 6,
+            "missed": 14,
+            "passed_approvals": 79,
+            "sensitivity": 0.64103,
+            "specificity": 0.6371
+          }
+        }
+      },
+      "within_project": {
+        "functions_in_mixed_groups": 26,
+        "groups": 96,
+        "macro_concordance": {
+          "body_lines": 0.76562,
+          "default": 0.75,
+          "v2": 0.59896,
+          "v3": 0.84375,
+          "v3_language": 0.84375
+        },
+        "mixed_groups": 8,
+        "pairs": 21
+      },
+      "within_project_and_reviewer": {
+        "functions_in_mixed_groups": 13,
+        "groups": 131,
+        "macro_concordance": {
+          "body_lines": 0.66667,
+          "default": 0.79167,
+          "v2": 0.66667,
+          "v3": 1.0,
+          "v3_language": 1.0
+        },
+        "mixed_groups": 6,
+        "pairs": 7
+      },
+      "within_reviewer": {
+        "functions_in_mixed_groups": 16,
+        "groups": 126,
+        "macro_concordance": {
+          "body_lines": 0.71429,
+          "default": 0.75,
+          "v2": 0.71429,
+          "v3": 1.0,
+          "v3_language": 1.0
+        },
+        "mixed_groups": 7,
+        "pairs": 9
+      }
+    },
+    "rust": {
+      "all": {
+        "functions_in_mixed_groups": 107,
+        "groups": 1,
+        "macro_concordance": {
+          "body_lines": 0.60238,
+          "default": 0.58766,
+          "v2": 0.66017,
+          "v3": 0.58571,
+          "v3_language": 0.57619
+        },
+        "mixed_groups": 1,
+        "pairs": 2310
+      },
+      "default": {
+        "balanced_accuracy": 0.58766,
+        "caught": 15,
+        "flagged_approvals": 25,
+        "missed": 15,
+        "passed_approvals": 52,
+        "sensitivity": 0.5,
+        "specificity": 0.67532
+      },
+      "duplicate_trigger": {
+        "additional_flags": {
+          "approval": 7,
+          "decompose": 1,
+          "reuse": 1
+        },
+        "balanced_accuracy": 0.57554,
+        "caught": 17,
+        "delta_balanced_accuracy_95": [
+          -0.06522,
+          0.04132
+        ],
+        "draws_with_both_outcomes": 2000,
+        "flagged_approvals": 32,
+        "missed": 13,
+        "passed_approvals": 45,
+        "sensitivity": 0.56667,
+        "specificity": 0.58442
+      },
+      "functions": 107,
+      "one_extra_trigger": {
+        "additional_flags": {
+          "approval": 10,
+          "decompose": 1,
+          "reuse": 1
+        },
+        "balanced_accuracy": 0.55606,
+        "caught": 17,
+        "delta_balanced_accuracy_95": [
+          -0.10003,
+          0.02751
+        ],
+        "draws_with_both_outcomes": 2000,
+        "flagged_approvals": 35,
+        "fold_choices": {
+          "local_dependency_edges>3": 48,
+          "local_dependency_edges>7": 2
+        },
+        "folds_with_other_reviewer_cases_removed": 0,
+        "missed": 13,
+        "passed_approvals": 42,
+        "sensitivity": 0.56667,
+        "specificity": 0.54545
+      },
+      "sensitivity": {
+        "largest": {
+          "default": {
+            "balanced_accuracy": 0.56696,
+            "caught": 14,
+            "flagged_approvals": 15,
+            "missed": 15,
+            "passed_approvals": 28,
+            "sensitivity": 0.48276,
+            "specificity": 0.65116
+          },
+          "omitted_projects": [
+            "openai/codex"
+          ],
+          "one_extra_trigger": {
+            "additional_flags": {
+              "approval": 8
+            },
+            "balanced_accuracy": 0.47394,
+            "caught": 14,
+            "delta_balanced_accuracy_95": [
+              -0.14773,
+              -0.03659
+            ],
+            "draws_with_both_outcomes": 2000,
+            "flagged_approvals": 23,
+            "fold_choices": {
+              "default": 2,
+              "local_dependency_edges>3": 44,
+              "local_dependency_edges>7": 2,
+              "local_duplicate_statements>0": 1
+            },
+            "folds_with_other_reviewer_cases_removed": 0,
+            "missed": 15,
+            "passed_approvals": 20,
+            "sensitivity": 0.48276,
+            "specificity": 0.46512
+          }
+        }
+      },
+      "within_project": {
+        "functions_in_mixed_groups": 41,
+        "groups": 50,
+        "macro_concordance": {
+          "body_lines": 0.79412,
+          "default": 0.78431,
+          "v2": 0.82353,
+          "v3": 0.72059,
+          "v3_language": 0.72059
+        },
+        "mixed_groups": 3,
+        "pairs": 39
+      },
+      "within_project_and_reviewer": {
+        "functions_in_mixed_groups": 7,
+        "groups": 67,
+        "macro_concordance": {
+          "body_lines": 0.66667,
+          "default": 0.83333,
+          "v2": 0.66667,
+          "v3": 0.66667,
+          "v3_language": 0.66667
+        },
+        "mixed_groups": 3,
+        "pairs": 4
+      },
+      "within_reviewer": {
+        "functions_in_mixed_groups": 7,
+        "groups": 67,
+        "macro_concordance": {
+          "body_lines": 0.66667,
+          "default": 0.83333,
+          "v2": 0.66667,
+          "v3": 0.66667,
+          "v3_language": 0.66667
+        },
+        "mixed_groups": 3,
+        "pairs": 4
+      }
+    },
+    "typescript": {
+      "all": {
+        "functions_in_mixed_groups": 263,
+        "groups": 1,
+        "macro_concordance": {
+          "body_lines": 0.52418,
+          "default": 0.56612,
+          "v2": 0.54255,
+          "v3": 0.5568,
+          "v3_language": 0.55707
+        },
+        "mixed_groups": 1,
+        "pairs": 14640
+      },
+      "default": {
+        "balanced_accuracy": 0.56612,
+        "caught": 32,
+        "flagged_approvals": 49,
+        "missed": 48,
+        "passed_approvals": 134,
+        "sensitivity": 0.4,
+        "specificity": 0.73224
+      },
+      "duplicate_trigger": {
+        "additional_flags": {
+          "approval": 11,
+          "decompose": 1,
+          "reuse": 1,
+          "simplify": 1
+        },
+        "balanced_accuracy": 0.55482,
+        "caught": 35,
+        "delta_balanced_accuracy_95": [
+          -0.03813,
+          0.0167
+        ],
+        "draws_with_both_outcomes": 2000,
+        "flagged_approvals": 60,
+        "missed": 45,
+        "passed_approvals": 123,
+        "sensitivity": 0.4375,
+        "specificity": 0.67213
+      },
+      "functions": 263,
+      "one_extra_trigger": {
+        "additional_flags": {
+          "approval": 6,
+          "decompose": 2,
+          "reuse": 2,
+          "simplify": 4
+        },
+        "balanced_accuracy": 0.59973,
+        "caught": 40,
+        "delta_balanced_accuracy_95": [
+          0.00206,
+          0.07073
+        ],
+        "draws_with_both_outcomes": 2000,
+        "flagged_approvals": 55,
+        "fold_choices": {
+          "local_dependency_edges>4": 141
+        },
+        "folds_with_other_reviewer_cases_removed": 8,
+        "missed": 40,
+        "passed_approvals": 128,
+        "sensitivity": 0.5,
+        "specificity": 0.69945
+      },
+      "sensitivity": {
+        "largest": {
+          "default": {
+            "balanced_accuracy": 0.55526,
+            "caught": 32,
+            "flagged_approvals": 44,
+            "missed": 48,
+            "passed_approvals": 108,
+            "sensitivity": 0.4,
+            "specificity": 0.71053
+          },
+          "omitted_projects": [
+            "liam-hq/liam"
+          ],
+          "one_extra_trigger": {
+            "additional_flags": {
+              "approval": 4,
+              "decompose": 2,
+              "reuse": 2,
+              "simplify": 4
+            },
+            "balanced_accuracy": 0.59211,
+            "caught": 40,
+            "delta_balanced_accuracy_95": [
+              0.00361,
+              0.07541
+            ],
+            "draws_with_both_outcomes": 2000,
+            "flagged_approvals": 48,
+            "fold_choices": {
+              "local_dependency_edges>4": 140
+            },
+            "folds_with_other_reviewer_cases_removed": 8,
+            "missed": 40,
+            "passed_approvals": 104,
+            "sensitivity": 0.5,
+            "specificity": 0.68421
+          }
+        },
+        "reference_training": {
+          "default": {
+            "balanced_accuracy": 0.56865,
+            "caught": 32,
+            "flagged_approvals": 49,
+            "missed": 47,
+            "passed_approvals": 134,
+            "sensitivity": 0.40506,
+            "specificity": 0.73224
+          },
+          "omitted_projects": [
+            "vitejs/vite"
+          ],
+          "one_extra_trigger": {
+            "additional_flags": {
+              "approval": 6,
+              "decompose": 2,
+              "reuse": 2,
+              "simplify": 4
+            },
+            "balanced_accuracy": 0.60289,
+            "caught": 40,
+            "delta_balanced_accuracy_95": [
+              0.00114,
+              0.07431
+            ],
+            "draws_with_both_outcomes": 2000,
+            "flagged_approvals": 55,
+            "fold_choices": {
+              "local_dependency_edges>4": 140
+            },
+            "folds_with_other_reviewer_cases_removed": 8,
+            "missed": 39,
+            "passed_approvals": 128,
+            "sensitivity": 0.50633,
+            "specificity": 0.69945
+          }
+        }
+      },
+      "within_project": {
+        "functions_in_mixed_groups": 42,
+        "groups": 141,
+        "macro_concordance": {
+          "body_lines": 0.78274,
+          "default": 0.68452,
+          "v2": 0.7619,
+          "v3": 0.79762,
+          "v3_language": 0.79762
+        },
+        "mixed_groups": 14,
+        "pairs": 33
+      },
+      "within_project_and_reviewer": {
+        "functions_in_mixed_groups": 14,
+        "groups": 187,
+        "macro_concordance": {
+          "body_lines": 0.8,
+          "default": 0.8,
+          "v2": 0.66667,
+          "v3": 0.66667,
+          "v3_language": 0.66667
+        },
+        "mixed_groups": 5,
+        "pairs": 9
+      },
+      "within_reviewer": {
+        "functions_in_mixed_groups": 16,
+        "groups": 183,
+        "macro_concordance": {
+          "body_lines": 0.8,
+          "default": 0.75,
+          "v2": 0.66667,
+          "v3": 0.66667,
+          "v3_language": 0.66667
+        },
+        "mixed_groups": 5,
+        "pairs": 13
+      }
+    }
+  },
+  "seed": 437
+}
