@@ -42,7 +42,7 @@ The seven structural rules still apply. The CRAP cap requires coverage for every
 
 ## Run in CI
 
-Install CRAPy in the runner using the checkout instructions. For reproducible builds, pin the checkout to a reviewed commit and keep `Cargo.lock`. In your application checkout, this POSIX shell step saves the report and propagates the decision even when the runner enables `set -e`.
+Use the [GitHub Action](action.md) to annotate findings or install CRAPy in the runner with `cargo install crapy --locked`. For reproducible builds, pin the checkout to a reviewed commit and keep `Cargo.lock`. In your application checkout, this POSIX shell step saves the report and propagates the decision even when the runner enables `set -e`.
 
 ```sh
 status=0

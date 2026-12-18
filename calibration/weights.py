@@ -3,7 +3,7 @@
 import json
 
 import numpy as np
-from corpus import BASE, METRICS, Engine, sha
+from corpus import BASE, METRICS, Engine, sha, study_lock
 from human import LOCK, comprehension, download, maintainability, priority
 from scipy.optimize import nnls
 from sklearn.metrics import average_precision_score
@@ -176,7 +176,7 @@ def run():
         return {
             "header": engine.header,
             "lock_sha256": sha(LOCK),
-            "cargo_lock_sha256": sha(BASE / "Cargo.lock"),
+            "cargo_lock_sha256": sha(study_lock()),
             "ridge": RIDGE,
             "runtime_weights_changed": False,
             "experiments": {
