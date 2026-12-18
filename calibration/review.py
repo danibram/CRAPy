@@ -5,7 +5,7 @@ import json
 from collections import Counter
 
 import numpy as np
-from corpus import BASE, METRICS, sha
+from corpus import BASE, METRICS, sha, study_lock
 from language_profiles import LANGUAGES, save
 from review_data import LOCK, REQUESTS, REVISION, TABLES, collect
 
@@ -163,7 +163,7 @@ def study(data):
     cases = data["cases"]
     if (
         data["lock_sha256"] != sha(LOCK)
-        or data["cargo_lock_sha256"] != sha(BASE / "Cargo.lock")
+        or data["cargo_lock_sha256"] != sha(study_lock())
         or data["revision"] != REVISION
         or data["tables"] != TABLES
         or len(cases) + sum(data["excluded"].values()) != data["candidates"]

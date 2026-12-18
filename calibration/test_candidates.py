@@ -3,7 +3,7 @@ import unittest
 
 import numpy as np
 from candidates import MAX, RESULT, SUM, aggregate, compare, nested_selection
-from corpus import BASE, Engine, sha
+from corpus import BASE, Engine, sha, study_lock
 from human import LOCK
 
 
@@ -53,7 +53,7 @@ class CandidateTests(unittest.TestCase):
     def test_report_and_label_cohorts(self):
         report = json.loads(RESULT.read_text())
         self.assertEqual(report["lock_sha256"], sha(LOCK))
-        self.assertEqual(report["cargo_lock_sha256"], sha(BASE / "Cargo.lock"))
+        self.assertEqual(report["cargo_lock_sha256"], sha(study_lock()))
         with Engine(experimental=True) as engine:
             self.assertEqual(report["header"], engine.header)
         studies = json.loads((BASE / "research/human-results.json").read_text())[

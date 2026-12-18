@@ -2,6 +2,8 @@ use crapy::{Policy, measure_source};
 use serde_json::{Value, json};
 use std::io::{self, BufRead, Write};
 
+const MEASUREMENT_VERSION: &str = "0.2.0";
+
 fn measure(line: &str, experimental: bool) -> Result<Value, String> {
     let (path, code): (String, String) = serde_json::from_str(line).map_err(|e| e.to_string())?;
     let file = measure_source(&path, &code)?;
@@ -43,7 +45,7 @@ fn main() -> io::Result<()> {
     writeln!(
         out,
         "{}",
-        json!({"version":env!("CARGO_PKG_VERSION"),"policy":Policy::default()})
+        json!({"version":MEASUREMENT_VERSION,"policy":Policy::default()})
     )?;
     out.flush()?;
     for line in io::stdin().lock().lines() {

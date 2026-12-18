@@ -1,13 +1,27 @@
 [package]
 name = "crapy"
-version = "0.2.0"
+version = "0.2.1"
+default-run = "crapy"
 rust-version = "1.94"
 edition = "2024"
-description = "Inspect the structure of one source tree and explain which functions need review"
+description = "Check function complexity, structure and test coverage across languages with a CLI and Rust library"
 repository = "https://github.com/danibram/CRAPy"
 license = "MIT"
-readme = "README.md"
-publish = false
+readme = "docs/crate.md"
+keywords = ["static-analysis", "complexity", "coverage", "code-quality", "crap"]
+categories = ["command-line-utilities", "development-tools"]
+publish = ["crates-io"]
+include = [
+    "/Cargo.toml",
+    "/Cargo.lock",
+    "/LICENSE",
+    "/docs/crate.md",
+    "/src/**",
+    "/profiles/**",
+    "/examples/**",
+    "/tests/**",
+    "/calibration/measure.rs",
+]
 
 [dependencies]
 big-code-analysis = "=2.6.0"

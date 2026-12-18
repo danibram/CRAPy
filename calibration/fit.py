@@ -4,7 +4,7 @@ import json
 from collections import Counter, defaultdict
 
 import numpy as np
-from corpus import BASE, CACHE, MANIFEST, METRICS, manifest, sha
+from corpus import BASE, CACHE, MANIFEST, METRICS, manifest, sha, study_lock
 from scipy.stats import rankdata
 
 PROFILE = "pilot-v1"
@@ -20,7 +20,7 @@ def read_project(spec):
     if (
         data["snapshot"] != spec
         or not data["rows"]
-        or data["cargo_lock"] != sha(BASE / "Cargo.lock")
+        or data["cargo_lock"] != sha(study_lock())
     ):
         raise ValueError(f"Stale or empty measurements for {spec['project']}")
     return data
@@ -179,7 +179,7 @@ def fit():
         "profile": PROFILE,
         "header": header,
         "manifest_sha256": sha(MANIFEST),
-        "cargo_lock_sha256": sha(BASE / "Cargo.lock"),
+        "cargo_lock_sha256": sha(study_lock()),
         "bootstrap_draws": DRAWS,
         "seed": SEED,
         "languages": languages,

@@ -6,6 +6,7 @@ import json
 import re
 import subprocess
 import tarfile
+import tomllib
 import zipfile
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
@@ -74,6 +75,21 @@ GENERATED = re.compile(
     rb"(?i)(@generated\b|code generated .*do not edit|automatically generated|auto-generated file)"
 )
 MAX_FILE = 1_000_000
+
+
+def dependency_graph(path):
+    data = tomllib.loads(path.read_text())
+    (root,) = (p for p in data["package"] if p["name"] == "crapy" and "source" not in p)
+    del root["version"]
+    return data
+
+
+def study_lock():
+    """Only the CLI release number may differ from the study dependency graph."""
+    pinned = BASE / "calibration/study/Cargo.lock"
+    if dependency_graph(BASE / "Cargo.lock") != dependency_graph(pinned):
+        raise ValueError("Dependencies differ from the calibration study")
+    return pinned
 
 
 def sha(path):
@@ -249,7 +265,7 @@ def measure_project(row, *, experimental=False, published_sample=True):
     stats["rejected_files"] = len(errors)
     stats["functions"] = len(rows)
     data = {
-        "cargo_lock": sha(BASE / "Cargo.lock"),
+        "cargo_lock": sha(study_lock()),
         "snapshot": row,
         "header": engine.header,
         "versions": sorted(versions),

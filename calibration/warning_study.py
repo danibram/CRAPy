@@ -10,7 +10,7 @@ import ai_strict
 from ai_review import original_key
 from ballot import consensus, holdout, packet_contents
 from confirmation import projects, replay
-from corpus import BASE, METRICS, Engine, manifest, sha
+from corpus import BASE, METRICS, Engine, manifest, sha, study_lock
 from language_profiles import LANGUAGES, save
 from review import OBSERVATIONS
 from review_data import ROOT
@@ -121,7 +121,7 @@ def freeze(panels, populations):
     return {
         "inputs": {
             p.name: sha(p)
-            for p in (SOURCES, OBSERVATIONS, ai_strict.PROTOCOL, BASE / "Cargo.lock")
+            for p in (SOURCES, OBSERVATIONS, ai_strict.PROTOCOL, study_lock())
         },
         "seed": SEED,
         "length_limit": BASELINE,
