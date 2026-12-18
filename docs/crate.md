@@ -10,10 +10,13 @@ Building requires Rust 1.94 or later and C/C++ compilers. [Prebuilt binaries](ht
 
 ```sh
 cargo install crapy --locked
+crapy src
 crapy src --functions
 crapy src --explain
 crapy src --json > crapy-report.json
 ```
+
+The same installation provides `cargo crapy`. Run `cargo crapy src` to check a source directory or `cargo crapy` for the current directory. Both commands accept the same flags and return the same exit codes. The project you check can use any supported language.
 
 The default policy checks cyclomatic and cognitive complexity, parameter count, code lines, nesting, boolean expressions and identical branches. Use `--config` with a [TOML policy](https://github.com/danibram/CRAPy/blob/main/examples/policy.toml) to change a limit. Use `--coverage` for LCOV, Istanbul JSON, Go coverprofiles or coverage.py JSON.
 

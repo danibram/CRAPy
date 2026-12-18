@@ -1,6 +1,7 @@
 [package]
 name = "crapy"
-version = "0.2.0"
+version = "0.2.1"
+default-run = "crapy"
 rust-version = "1.94"
 edition = "2024"
 description = "Check function complexity, structure and test coverage across languages with a CLI and Rust library"

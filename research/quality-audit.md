@@ -122,6 +122,8 @@ The [case report](review-requests.json) records task IDs, file hashes, function 
 
 ## Verification record
 
+The original studies used [this dependency lockfile](../calibration/study/Cargo.lock). Replay compares every dependency with the current lockfile, allowing only CRAPy's own package version to change. The offline measurement format stays at 0.2.0. CLI reports record the installed release version.
+
 Use the [calibration environment](review.md#reproduce-the-study). The commands read pinned projects and archived AI votes. They require no human forms or votes.
 
 ```sh

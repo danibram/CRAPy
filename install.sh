@@ -45,8 +45,14 @@ trap 'rm -rf "$tmp"' EXIT
     sha256sum -c selected
   fi
   tar -xzf "$file" crapy
+  if tar -tzf "$file" | grep -Fxq cargo-crapy; then
+    tar -xzf "$file" cargo-crapy
+  fi
 )
 mkdir -p "$bin_dir"
 install -m 755 "$tmp/crapy" "$bin_dir/crapy"
+if [ -f "$tmp/cargo-crapy" ]; then
+  install -m 755 "$tmp/cargo-crapy" "$bin_dir/cargo-crapy"
+fi
 "$bin_dir/crapy" --version
 printf 'Installed in %s\n' "$bin_dir"

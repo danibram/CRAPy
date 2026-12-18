@@ -1,0 +1,40 @@
+name: CRAPy
+description: Check a source path for review findings and annotate the affected lines
+inputs:
+  path:
+    description: Source file or directory to check
+    default: .
+  config:
+    description: TOML policy file
+    default: ''
+  coverage:
+    description: One coverage report path per line
+    default: ''
+  fail-on-review:
+    description: Fail on review findings. Incomplete checks always fail.
+    default: 'true'
+outputs:
+  verdict:
+    description: continue, review or unverified
+    value: ${{ steps.check.outputs.verdict }}
+  report:
+    description: Absolute path to the full JSON report on the runner
+    value: ${{ steps.check.outputs.report }}
+runs:
+  using: composite
+  steps:
+    - name: Run CRAPy
+      id: check
+      shell: bash
+      env:
+        INPUT_PATH: ${{ inputs.path }}
+        INPUT_CONFIG: ${{ inputs.config }}
+        INPUT_COVERAGE: ${{ inputs.coverage }}
+        INPUT_FAIL_ON_REVIEW: ${{ inputs.fail-on-review }}
+      run: |
+        set -euo pipefail
+        version=$(awk -F '"' '/^version = "/ { print "v" $2; exit }' "$GITHUB_ACTION_PATH/Cargo.toml")
+        export CRAPY_BIN_DIR
+        CRAPY_BIN_DIR=$(mktemp -d "$RUNNER_TEMP/crapy.XXXXXXXX")
+        sh "$GITHUB_ACTION_PATH/install.sh" "$version"
+        python3 -I "$GITHUB_ACTION_PATH/.github/scripts/check.py"
