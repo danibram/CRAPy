@@ -21,6 +21,7 @@ from corpus import (
     members,
     sha,
     snapshot,
+    study_lock,
 )
 from fit import read_project
 from language_profiles import LANGUAGES, save
@@ -155,8 +156,7 @@ def freeze(key):
         raise ValueError("Invalid metric count")
     return {
         "inputs": {
-            p.name: sha(p)
-            for p in (MANIFEST, SOURCES, OBSERVATIONS, BASE / "Cargo.lock")
+            p.name: sha(p) for p in (MANIFEST, SOURCES, OBSERVATIONS, study_lock())
         },
         "study": key["study"],
         "key_sha256": key_digest(key),

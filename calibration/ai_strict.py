@@ -18,7 +18,7 @@ from confirmation import (
     replay,
     write_batches,
 )
-from corpus import BASE, MANIFEST, METRICS, Engine, manifest, sha
+from corpus import BASE, MANIFEST, METRICS, Engine, manifest, sha, study_lock
 from language_profiles import LANGUAGES, save
 from parser_quality import measure
 from review import OBSERVATIONS, SEED, rules
@@ -101,7 +101,7 @@ def freeze(key):
         "key_sha256": key_digest(key),
         "inputs": {
             p.name: sha(p)
-            for p in (SOURCES, MANIFEST, OBSERVATIONS, PROFILE, BASE / "Cargo.lock")
+            for p in (SOURCES, MANIFEST, OBSERVATIONS, PROFILE, study_lock())
         },
         "reviewer_type": "ai",
         "roles_per_language": ROLES,

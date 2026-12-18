@@ -3,7 +3,7 @@ import unittest
 from unittest.mock import Mock, patch
 
 import numpy as np
-from corpus import BASE, MANIFEST, sha
+from corpus import MANIFEST, sha, study_lock
 from external import (
     RESULT,
     adjust_for_lines,
@@ -165,10 +165,7 @@ class ExternalValidationTests(unittest.TestCase):
         report = json.loads(RESULT.read_text())
         self.assertEqual(
             report["inputs"],
-            {
-                p.name: sha(p)
-                for p in (LOCK, MANIFEST, V2, V3, PROFILE, BASE / "Cargo.lock")
-            },
+            {p.name: sha(p) for p in (LOCK, MANIFEST, V2, V3, PROFILE, study_lock())},
         )
         go = report["go"]
         self.assertEqual(

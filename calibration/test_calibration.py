@@ -4,7 +4,7 @@ import tomllib
 import unittest
 
 import numpy as np
-from corpus import BASE, MANIFEST, METRICS, Engine, eligible, manifest, sha
+from corpus import BASE, MANIFEST, METRICS, Engine, eligible, manifest, sha, study_lock
 from fit import alerts, curves, cutoff, estimate, prepare
 from labels import CSV_SHA
 from validate import choose_line_limit, equal_penalty, split_folds
@@ -66,7 +66,7 @@ class CalibrationTests(unittest.TestCase):
     def test_summary_matches_policies_and_manifest(self):
         results = json.loads((BASE / "research/threshold-results.json").read_text())
         self.assertEqual(results["manifest_sha256"], sha(MANIFEST))
-        self.assertEqual(results["cargo_lock_sha256"], sha(BASE / "Cargo.lock"))
+        self.assertEqual(results["cargo_lock_sha256"], sha(study_lock()))
         self.assertEqual(
             sum(len(x["projects"]) for x in results["languages"].values()),
             len(manifest()),

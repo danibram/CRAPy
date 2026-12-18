@@ -2,7 +2,7 @@ import json
 import unittest
 
 import numpy as np
-from corpus import BASE, METRICS, Engine, sha
+from corpus import METRICS, Engine, sha, study_lock
 from human import LOCK, difficulty, files, match
 from weights import OUTPUT, evaluate, features, model
 
@@ -63,7 +63,7 @@ class HumanTests(unittest.TestCase):
     def test_report_and_sources(self):
         report = json.loads(OUTPUT.read_text())
         self.assertEqual(report["lock_sha256"], sha(LOCK))
-        self.assertEqual(report["cargo_lock_sha256"], sha(BASE / "Cargo.lock"))
+        self.assertEqual(report["cargo_lock_sha256"], sha(study_lock()))
         self.assertFalse(report["runtime_weights_changed"])
         with Engine() as engine:
             self.assertEqual(report["header"], engine.header)

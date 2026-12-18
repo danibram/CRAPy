@@ -3,7 +3,7 @@ import subprocess
 import unittest
 
 from check_v3 import GROUPS, losses
-from corpus import BASE, MANIFEST, METRICS, manifest, sha
+from corpus import BASE, MANIFEST, METRICS, manifest, sha, study_lock
 from language_profiles import LANGUAGES, PROFILE, REPORT, export
 from scales_v3 import OUTPUT, V2
 
@@ -14,7 +14,7 @@ class LanguageProfileTests(unittest.TestCase):
         report = json.loads(REPORT.read_text())
         self.assertEqual(
             report["inputs"],
-            {p.name: sha(p) for p in (PROFILE, OUTPUT, MANIFEST, BASE / "Cargo.lock")},
+            {p.name: sha(p) for p in (PROFILE, OUTPUT, MANIFEST, study_lock())},
         )
         self.assertEqual(
             set(report["projects"]),

@@ -6,7 +6,7 @@ from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 
 from confirmation import SOURCES, projects
-from corpus import BASE, MANIFEST, manifest, measure_project, sha
+from corpus import BASE, MANIFEST, manifest, measure_project, sha, study_lock
 from language_profiles import LANGUAGES, REPORT, save
 from review import OBSERVATIONS
 
@@ -72,7 +72,7 @@ def run():
     return {
         "inputs": {
             p.name: sha(p)
-            for p in (BASE / "Cargo.lock", MANIFEST, REPORT, SOURCES, OBSERVATIONS)
+            for p in (study_lock(), MANIFEST, REPORT, SOURCES, OBSERVATIONS)
         },
         "minimum_percent": MIN_PERCENT,
         "languages": measure(specs, old),

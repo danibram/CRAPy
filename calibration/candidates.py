@@ -3,7 +3,7 @@
 import json
 
 import numpy as np
-from corpus import BASE, METRICS, Engine, sha
+from corpus import BASE, METRICS, Engine, sha, study_lock
 from human import LOCK, comprehension, download, maintainability, priority
 from weights import RIDGE, model
 
@@ -180,7 +180,7 @@ def run():
     return {
         "ridge": RIDGE,
         "lock_sha256": sha(LOCK),
-        "cargo_lock_sha256": sha(BASE / "Cargo.lock"),
+        "cargo_lock_sha256": sha(study_lock()),
         "model": "uncapped seven plus one",
         "header": engine.header,
         "outcomes": results,

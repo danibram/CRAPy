@@ -315,7 +315,7 @@ dependencies = [
 
 [[package]]
 name = "crapy"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "big-code-analysis",
  "big-code-analysis-ast",
