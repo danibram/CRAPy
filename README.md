@@ -43,7 +43,9 @@ CRAPy checks complexity, parameters, length, nesting, boolean expressions and id
 
 ## Use in GitHub Actions
 
-Save this as `.github/workflows/crapy.yml`. Change `src` to the directory you want to check. Open a PR and CRAPy comments on the functions that need review. Push a fix and it posts a new report. [See the first comment](https://github.com/danibram/CRAPy/pull/4#issuecomment-7838256289) and [the passing check](https://github.com/danibram/CRAPy/pull/4#issuecomment-7838296341) on a Python example.
+Save this as `.github/workflows/crapy.yml`. Change `src` to the directory you want to check. Open a PR and CRAPy comments on the functions that need review. Push a fix and the next comment shows what changed. In [PR #2](https://github.com/danibram/CRAPy/pull/2), the [first check](https://github.com/danibram/CRAPy/pull/2#issuecomment-7838257669) flagged `discount`. After three test cases, the [bot reported](https://github.com/danibram/CRAPy/pull/2#issuecomment-7838296875) the improvement.
+
+> `discount` · CRAP **12 → 3** · Line coverage **0% → 100%**
 
 ```yaml
 name: CRAPy
@@ -59,7 +61,7 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - uses: danibram/CRAPy@action-v1.0.0
+      - uses: danibram/CRAPy@action-v1.1.0
         with:
           path: src
           comment: per-commit

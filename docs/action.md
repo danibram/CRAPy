@@ -4,13 +4,23 @@ Start with the [complete workflow](../README.md#use-in-github-actions). The acti
 
 ## Pull request comments
 
-The README uses `danibram/CRAPy@action-v1.0.0`, which runs CLI 0.2.1. The earlier `v0.2.1` tag supports checks only. For comments, give the job `contents: read` and `pull-requests: write`. GitHub provides the token.
+The README uses `danibram/CRAPy@action-v1.1.0`, which runs CLI 0.2.1. The earlier `v0.2.1` tag supports checks only. For comments, give the job `contents: read` and `pull-requests: write`. GitHub provides the token.
 
 - Set `comment: per-commit` to keep a report for each push, as in [the JavaScript demo](https://github.com/danibram/CRAPy/pull/2). Repeating the check on the same commit updates that report.
 - Set `comment: true` to update one report per source path as the PR changes.
 - Omit `comment` and the write permission to keep results in Checks.
 
 Comments run on same-repository `pull_request` events. Forks and Dependabot get checks only. The comment links to the commit and shows up to ten findings, warnings, errors or cycles and the first ten functions. Use the JSON output for the full list.
+
+## What changed since the previous check
+
+The second report links to the previous commit and shows changes in either direction. For example, [adding discount tests](https://github.com/danibram/CRAPy/pull/2#issuecomment-7838296875) brought CRAP from 12 to 3. [Grouping the address fields](https://github.com/danibram/CRAPy/pull/4#issuecomment-7838296341) reduced the parameter count from 6 to 4.
+
+The action compares CRAP, line coverage, cyclomatic complexity, parameter count and identical branches. It also compares warning counts and, when both scans include context, import cycle counts. Missing measurements appear as `n/a`. The current policy determines the verdict independently of these changes.
+
+The bot reads the last report it posted on the same PR for the same source path and comment mode. A hidden section of the comment stores measurements and hashed file and function identifiers for up to 100 functions, prioritizing those that need review or lack data. A rerun keeps the original comparison. The first run after upgrading from `action-v1.0.0` establishes a baseline.
+
+CRAPy matches functions by file and name. Moving a function within its file preserves the comparison. Renames, moves between files and ambiguous names skip it. The comment shows up to ten changed rows. Use the JSON report for a complete scan of the current revision.
 
 ## Inputs
 
@@ -26,7 +36,7 @@ Comments run on same-repository `pull_request` events. Forks and Dependabot get 
 Generate coverage before this step. Omit any inputs you don't need.
 
 ```yaml
-- uses: danibram/CRAPy@action-v1.0.0
+- uses: danibram/CRAPy@action-v1.1.0
   id: quality
   with:
     path: src

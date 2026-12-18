@@ -3,6 +3,7 @@
 import hashlib
 import json
 import os
+import re
 import subprocess
 from pathlib import Path
 from urllib.parse import quote
@@ -13,7 +14,104 @@ def code(text):
     return f"`{value}`"
 
 
-def render(report, source, repo, sha, run):
+METRICS = {
+    "crap": "CRAP",
+    "line_coverage": "Line coverage",
+    "cyclomatic": "Cyclomatic complexity",
+    "parameters": "Parameters",
+    "identical_branches": "Identical branches",
+}
+STATE = "<!-- crapy-metrics-v1 "
+
+
+def snapshot(report, source, sha):
+    entries = {}
+    for file in report.get("files", []):
+        path = file["path"] if source.is_dir() else os.path.relpath(source)
+        for f in file["functions"]:
+            key = hashlib.sha256(os.fsencode(path + "\0" + f["name"])).hexdigest()[:16]
+            entries[key] = None if key in entries else f
+    unique = [(k, f) for k, f in entries.items() if f is not None]
+    unique.sort(key=lambda pair: pair[1]["verdict"] == "continue")
+    data = {
+        "sha": sha,
+        "warnings": len(report.get("warnings", [])),
+        "cycles": len(report["modules"]["cycles"]) if "modules" in report else None,
+        "functions": {
+            key: [f.get(field) for field in METRICS] for key, f in unique[:100]
+        },
+    }
+    return data, {
+        key: (f["name"], [f.get(field) for field in METRICS]) for key, f in unique
+    }
+
+
+def read_state(body):
+    last = body.rsplit("\n", 1)[-1]
+    if not last.startswith(STATE) or not last.endswith(" -->"):
+        return None, None
+    try:
+        pair = json.loads(last[len(STATE) : -4])
+        if not isinstance(pair, list) or len(pair) != 2:
+            return None, None
+        for data in pair:
+            if data is None:
+                continue
+            if not re.fullmatch(r"[a-f0-9]{7,64}", data["sha"]):
+                return None, None
+            if not isinstance(data["warnings"], int) or not isinstance(
+                data["cycles"], (int, type(None))
+            ):
+                return None, None
+            for values in data["functions"].values():
+                if len(values) != len(METRICS) or not all(
+                    v is None or isinstance(v, (int, float)) for v in values
+                ):
+                    return None, None
+        return pair
+    except (ValueError, KeyError, TypeError, AttributeError):
+        return None, None
+
+
+def change(label, before, after):
+    def value(number):
+        if number is None:
+            return "n/a"
+        unit = "%" if label == "Line coverage" else ""
+        return f"{round(number, 2):g}{unit}"
+
+    old, new = value(before), value(after)
+    return f"{label} **{old} → {new}**" if old != new else ""
+
+
+def comparison(previous, current, names, repo):
+    if not previous or previous["sha"] == current["sha"]:
+        return []
+    changes = []
+    for key, old in previous["functions"].items():
+        if key not in names:
+            continue
+        new = names[key]
+        metrics = [
+            change(label, before, after)
+            for label, before, after in zip(METRICS.values(), old, new[1], strict=True)
+        ]
+        if any(metrics):
+            changes.append(
+                "- " + code(new[0]) + " · " + " · ".join(filter(None, metrics))
+            )
+    for field, label in (("warnings", "Warnings"), ("cycles", "Import cycles")):
+        old, new = previous[field], current[field]
+        if old is not None and new is not None and old != new:
+            changes.append("- " + change(label, old, new))
+    if not changes:
+        return []
+    sha = previous["sha"]
+    heading = f"### Changes since [{sha[:7]}]({repo}/commit/{sha})"
+    return [heading, "", *changes[:10], ""]
+
+
+def render(report, source, repo, sha, run, changes=()):
     def link(file, line):
         path = source / file if source.is_dir() else source
         name = os.path.relpath(path)
@@ -38,6 +136,7 @@ def render(report, source, repo, sha, run):
         f"[{sha[:7]}]({repo}/commit/{sha}) · [View check]({run}) · {code(verdict)}",
         "",
     ]
+    lines.extend(changes)
     notices = []
     for label, items in (("Review", findings), ("Warning", warnings)):
         for item in items[:10]:
@@ -97,7 +196,7 @@ def api(endpoint, *options, body=None):
     )
 
 
-def publish(pr, source, report, mode):
+def publish(pr, source, report, mode, *, refresh=False):
     slug = os.environ["GITHUB_REPOSITORY"]
     repo = f"{os.environ['GITHUB_SERVER_URL']}/{slug}"
     run = f"{repo}/actions/runs/{os.environ['GITHUB_RUN_ID']}"
@@ -113,16 +212,48 @@ def publish(pr, source, report, mode):
     scope = hashlib.sha256(os.fsencode(os.path.relpath(source))).hexdigest()[:16]
     key = sha if mode == "per-commit" else "latest"
     marker = f"<!-- crapy:{scope}:{key} -->"
-    body = marker + "\n" + render(report, source, repo, sha, run)
     endpoint = f"{root}/issues/{number}/comments"
     query = (
         '.[] | select(.user.login == "github-actions[bot]") | '
-        f'select(.body | startswith("{marker}")) | .id'
+        f'select(.body | startswith("<!-- crapy:{scope}:")) | [.id,.body] | @json'
     )
-    ids = api(endpoint, "--paginate", "--jq", query).splitlines()
-    if ids:
-        endpoint = f"{root}/issues/comments/{int(ids[0])}"
-    api(endpoint, "--method", "PATCH" if ids else "POST", "--input", "-", body=body)
+    comments = [
+        json.loads(line)
+        for line in api(endpoint, "--paginate", "--jq", query).splitlines()
+    ]
+    existing = next(
+        ((i, text) for i, text in comments if text.startswith(marker)), None
+    )
+    if refresh and not existing:
+        raise ValueError("No matching bot comment for this demo commit")
+    previous = None
+    if existing:
+        comment_id, text = existing
+        endpoint = f"{root}/issues/comments/{int(comment_id)}"
+        saved, baseline = read_state(text)
+        if saved:
+            previous = baseline if saved["sha"] == sha else saved
+        if refresh:
+            original = re.search(r"/actions/runs/([0-9]+)\)", text)
+            if original:
+                run = f"{repo}/actions/runs/{original[1]}"
+    if mode == "per-commit" and not previous:
+        for i, text in reversed(comments):
+            if existing and i >= existing[0]:
+                continue
+            if text.startswith(f"<!-- crapy:{scope}:latest "):
+                continue
+            previous, _ = read_state(text)
+            break
+    current, names = snapshot(report, source, sha)
+    changes = comparison(previous, current, names, repo)
+    body = marker + "\n" + render(report, source, repo, sha, run, changes)
+    state = json.dumps([current, previous], separators=(",", ":"))
+    if len(body) + len(state) < 65000:
+        body += f"\n\n{STATE}{state} -->"
+    api(
+        endpoint, "--method", "PATCH" if existing else "POST", "--input", "-", body=body
+    )
 
 
 if __name__ == "__main__":

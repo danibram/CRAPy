@@ -1,3 +1,4 @@
+import json
 import os
 import unittest
 from pathlib import Path
@@ -6,6 +7,12 @@ from unittest.mock import patch
 import comment
 
 
+@patch.dict(
+    os.environ,
+    GITHUB_REPOSITORY="org/repo",
+    GITHUB_SERVER_URL="https://github.com",
+    GITHUB_RUN_ID="1",
+)
 class CommentTests(unittest.TestCase):
     def setUp(self):
         self.pr = {"number": 7, "head": {"sha": "abc1234"}}
@@ -57,34 +64,126 @@ class CommentTests(unittest.TestCase):
         self.assertIn("Warning", body)
         self.assertIn("Import cycle", body)
 
-    @patch.dict(
-        os.environ,
-        GITHUB_REPOSITORY="org/repo",
-        GITHUB_SERVER_URL="https://github.com",
-        GITHUB_RUN_ID="1",
-    )
-    def test_comment_lifecycle(self):
-        for mode, replies, operation in [
-            ("true", ["newsha"], None),
-            ("true", ["abc1234", "", ""], "POST"),
-            ("true", ["abc1234", "81\n", ""], "PATCH"),
-            ("per-commit", ["", ""], "POST"),
-            ("per-commit", ["81\n", ""], "PATCH"),
-        ]:
-            with (
-                self.subTest(mode=mode, operation=operation),
-                patch.object(comment, "api", side_effect=replies) as api,
-            ):
-                comment.publish(self.pr, self.source, self.report, mode)
-                self.assertEqual(api.call_count, len(replies))
-                if not operation:
-                    self.assertNotIn("body", api.call_args.kwargs)
-                    continue
-                self.assertIn(operation, api.call_args.args)
-                if operation == "PATCH":
-                    self.assertTrue(
-                        api.call_args.args[0].endswith("issues/comments/81")
+    def report_for(self, risk, coverage, line=1):
+        function = {
+            "name": "discount",
+            "cyclomatic": 3,
+            "parameters": 2,
+            "line": line,
+            "crap": risk,
+            "line_coverage": coverage,
+            "identical_branches": 0,
+            "verdict": "review" if risk and risk > 10 else "continue",
+        }
+        return {
+            "files": [{"path": "price.js", "functions": [function]}],
+            "verdict": function["verdict"],
+            "summary": {"functions": 1},
+        }
+
+    def send(self, mode, sha, report, history, operation, refresh=False):
+        entries = "\n".join(
+            json.dumps([81 + i, body]) for i, body in enumerate(history)
+        )
+        replies = [entries, ""]
+        if mode == "true":
+            replies.insert(0, sha)
+        with patch.object(comment, "api", side_effect=replies) as api:
+            comment.publish(
+                {"number": 7, "head": {"sha": sha}},
+                self.source,
+                report,
+                mode,
+                refresh=refresh,
+            )
+            self.assertIn("github-actions[bot]", api.call_args_list[-2].args[-1])
+            self.assertIn(operation, api.call_args.args)
+            if operation == "PATCH":
+                self.assertIn("issues/comments/", api.call_args.args[0])
+            return api.call_args.kwargs["body"]
+
+    def test_comparison_survives_reruns_in_both_modes(self):
+        for mode in ("true", "per-commit"):
+            with self.subTest(mode=mode):
+                before = self.report_for(12, 0)
+                after = self.report_for(3, 100, 5)
+                first = self.send(mode, "aaaaaaa", before, [], "POST")
+                self.assertNotIn("Changes since", first)
+                second = self.send(
+                    mode,
+                    "bbbbbbb",
+                    after,
+                    [first],
+                    "PATCH" if mode == "true" else "POST",
+                )
+                self.assertIn("CRAP **12 → 3**", second)
+                self.assertIn("Line coverage **0% → 100%**", second)
+                self.assertIn("Changes since [aaaaaaa]", second)
+                history = [second] if mode == "true" else [first, second]
+                self.assertEqual(
+                    second, self.send(mode, "bbbbbbb", after, history, "PATCH")
+                )
+                if mode == "per-commit":
+                    self.assertEqual(
+                        first, self.send(mode, "aaaaaaa", before, history, "PATCH")
                     )
-                marker = api.call_args.kwargs["body"].splitlines()[0]
-                self.assertIn("abc1234" if mode == "per-commit" else "latest", marker)
-                self.assertIn("github-actions[bot]", api.call_args_list[-2].args[-1])
+                third = self.send(
+                    mode,
+                    "ccccccc",
+                    before,
+                    history,
+                    "PATCH" if mode == "true" else "POST",
+                )
+                self.assertIn("CRAP **3 → 12**", third)
+                self.assertIn("Changes since [bbbbbbb]", third)
+
+    def test_stale_commit_does_not_replace_latest(self):
+        with patch.object(comment, "api", return_value="newsha") as api:
+            comment.publish(self.pr, self.source, self.report, "true")
+            api.assert_called_once()
+            self.assertNotIn("body", api.call_args.kwargs)
+
+    def test_missing_data_is_distinct_from_zero(self):
+        first = self.send(
+            "per-commit", "aaaaaaa", self.report_for(None, None), [], "POST"
+        )
+        second = self.send(
+            "per-commit", "bbbbbbb", self.report_for(3, 100), [first], "POST"
+        )
+        self.assertIn("CRAP **n/a → 3**", second)
+        self.assertIn("Line coverage **n/a → 100%**", second)
+
+    def test_no_guess_for_unmatched_or_duplicate_names(self):
+        report = self.report_for(3, 100)
+        first = self.send("per-commit", "aaaaaaa", self.report_for(12, 0), [], "POST")
+        report["files"][0]["path"] = "other.js"
+        self.assertNotIn(
+            "Changes since", self.send("per-commit", "bbbbbbb", report, [first], "POST")
+        )
+        report["files"][0]["path"] = "price.js"
+        report["files"][0]["functions"] *= 2
+        self.assertNotIn(
+            "Changes since", self.send("per-commit", "bbbbbbb", report, [first], "POST")
+        )
+
+    def test_warning_and_cycle_counts(self):
+        prior = {"sha": "aaaaaaa", "warnings": 1, "cycles": 1, "functions": {}}
+        now = {"sha": "bbbbbbb", "warnings": 0, "cycles": 0, "functions": {}}
+        lines = comment.comparison(prior, now, {}, "repo")
+        self.assertIn("- Warnings **1 → 0**", lines)
+        self.assertIn("- Import cycles **1 → 0**", lines)
+
+    def test_existing_reports_and_invalid_history(self):
+        first = self.send("per-commit", "aaaaaaa", self.report, [], "POST")
+        legacy = first.split(comment.STATE)[0].strip()
+        refreshed = self.send(
+            "per-commit", "aaaaaaa", self.report, [legacy], "PATCH", refresh=True
+        )
+        self.assertEqual(first, refreshed)
+        invalid = legacy + "\n" + comment.STATE + "invalid -->"
+        self.assertNotIn(
+            "Changes since",
+            self.send("per-commit", "bbbbbbb", self.report, [invalid], "POST"),
+        )
+        with self.assertRaises(ValueError):
+            self.send("per-commit", "aaaaaaa", self.report, [], "POST", refresh=True)

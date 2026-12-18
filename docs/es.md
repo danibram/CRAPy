@@ -33,6 +33,8 @@ La puntuación de salud estructural va de 0 a 100. Una cifra alta indica una est
 
 ## Ejemplos en pull requests
 
+El segundo comentario compara las métricas con el anterior. En la [PR de JavaScript](https://github.com/danibram/CRAPy/pull/2#issuecomment-7838296875), la cobertura de `discount` subió del 0% al 100% y el índice CRAP bajó de 12 a 3. Si antes faltaban datos, el bot indica `n/a`, como en la [PR de Rust](https://github.com/danibram/CRAPy/pull/5#issuecomment-7838299088).
+
 En la [PR de Python](https://github.com/danibram/CRAPy/pull/4), el bot [detecta seis parámetros](https://github.com/danibram/CRAPy/pull/4#issuecomment-7838256289). El siguiente commit agrupa los campos de dirección y el bot [confirma que quedan cuatro](https://github.com/danibram/CRAPy/pull/4#issuecomment-7838296341). Las [seis PR de demostración](../README.md#live-pull-requests) conservan los dos comentarios y enlazan el cambio que resolvió cada aviso.
 
 ## Analizar tu proyecto
