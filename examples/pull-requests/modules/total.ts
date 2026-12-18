@@ -1,6 +1,6 @@
 import { tax } from "./tax";
 
-export const TAX_RATE = 0.2;
+export { TAX_RATE } from "./rates";
 
 export function total(cents: number): number {
   return cents + tax(cents);
