@@ -8,7 +8,16 @@ CRAPy is a Rust CLI and library that tells you **which functions need review, wh
 
 ## Run it
 
-Download the archive for your machine from the [latest GitHub release](https://github.com/danibram/CRAPy/releases/latest). Extract it and put `crapy` or `crapy.exe` on your `PATH`. Prebuilt binaries need no Rust installation. See [installation and checksum verification](docs/releases.md) for copyable commands.
+On macOS or Linux, the [installer](install.sh) downloads the matching GitHub release, verifies its SHA-256 checksum and installs the executable in `~/.local/bin`. You can run CRAPy without Rust.
+
+```sh
+curl -fsSLo install-crapy.sh https://raw.githubusercontent.com/danibram/CRAPy/main/install.sh
+sh install-crapy.sh
+export PATH="$HOME/.local/bin:$PATH"
+crapy --version
+```
+
+For Windows or manual installation, download the archive for your machine from the [latest GitHub release](https://github.com/danibram/CRAPy/releases/latest). Extract it and put `crapy` or `crapy.exe` on your `PATH`. See [installation and checksum verification](docs/releases.md) for PowerShell commands and version pinning.
 
 | System | Archive ending |
 | --- | --- |
@@ -53,6 +62,21 @@ examples/review/shipping.ts:2 shippingCost  identical_branches 1.00 (max 0)
 ```
 
 Suppose express shipping should cost a flat 10. The [revised function](examples/review/shipping-fixed.ts) returns that amount before calculating the standard rate. Try it with `crapy examples/review/shipping-fixed.ts --functions`. The verdict changes to `continue`. Tests still need to establish that 10 is the right price.
+
+## Live pull requests
+
+These six drafts stay open as working examples. Each PR includes the before and after reports, a diff and commands to reproduce the result. The [GitHub Actions check](.github/workflows/demo.yml) returns the CLI exit code. The three red checks are intentional.
+
+| Pull request | What changes | Result |
+| --- | --- | --- |
+| [#1 · TypeScript](https://github.com/danibram/CRAPy/pull/1) | Fix identical shipping branches and raise structural health from 64.68 to 76.13 | `continue` |
+| [#2 · JavaScript](https://github.com/danibram/CRAPy/pull/2) | Lose coverage without editing the function. CRAP rises from 3 to 12 against a cap of 10 | `review` |
+| [#3 · Go](https://github.com/danibram/CRAPy/pull/3) | Add free shipping and cross an advisory complexity limit | `continue` with a warning |
+| [#4 · Python](https://github.com/danibram/CRAPy/pull/4) | Pass six arguments to a function with a five-parameter limit | `review` |
+| [#5 · Rust](https://github.com/danibram/CRAPy/pull/5) | Add a function missing from the required coverage report | `unverified` |
+| [#6 · TypeScript](https://github.com/danibram/CRAPy/pull/6) | Move a shared tax rate and introduce a circular import | `continue` with a cycle in `--context` |
+
+The [example runner](examples/pull-requests/README.md) scans one snapshot at a time. The PR descriptions compare two separate scans.
 
 ## Check your project
 

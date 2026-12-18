@@ -4,42 +4,18 @@ Choose your platform on the [releases page](https://github.com/danibram/CRAPy/re
 
 ## macOS and Linux
 
-The following commands use curl, tar and the SHA-256 utility supplied with macOS or most Linux distributions. Linux binaries target glibc. For Alpine Linux, use the [source build](../README.md#build-from-source-and-try-the-examples).
+The [installer](../install.sh) uses curl, tar and the system SHA-256 utility. Linux binaries target glibc. For Alpine Linux, use the [source build](../README.md#build-from-source-and-try-the-examples).
 
 ```sh
-(
-  set -eu
-  case "$(uname -s)-$(uname -m)" in
-    Darwin-arm64)  target=aarch64-apple-darwin ;;
-    Darwin-x86_64) target=x86_64-apple-darwin ;;
-    Linux-x86_64)  target=x86_64-unknown-linux-gnu ;;
-    Linux-aarch64) target=aarch64-unknown-linux-gnu ;;
-    *) echo "No binary for this platform" >&2; exit 1 ;;
-  esac
-  version=v0.2.0
-  file="crapy-$version-$target.tar.gz"
-  url="https://github.com/danibram/CRAPy/releases/download/$version"
-  tmp=$(mktemp -d)
-  trap 'rm -rf "$tmp"' EXIT
-  cd "$tmp"
-  curl -fsSLO "$url/$file"
-  curl -fsSLO "$url/SHA256SUMS"
-  awk -v file="$file" '$2 == file { print }' SHA256SUMS > selected
-  test -s selected
-  if [ "$(uname -s)" = Darwin ]; then
-    shasum -a 256 -c selected
-  else
-    sha256sum -c selected
-  fi
-  tar -xzf "$file" crapy
-  mkdir -p "$HOME/.local/bin"
-  install -m 755 crapy "$HOME/.local/bin/crapy"
-)
+curl -fsSLo install-crapy.sh https://raw.githubusercontent.com/danibram/CRAPy/main/install.sh
+sh install-crapy.sh
 export PATH="$HOME/.local/bin:$PATH"
 crapy --version
 ```
 
-Add the `export` line to your shell profile to keep the command available in new terminals.
+Add the `export` line to your shell profile for new terminals. To pin the binary version and choose a different installation directory, run `CRAPY_BIN_DIR="$HOME/bin" sh install-crapy.sh v0.2.0`. The installer replaces any existing `crapy` in the selected directory. For CI, pin the installer URL to a reviewed commit as well.
+
+For a manual check, download the matching archive and `SHA256SUMS` from the same release. Compare the digest printed by `shasum -a 256 <archive>` on macOS or `sha256sum <archive>` on Linux with the entry for that filename.
 
 ## Windows x64
 
@@ -54,8 +30,12 @@ $dir = Join-Path $env:LOCALAPPDATA 'CRAPy'
 New-Item -ItemType Directory -Force $dir | Out-Null
 $zip = Join-Path $dir $file
 Invoke-WebRequest "$url/$file" -OutFile $zip
-$sums = (Invoke-RestMethod "$url/SHA256SUMS") -split "`n"
-$expected = ($sums | Where-Object { $_.Trim().EndsWith("  $file") }) -split '\s+'
+$manifest = Join-Path $dir 'SHA256SUMS'
+Invoke-WebRequest "$url/SHA256SUMS" -OutFile $manifest
+$sums = Get-Content $manifest
+$entries = @($sums | Where-Object { $_.Trim().EndsWith("  $file") })
+if ($entries.Count -ne 1) { throw 'Missing or duplicate checksum' }
+$expected = $entries[0] -split '\s+'
 if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne $expected[0]) { throw 'Checksum mismatch' }
 Expand-Archive $zip -DestinationPath $dir -Force
 $env:Path = "$dir;$env:Path"

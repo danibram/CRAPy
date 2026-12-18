@@ -35,6 +35,10 @@ Ejecuta `crapy examples/review/shipping.ts --explain`. En la [línea 2](../examp
 
 La puntuación de salud estructural va de 0 a 100. Una cifra alta indica una estructura más sencilla según el modelo. El veredicto depende de los límites que hayas configurado. Una función puede tener buena puntuación y superar uno de esos límites.
 
+## Ejemplos en pull requests
+
+Los [seis PR de demostración](../README.md#live-pull-requests) muestran el cambio, los informes de ambas versiones y el resultado en GitHub Actions. Tres comprobaciones fallan a propósito. Puedes ver qué ocurre al [perder cobertura en JavaScript](https://github.com/danibram/CRAPy/pull/2), [superar el límite de parámetros en Python](https://github.com/danibram/CRAPy/pull/4) o [añadir una función de Rust sin datos de cobertura](https://github.com/danibram/CRAPy/pull/5).
+
 ## Analizar tu proyecto
 
 Desde tu proyecto, cambia `src` por la ruta que quieras analizar. Si omites la ruta, se analiza el directorio actual. Las pruebas que estén dentro de esa ruta también cuentan.
