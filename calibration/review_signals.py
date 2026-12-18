@@ -6,7 +6,7 @@ from collections import Counter, defaultdict
 
 import numpy as np
 from check_v3 import losses
-from corpus import BASE, MANIFEST, Engine, manifest, sha
+from corpus import BASE, MANIFEST, Engine, manifest, sha, study_lock
 from language_profiles import LANGUAGES, PROFILE, save
 from review import DRAWS, OBSERVATIONS, SEED, choose, rules, summarize, uncertainty
 from review_data import (
@@ -201,7 +201,7 @@ def study(data, measurements):
     if (
         measurements["observations_sha256"] != sha(OBSERVATIONS)
         or measurements["columns"] != ["comment", "reviewer_group", *EXTRA]
-        or data["cargo_lock_sha256"] != sha(BASE / "Cargo.lock")
+        or data["cargo_lock_sha256"] != sha(study_lock())
     ):
         raise ValueError("Rebuild review signals")
     groups = defaultdict(list)

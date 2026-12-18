@@ -5,7 +5,7 @@ import json
 
 import numpy as np
 from check_v3 import GROUPS, losses
-from corpus import BASE, METRICS, Engine, sha
+from corpus import BASE, METRICS, Engine, sha, study_lock
 from human import LOCK, comprehension, download, maintainability, priority
 from scales_v3 import OUTPUT as V3
 from scales_v3 import V2
@@ -170,7 +170,7 @@ def study(data, scope, language):
 def inputs():
     return {
         p.name: sha(p)
-        for p in (LOCK, BASE / "calibration/mlcq-lock.tsv", V2, V3, BASE / "Cargo.lock")
+        for p in (LOCK, BASE / "calibration/mlcq-lock.tsv", V2, V3, study_lock())
     }
 
 

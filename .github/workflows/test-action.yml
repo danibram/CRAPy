@@ -1,0 +1,41 @@
+name: Test the published GitHub Action
+
+on: workflow_dispatch
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    strategy:
+      matrix:
+        os: [ubuntu-24.04, macos-15]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check the documented coverage example
+        id: coverage
+        uses: danibram/CRAPy@v0.2.1
+        with:
+          path: examples/mixed/hello.ts
+          coverage: examples/coverage.info
+      - name: Report a review without blocking
+        id: advisory
+        uses: danibram/CRAPy@v0.2.1
+        with:
+          path: examples/review
+          fail-on-review: false
+      - name: Verify the two reports
+        env:
+          PASS_VERDICT: ${{ steps.coverage.outputs.verdict }}
+          PASS_REPORT: ${{ steps.coverage.outputs.report }}
+          REVIEW_VERDICT: ${{ steps.advisory.outputs.verdict }}
+          REVIEW_REPORT: ${{ steps.advisory.outputs.report }}
+        run: |
+          test "$PASS_VERDICT" = continue
+          test "$REVIEW_VERDICT" = review
+          jq -e '.files[0].functions[0].crap == 2' "$PASS_REPORT"
+          jq -e '.findings[0].metric == "identical_branches"' "$REVIEW_REPORT"

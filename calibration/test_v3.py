@@ -6,7 +6,7 @@ from pathlib import Path
 from statistics import median
 
 from check_v3 import GROUPS, RESULT, losses
-from corpus import BASE, MANIFEST, METRICS, manifest, sha
+from corpus import BASE, MANIFEST, METRICS, manifest, sha, study_lock
 from scales_v3 import OUTPUT, V2
 
 
@@ -20,7 +20,7 @@ class DimensionTests(unittest.TestCase):
         self.assertEqual(report["model"], profile["id"])
         self.assertEqual(profile["v2_sha256"], sha(V2))
         self.assertEqual(profile["reference_sha256"], sha(path))
-        self.assertEqual(reference["lock_sha256"], sha(BASE / "Cargo.lock"))
+        self.assertEqual(reference["lock_sha256"], sha(study_lock()))
         self.assertEqual(reference["manifest_sha256"], sha(MANIFEST))
         self.assertEqual(
             set(reference["training"]),

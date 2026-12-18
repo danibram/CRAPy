@@ -8,7 +8,7 @@ from collections import Counter, defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from urllib.parse import quote
 
-from corpus import BASE, GENERATED, MAX_FILE, Engine, sha
+from corpus import BASE, GENERATED, MAX_FILE, Engine, sha, study_lock
 
 ROOT = BASE / "target/reviews"
 REVISION = "b8dc67df93e7c11f6f20c84129db7232eb1ec253"
@@ -309,7 +309,7 @@ def collect():
         "revision": REVISION,
         "tables": TABLES,
         "lock_sha256": sha(LOCK),
-        "cargo_lock_sha256": sha(BASE / "Cargo.lock"),
+        "cargo_lock_sha256": sha(study_lock()),
         "header": engine.header,
         "candidates": len(rows),
         "sources": len(groups),

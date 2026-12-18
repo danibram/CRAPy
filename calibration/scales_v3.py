@@ -5,7 +5,7 @@ from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from statistics import median
 
-from corpus import BASE, MANIFEST, METRICS, manifest, measure_project, sha
+from corpus import BASE, MANIFEST, METRICS, manifest, measure_project, sha, study_lock
 from fit import curves, cutoff, prepare
 
 OUTPUT = BASE / "profiles/models-v3.json"
@@ -50,7 +50,7 @@ def build():
         "training": counts,
         "p90": reference,
         "manifest_sha256": sha(MANIFEST),
-        "lock_sha256": sha(BASE / "Cargo.lock"),
+        "lock_sha256": sha(study_lock()),
     }
     path = BASE / "research/v3-scales.json"
     path.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n")

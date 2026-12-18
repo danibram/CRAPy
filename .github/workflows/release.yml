@@ -2,6 +2,11 @@ name: Release
 
 on:
   workflow_dispatch:
+    inputs:
+      check_only:
+        description: Check the package and trusted publisher without releasing
+        type: boolean
+        default: true
   push:
     tags: ['v*']
 
@@ -24,6 +29,7 @@ jobs:
       - id: version
         env:
           GH_TOKEN: ${{ github.token }}
+          CHECK_ONLY: ${{ inputs.check_only }}
         run: |
           set -euo pipefail
           tag=$(python3 -c 'import tomllib; print("v" + tomllib.load(open("Cargo.toml", "rb"))["package"]["version"])')
@@ -33,14 +39,33 @@ jobs:
           else
             [[ "$GITHUB_REF" == "refs/tags/$tag" ]]
           fi
-          if gh release view "$tag" >/dev/null 2>&1; then
+          if [[ "$CHECK_ONLY" != true ]] && gh release view "$tag" >/dev/null 2>&1; then
             echo "::error::Release $tag already exists"
             exit 1
           fi
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
 
+  package:
+    needs: version
+    name: Verify the crates.io package
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Test the files that Cargo will upload
+        env:
+          TAG: ${{ needs.version.outputs.tag }}
+        run: |
+          set -euo pipefail
+          cargo package --locked --registry crates-io
+          cargo test --locked --target-dir "$PWD/target" --manifest-path "target/package/crapy-${TAG#v}/Cargo.toml"
+          cargo publish --locked --registry crates-io --dry-run
+
   build:
     needs: version
+    if: github.event_name == 'push' || !inputs.check_only
     name: Build ${{ matrix.target }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
@@ -64,7 +89,7 @@ jobs:
         run: |
           set -euo pipefail
           rustc -vV | grep -Fx 'host: ${{ matrix.target }}'
-          cargo build --locked --release --bin crapy
+          cargo build --locked --release --bins
       - name: Test release
         if: matrix.target == 'x86_64-unknown-linux-gnu'
         run: cargo test --locked --release
@@ -72,19 +97,23 @@ jobs:
         if: runner.os != 'Windows'
         run: |
           mkdir dist verify
-          tar -czf "dist/$ARCHIVE.tar.gz" LICENSE -C target/release crapy
+          tar -czf "dist/$ARCHIVE.tar.gz" LICENSE -C target/release crapy cargo-crapy
           tar -xzf "dist/$ARCHIVE.tar.gz" -C verify
           ./verify/crapy --version
           ./verify/crapy examples/mixed --functions
+          PATH="$PWD/verify:$PATH" cargo crapy examples/mixed --functions
       - name: Package Windows binary
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
           New-Item -ItemType Directory dist
-          Compress-Archive -Path target/release/crapy.exe, LICENSE -DestinationPath "dist/$env:ARCHIVE.zip"
+          Compress-Archive -Path target/release/crapy.exe, target/release/cargo-crapy.exe, LICENSE -DestinationPath "dist/$env:ARCHIVE.zip"
           Expand-Archive "dist/$env:ARCHIVE.zip" verify
           ./verify/crapy.exe --version
           ./verify/crapy.exe examples/mixed --functions
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $env:Path = "$PWD\verify;$env:Path"
+          cargo crapy examples/mixed --functions
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ matrix.target }}
@@ -92,8 +121,39 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  check-publisher:
+    if: github.event_name == 'workflow_dispatch' && inputs.check_only
+    needs: version
+    name: Verify trusted publishing without uploading
+    runs-on: ubuntu-24.04
+    environment: crates-io
+    permissions:
+      id-token: write
+    steps:
+      - uses: rust-lang/crates-io-auth-action@3268eb413133e2960fa4ae0e963ca76380c54cd9 # v1.0.6
+
+  publish-crate:
+    needs: [package, build]
+    name: Publish to crates.io
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: crates-io
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: rust-lang/crates-io-auth-action@3268eb413133e2960fa4ae0e963ca76380c54cd9 # v1.0.6
+        id: auth
+      - run: cargo publish --locked --registry crates-io
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
+
   publish:
-    needs: [version, build]
+    needs: [version, build, publish-crate]
+    name: Publish GitHub release
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -115,4 +175,4 @@ jobs:
           gh release create "$TAG" "${files[@]}" SHA256SUMS \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --title "CRAPy $TAG" --generate-notes \
-            --notes "Download the archive for your platform and verify it against SHA256SUMS. Extract the executable and run \`crapy --version\`. See the [installation guide](https://github.com/$GITHUB_REPOSITORY#run-it) for details."
+            --notes "Install with \`cargo install crapy --locked --version ${TAG#v}\` or download the archive for your platform and verify it against SHA256SUMS. See the [installation guide](https://github.com/$GITHUB_REPOSITORY#run-it)."
