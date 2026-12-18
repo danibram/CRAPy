@@ -8,6 +8,10 @@ CRAPy analiza un archivo o directorio y señala qué funciones necesitan revisi�
 
 ## Instalar y probar
 
+Para instalar sin Rust, descarga el archivo de la [última versión](https://github.com/danibram/CRAPy/releases/latest) para tu sistema y arquitectura. Comprueba la suma SHA-256, extrae el ejecutable y cópialo a una carpeta del `PATH`. La [guía de instalación](releases.md) incluye comandos para macOS, Linux y Windows. Prueba `crapy --version` y luego `crapy src --functions` en tu proyecto.
+
+### Compilar desde el código fuente
+
 Necesitas [Rust con rustup](https://rustup.rs/) y un compilador de C y C++. El repositorio fija Rust 1.94.0. En macOS puedes usar las herramientas de línea de comandos de Xcode. En Ubuntu puedes instalar `build-essential`.
 
 ```sh

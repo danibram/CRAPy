@@ -1,0 +1,118 @@
+name: Release
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  version:
+    runs-on: ubuntu-24.04
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag=$(python3 -c 'import tomllib; print("v" + tomllib.load(open("Cargo.toml", "rb"))["package"]["version"])')
+          [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            [[ "$GITHUB_REF" == refs/heads/main ]]
+          else
+            [[ "$GITHUB_REF" == "refs/tags/$tag" ]]
+          fi
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "::error::Release $tag already exists"
+            exit 1
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: version
+    name: Build ${{ matrix.target }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {runner: ubuntu-22.04, target: x86_64-unknown-linux-gnu}
+          - {runner: ubuntu-22.04-arm, target: aarch64-unknown-linux-gnu}
+          - {runner: macos-15-intel, target: x86_64-apple-darwin}
+          - {runner: macos-15, target: aarch64-apple-darwin}
+          - {runner: windows-2022, target: x86_64-pc-windows-msvc}
+    env:
+      ARCHIVE: crapy-${{ needs.version.outputs.tag }}-${{ matrix.target }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build native CLI
+        shell: bash
+        run: |
+          set -euo pipefail
+          rustc -vV | grep -Fx 'host: ${{ matrix.target }}'
+          cargo build --locked --release --bin crapy
+      - name: Test release
+        if: matrix.target == 'x86_64-unknown-linux-gnu'
+        run: cargo test --locked --release
+      - name: Package Unix binary
+        if: runner.os != 'Windows'
+        run: |
+          mkdir dist verify
+          tar -czf "dist/$ARCHIVE.tar.gz" LICENSE -C target/release crapy
+          tar -xzf "dist/$ARCHIVE.tar.gz" -C verify
+          ./verify/crapy --version
+          ./verify/crapy examples/mixed --functions
+      - name: Package Windows binary
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory dist
+          Compress-Archive -Path target/release/crapy.exe, LICENSE -DestinationPath "dist/$env:ARCHIVE.zip"
+          Expand-Archive "dist/$env:ARCHIVE.zip" verify
+          ./verify/crapy.exe --version
+          ./verify/crapy.exe examples/mixed --functions
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ matrix.target }}
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    needs: [version, build]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Publish binaries and checksums
+        working-directory: dist
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.version.outputs.tag }}
+        run: |
+          set -euo pipefail
+          files=(crapy-"$TAG"-*.tar.gz crapy-"$TAG"-*.zip)
+          [[ ${#files[@]} == 5 ]]
+          sha256sum "${files[@]}" > SHA256SUMS
+          gh release create "$TAG" "${files[@]}" SHA256SUMS \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "CRAPy $TAG" --generate-notes \
+            --notes "Download the archive for your platform and verify it against SHA256SUMS. Extract the executable and run \`crapy --version\`. See the [installation guide](https://github.com/$GITHUB_REPOSITORY#run-it) for details."

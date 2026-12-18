@@ -30,7 +30,7 @@ The seven structural rules still apply. The CRAP cap requires coverage for every
 
 | In crap4ts | In CRAPy |
 | --- | --- |
-| `bunx @danibram/crap4ts` or `npx` | Install the `crapy` binary with Cargo. Node and Bun are unnecessary for analysis. |
+| `bunx @danibram/crap4ts` or `npx` | Install a [release binary](releases.md) or build with Cargo. Node and Bun are unnecessary for analysis. |
 | `crap.config.json` or the `crap` field in `package.json` | Pass a TOML file with `--config`. No automatic conversion or config discovery. |
 | `--threshold` | Inspect CRAP in the JSON report. The optional [warning limits](reference.md#try-a-limit-without-changing-the-verdict) apply to structural metrics. |
 | `--fail-on 50` | Set `max_crap = 50` in TOML. Check the other limits too. |

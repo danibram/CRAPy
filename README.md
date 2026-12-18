@@ -8,6 +8,23 @@ CRAPy is a Rust CLI and library that tells you **which functions need review, wh
 
 ## Run it
 
+Download the archive for your machine from the [latest GitHub release](https://github.com/danibram/CRAPy/releases/latest). Extract it and put `crapy` or `crapy.exe` on your `PATH`. Prebuilt binaries need no Rust installation. See [installation and checksum verification](docs/releases.md) for copyable commands.
+
+| System | Archive ending |
+| --- | --- |
+| macOS, Apple silicon | `aarch64-apple-darwin.tar.gz` |
+| macOS, Intel | `x86_64-apple-darwin.tar.gz` |
+| Linux, x86-64 | `x86_64-unknown-linux-gnu.tar.gz` |
+| Linux, ARM64 | `aarch64-unknown-linux-gnu.tar.gz` |
+| Windows, x64 | `x86_64-pc-windows-msvc.zip` |
+
+```sh
+crapy --version
+crapy src --functions
+```
+
+### Build from source and try the examples
+
 Install [Rust with rustup](https://rustup.rs/) and a C/C++ compiler for the Tree-sitter grammars. The checkout pins Rust 1.94.0. On macOS, the Xcode Command Line Tools provide the compilers. On Ubuntu, install `build-essential`.
 
 ```sh
