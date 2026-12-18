@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       check_only:
-        description: Test the packaged crate without publishing or building release archives
+        description: Check the package and trusted publisher without releasing
         type: boolean
         default: true
   push:
@@ -117,6 +117,17 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  check-publisher:
+    if: github.event_name == 'workflow_dispatch' && inputs.check_only
+    needs: version
+    name: Verify trusted publishing without uploading
+    runs-on: ubuntu-24.04
+    environment: crates-io
+    permissions:
+      id-token: write
+    steps:
+      - uses: rust-lang/crates-io-auth-action@3268eb413133e2960fa4ae0e963ca76380c54cd9 # v1.0.6
+
   publish-crate:
     needs: [package, build]
     name: Publish to crates.io
@@ -160,4 +171,4 @@ jobs:
           gh release create "$TAG" "${files[@]}" SHA256SUMS \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --title "CRAPy $TAG" --generate-notes \
-            --notes "Download the archive for your platform and verify it against SHA256SUMS. Extract the executable and run \`crapy --version\`. See the [installation guide](https://github.com/$GITHUB_REPOSITORY#run-it) for details."
+            --notes "Install with \`cargo install crapy --locked --version ${TAG#v}\` or download the archive for your platform and verify it against SHA256SUMS. See the [installation guide](https://github.com/$GITHUB_REPOSITORY#run-it)."
