@@ -10,6 +10,12 @@ inputs:
   coverage:
     description: One coverage report path per line
     default: ''
+  context:
+    description: Include duplicate functions and JavaScript or TypeScript import cycles
+    default: 'false'
+  comment:
+    description: Set to true to update one PR comment or per-commit to keep a history
+    default: 'false'
   fail-on-review:
     description: Fail on review findings. Incomplete checks always fail.
     default: 'true'
@@ -30,6 +36,8 @@ runs:
         INPUT_PATH: ${{ inputs.path }}
         INPUT_CONFIG: ${{ inputs.config }}
         INPUT_COVERAGE: ${{ inputs.coverage }}
+        INPUT_CONTEXT: ${{ inputs.context }}
+        INPUT_COMMENT: ${{ inputs.comment }}
         INPUT_FAIL_ON_REVIEW: ${{ inputs.fail-on-review }}
       run: |
         set -euo pipefail
@@ -38,3 +46,16 @@ runs:
         CRAPY_BIN_DIR=$(mktemp -d "$RUNNER_TEMP/crapy.XXXXXXXX")
         sh "$GITHUB_ACTION_PATH/install.sh" "$version"
         python3 -I "$GITHUB_ACTION_PATH/.github/scripts/check.py"
+    - name: Post the CRAPy report on the pull request
+      if: >-
+        ${{ !cancelled() && steps.check.outputs.report != '' &&
+            inputs.comment != 'false' && github.event_name == 'pull_request' &&
+            github.event.pull_request.head.repo.full_name == github.repository &&
+            github.actor != 'dependabot[bot]' }}
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        INPUT_COMMENT: ${{ inputs.comment }}
+        INPUT_PATH: ${{ inputs.path }}
+        REPORT: ${{ steps.check.outputs.report }}
+      run: python3 -I "$GITHUB_ACTION_PATH/.github/scripts/comment.py"

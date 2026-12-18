@@ -9,6 +9,7 @@ on:
 
 permissions:
   contents: read
+  pull-requests: write
 
 jobs:
   analyze:
@@ -20,9 +21,15 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: cargo build --locked --bin crapy
-      - name: Report the actual CLI verdict
+      - name: Choose the example
+        id: example
         env:
           BRANCH: ${{ github.head_ref }}
-          CRAPY_BIN: target/debug/crapy
-        run: python3 .github/scripts/demo.py "${BRANCH#codex/demo-}"
+        run: python3 -I .github/scripts/demo.py "${BRANCH#codex/demo-}" --inputs >> "$GITHUB_OUTPUT"
+      - uses: danibram/CRAPy@action-v1.0.0
+        with:
+          path: ${{ steps.example.outputs.path }}
+          coverage: ${{ steps.example.outputs.coverage }}
+          config: ${{ steps.example.outputs.config }}
+          context: ${{ steps.example.outputs.context }}
+          comment: per-commit

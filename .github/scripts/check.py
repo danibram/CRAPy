@@ -18,6 +18,17 @@ def check():
     source = Path(os.environ["INPUT_PATH"]).absolute()
     folder = Path(os.environ["CRAPY_BIN_DIR"])
     command = [folder / "crapy", source, "--json"]
+    context = os.environ.get("INPUT_CONTEXT", "false").lower()
+    if context not in {"true", "false"}:
+        raise ValueError("context must be true or false")
+    if os.environ.get("INPUT_COMMENT", "false").lower() not in {
+        "true",
+        "false",
+        "per-commit",
+    }:
+        raise ValueError("comment must be true, false or per-commit")
+    if context == "true":
+        command.append("--context")
     if config := os.environ["INPUT_CONFIG"]:
         command.extend(["--config", Path(config).absolute()])
     for path in os.environ["INPUT_COVERAGE"].splitlines():
