@@ -1,6 +1,6 @@
 # Install CRAPy from a release
 
-Choose your platform on the [releases page](https://github.com/danibram/CRAPy/releases). Each archive contains the CLI and the MIT license. The executables have no publisher signature. The SHA-256 checks below compare the download with the checksum file from the same release.
+Choose your platform on the [releases page](https://github.com/danibram/CRAPy/releases). Each archive contains `crapy`, `cargo-crapy` and the MIT license. The prebuilt executables run without Rust. You can run `cargo-crapy` directly. The `cargo crapy` spelling requires Cargo. The executables have no publisher signature. The SHA-256 checks below compare the download with the checksum file from the same release.
 
 ## Cargo
 
@@ -23,7 +23,7 @@ For a manual check, download the matching archive and `SHA256SUMS` from the same
 
 ## Windows x64
 
-Run this in PowerShell. It verifies the archive, installs the executable in your user directory and updates the current session's path.
+Run this in PowerShell. It verifies the archive, installs both executables in your user directory and updates the current session's path.
 
 ```powershell
 $ErrorActionPreference = 'Stop'
@@ -56,6 +56,6 @@ The [release workflow](../.github/workflows/release.yml) reads the version from 
 2. To publish, run it again with `check_only` cleared, or push a matching `vMAJOR.MINOR.PATCH` tag. Use one trigger per release.
 3. Check the [crate](https://crates.io/crates/crapy) and the [GitHub assets](https://github.com/danibram/CRAPy/releases). Verify both commands using a fresh install.
 
-The workflow builds five native archives and runs the packaged executables on each platform. After the builds and package tests pass, GitHub exchanges its identity for a temporary publishing credential through the [official Rust action](https://github.com/rust-lang/crates-io-auth-action). The [trusted publisher](https://crates.io/crates/crapy/settings) must match `danibram/CRAPy`, `release.yml` and the `crates-io` environment. No long-lived Cargo token is stored in the repository.
+The workflow builds five native archives and runs the packaged executables on each platform. It also tests the shell installer or the PowerShell instructions with local fixtures and saves an installation log for each platform as a separate workflow artifact. After the builds and package tests pass, GitHub exchanges its identity for a temporary publishing credential through the [official Rust action](https://github.com/rust-lang/crates-io-auth-action). The [trusted publisher](https://crates.io/crates/crapy/settings) must match `danibram/CRAPy`, `release.yml` and the `crates-io` environment. No long-lived Cargo token is stored in the repository.
 
 After publishing to crates.io, the workflow uploads the binaries and `SHA256SUMS` to GitHub Releases. If that last job fails, rerun only the failed jobs. Cargo versions cannot be overwritten.
