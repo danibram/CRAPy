@@ -253,6 +253,7 @@ fn explain_function(root: &Path, args: &Value) -> Result<Value, String> {
     let file = &report.files[0];
     let (function, alternatives) = innermost(file, line)?;
     let violations = violations_of(&report, function)?;
+    let ambiguous = is_ambiguous(function, &alternatives);
     let serialized = serde_json::to_value(function).map_err(|e| e.to_string())?;
     let lost = serde_json::to_value(&function.health_points_lost).map_err(|e| e.to_string())?;
     Ok(json!({
@@ -263,7 +264,14 @@ fn explain_function(root: &Path, args: &Value) -> Result<Value, String> {
         "points_lost": lost,
         "violations": violations,
         "alternatives": alternatives,
+        "ambiguous": ambiguous,
     }))
+}
+
+/// True when another tied function has the same name and the same first and last line.
+fn is_ambiguous(function: &crapy::Function, alternatives: &[Value]) -> bool {
+    let twin = json!({"name": function.name, "line": function.line, "end": function.end});
+    alternatives.contains(&twin)
 }
 
 fn call_tool(root: &Path, params: Option<&Value>) -> Result<Value, String> {
@@ -413,6 +421,20 @@ mod tests {
         assert_eq!(out["violations"][0]["rule"], "identical_branches");
         let (_dir, root) = temp_source(&inner_bad);
         assert_eq!(explain(&root, 1)["violations"], json!([]));
+    }
+
+    #[test]
+    fn ambiguous_only_when_same_name_and_same_lines() {
+        let same = "export function f(b: boolean) { function f(c: boolean) { return c; } return f(b); }\n";
+        let (_dir, root) = temp_source(same);
+        assert_eq!(explain(&root, 1)["ambiguous"], json!(true));
+        let other = "export function f(b: boolean) { const g = (c: boolean) => c; return g(b); }\n";
+        let (_dir, root) = temp_source(other);
+        let out = explain(&root, 1);
+        assert_eq!(out["ambiguous"], json!(false));
+        let nested = "export function f(a: number): number {\n  function f(b: number): number {\n    return b;\n  }\n  return f(a);\n}\n";
+        let (_dir, root) = temp_source(nested);
+        assert_eq!(explain(&root, 3)["ambiguous"], json!(false));
     }
 
     fn run(lines: &[&str]) -> Vec<Value> {
