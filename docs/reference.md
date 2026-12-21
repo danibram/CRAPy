@@ -136,6 +136,7 @@ The text report shows counts, minima, means, 95th percentiles and maxima, follow
 | --- | --- |
 | `verdict`, `policy`, `version`, `engine`, `health_model` | Decision, effective limits and versions |
 | `errors`, `findings` | Analysis failures and each violation with file, function, line, measured value and bound |
+| `hints` | [Extraction hints](#extraction-hints) for functions over a cognitive complexity, nesting or length limit. An empty list means no hints. |
 | `warnings` | Advice on passing functions in the same format as findings. An empty list means no warnings. |
 | `summary` | File and function counts, measured distributions, functions with coverage, duplicate functions and distinct flagged functions |
 | `files[].functions` | Per-function verdict, `structural_health`, `smells`, measurements and inclusive line ranges |
@@ -150,6 +151,37 @@ The text report shows counts, minima, means, 95th percentiles and maxima, follow
 | `clones`, `modules` | Optional cross-file context from `--context`. Empty groups may be absent |
 
 With `--json`, policy or coverage errors that stop the scan return only `verdict` and `errors`. A partial report can contain valid measurements alongside errors. Check the top-level verdict before using the results. A Rust caller can use `crapy::analyze(root, policy, coverage_path)` and `Report::exit_code()`.
+
+### Extraction hints
+
+CRAPy prints a hint below the finding when a function exceeds a [blocking limit](#blocking-limits) for cognitive complexity, nesting or length. It supports hints in JavaScript, TypeScript, TSX, Python, Go, Rust, Java, C#, C and C++. Warnings and identical branches alone produce no hint. Hints leave scores, findings, verdicts and exit codes unchanged.
+
+Read `hints` in a JSON scan. With `--diff`, `candidate.hints` covers the full scan and `comparison.hints` contains only hints for functions with a new or worsened violation. The text comparison shows the latter. In Rust, use `report.hint_for(function)` with a function from that report.
+
+Line numbers start at 1. Ranges include both endpoints. Each measurement object contains `cognitive` for cognitive complexity, `nesting` for maximum control flow depth and `code_lines` for body lines containing code.
+
+| Field in each hint | Meaning |
+| --- | --- |
+| `file`, `function` | Source path and function name. |
+| `line`, `end` | First and last lines of the original function. |
+| `measures` | Measurements of the original function. |
+| `hotspots` | Up to three nonoverlapping blocks, largest drop first. Each accounts for at least 20% of the original cognitive complexity. The list can be empty. |
+| `hotspots[].line`, `hotspots[].end` | Lines of a block that contributes to complexity. The proposed extraction can cover a different range. |
+| `hotspots[].cognitive` | Drop in the caller's cognitive complexity when CRAPy replaces this block with a placeholder. |
+| `extract` | One proposed extraction, or `null` when the text says "No suitable block to extract." Hotspots can still point to code worth reviewing. |
+| `extract.line`, `extract.end` | Lines to move into a helper. |
+| `extract.inputs` | Names from the surrounding scope that the block reads or writes. |
+| `extract.outputs` | Names the block defines or writes that the caller may read later, including on another loop iteration. |
+| `extract.returns` | If `true`, the block can return early. Preserve that exit in the caller. |
+| `extract.remaining` | Measurements of the caller with a placeholder in place of the block. |
+| `extract.extracted` | Measurements of the block as a function body on its own. |
+| `extract.enough` | If `true`, both measured bodies meet the cognitive, nesting and length limits. If `false`, the caller still exceeds at least one of them. Other rules can still trigger `review`. |
+
+CRAPy tries at most 20 candidates per function. It takes the longest complete statements that span at least three lines and contain control flow, skipping nested functions. For each candidate, CRAPy edits the source in memory and runs the same engine twice. One version replaces the statement with `pass` in Python or `;` elsewhere. The other keeps only the statement in the body. Both versions must parse. CRAPy uses no AI model and leaves the file untouched.
+
+The helper must meet all three limits and have at most six inputs and one output. Its own cognitive complexity must reach at least three points and 15% of the original value. CRAPy prefers a proposal that brings both functions within limits. A partial proposal must cut the caller's cognitive complexity by at least five points.
+
+Follow a hint only if you can give the helper a meaningful name. CRAPy infers inputs and outputs from names and lexical scope without checking types or tracking aliases. Review both lists and check for mutations and early exits. In the [`draw` example](../README.md#read-an-extraction-hint), the loop changes the queues even though `outputs` is empty. Run the tests and scan the edited code again. Stop splitting when both functions meet the limits.
 
 ## Call CRAPy from Rust
 

@@ -60,6 +60,24 @@ Desde el repositorio de CRAPy, ejecuta `crapy examples/review/shipping.ts --expl
 
 La puntuación de salud estructural va de 0 a 100. Una cifra alta indica una estructura más sencilla según el modelo. El veredicto depende de los límites que hayas configurado. Una función puede tener buena puntuación y superar uno de esos límites.
 
+### Cuándo extraer un bloque
+
+Ejecuta `cargo run --locked -- tests/acceptance/cr064.py` desde la raíz del repositorio de CRAPy. El informe incluye esta sugerencia para [`draw`](../tests/acceptance/cr064.py#L84-L105).
+
+```text
+tests/acceptance/cr064.py:84 draw  cognitive 22.00 (max 20)
+  Lines 100-102 contribute 5 cognitive points.
+  Extract lines 97-102 with 4 inputs [per_language, queues, seen, taken]. This leaves cognitive 9.
+  The caller keeps 15 code lines and nesting 2.
+  The block has no outputs and no early return.
+  The extracted function has cognitive 7, nesting 2, 6 code lines.
+  Both functions meet the cognitive, nesting and length limits. Stop here.
+```
+
+Las líneas 100 a 102 suman cinco puntos de complejidad cognitiva. CRAPy propone extraer [el bucle entero](../tests/acceptance/cr064.py#L97-L102). Así, la complejidad de `draw` bajaría de 22 a 9 y la nueva función tendría 7 puntos.
+
+Extrae el bloque solo si puedes darle un nombre que describa lo que hace. Aquí encaja `take_one_per_project` porque el bucle toma como máximo una muestra por proyecto. Revisa las [entradas y salidas](reference.md#extraction-hints). Aunque el informe dice "no outputs", el bucle quita elementos de las colas y modifica `seen` y `taken`. Conserva esos cambios, ejecuta las pruebas y vuelve a pasar CRAPy. Cuando ambas funciones cumplan los límites, deja de dividirlas.
+
 ## Ejemplos en pull requests
 
 En la PR #2, la [primera revisión](https://github.com/danibram/CRAPy/pull/2#issuecomment-7838257669) señaló que `discount` superaba el límite de 10 puntos de CRAP. Tras añadir tres casos de prueba, el [segundo comentario](https://github.com/danibram/CRAPy/pull/2#issuecomment-7838296875) mostró el cambio.
