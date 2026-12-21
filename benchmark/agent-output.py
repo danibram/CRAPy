@@ -3,11 +3,13 @@
 # Invariants: Only worsened limits count. An unverified scan takes precedence.
 # Verify: python3 -I benchmark/test_agent_hook.py -v
 
+import hashlib
 import json
 import os
 import stat
 import subprocess
 import sys
+import tempfile
 import time
 from datetime import datetime, timezone
 from pathlib import Path
@@ -52,7 +54,7 @@ def finding(change):
 
 
 def feedback(report):
-    comparison = report.get("comparison", report)
+    comparison = report.get("comparison") or report
     if "unverified" in (report.get("verdict"), comparison.get("verdict")):
         errors = report.get("errors") or comparison.get("errors") or ["unknown error"]
         return f"CRAPy could not verify the change: {errors[0]}"
@@ -64,46 +66,116 @@ def feedback(report):
     return "\n".join(lines)
 
 
-def repo_root(cwd):
-    result = subprocess.run(
-        ["git", "rev-parse", "--show-toplevel"], cwd=cwd, capture_output=True, timeout=5
-    )
-    if result.returncode:
-        return None
-    return Path(os.fsdecode(result.stdout.removesuffix(b"\n"))).resolve()
+def git(cwd, *args):
+    result = subprocess.run(["git", *args], cwd=cwd, capture_output=True, timeout=5, check=True)
+    return os.fsdecode(result.stdout)
 
 
 def is_code(path):
     return path.suffix.lower() in CODE_SUFFIXES
 
 
-def has_code_changes(root):
-    for args in (
-        ["diff", "--name-only", "-z", "HEAD", "--"],
-        ["ls-files", "--others", "--exclude-standard", "-z"],
-    ):
-        result = subprocess.run(["git", *args], cwd=root, capture_output=True, timeout=5)
-        paths = os.fsdecode(result.stdout).split("\0")
-        if not result.returncode and any(is_code(Path(path)) for path in paths):
-            return True
-    return False
+def fingerprint(path, root):
+    if not path.resolve().is_relative_to(root) or not path.is_file():
+        return "absent"
+    with path.open("rb") as source:
+        return hashlib.file_digest(source, "sha256").hexdigest()
 
 
-def edit_root(event):
+def code_snapshot(root):
+    tracked = git(root, "diff", "--name-only", "--no-renames", "-z", "HEAD", "--")
+    untracked = git(root, "ls-files", "--others", "--exclude-standard", "-z")
+    return {
+        name: fingerprint(root / name, root)
+        for name in (tracked + untracked).split("\0")
+        if is_code(Path(name))
+    }
+
+
+def previous_snapshot(path):
+    if not path.is_file() or path.is_symlink():
+        return {}
+    try:
+        previous = json.loads(path.read_bytes())
+    except ValueError:
+        return {}
+    if not isinstance(previous, dict) or not isinstance(previous.get("files"), dict):
+        return {}
+    return previous
+
+
+def save_snapshot(path, state):
+    with tempfile.TemporaryDirectory(dir=path.parent) as tmp:
+        pending = Path(tmp) / path.name
+        pending.write_text(json.dumps(state))
+        pending.replace(path)
+
+
+def update_snapshot(root, session):
+    directory, head = git(root, "rev-parse", "--absolute-git-dir", "HEAD").rstrip("\n").rsplit("\n", 1)
+    path = Path(directory) / "e1-hook-state.json"
+    previous = previous_snapshot(path)
+    same_base = previous.get("session") == session and previous.get("head") == head
+    before = previous.get("files", {}) if same_base else {}
+    current = code_snapshot(root)
+    changed = sorted(
+        name for name in before.keys() | current.keys() if before.get(name) != current.get(name)
+    )
+    if changed or (previous and not same_base):
+        save_snapshot(path, {"session": session, "head": head, "files": current})
+    return changed, bool(current)
+
+
+def should_scan(root, event, record):
+    try:
+        changed, has_diff = update_snapshot(root, event.get("session_id"))
+    except (OSError, ValueError, subprocess.SubprocessError) as error:
+        record["snapshot_error"] = str(error)
+        return True
+    if record["tool"] != "Bash":
+        return True
+    record["changed_files"] = changed
+    record["file"] = ", ".join(changed)
+    if not changed or not has_diff:
+        record["reason"] = "no new code changes" if not changed else "no code diff against HEAD"
+        return False
+    return True
+
+
+def edit_root(event, record):
     if event.get("hook_event_name", "PostToolUse") != "PostToolUse":
+        record["reason"] = "expected PostToolUse"
         return None
-    tool = event.get("tool_name")
-    cwd = Path(event["cwd"])
-    if tool == "Bash":
-        root = repo_root(cwd)
-        return root if root and has_code_changes(root) else None
-    if tool not in ("Edit", "Write", "MultiEdit"):
+    if record["tool"] not in ("Edit", "Write", "MultiEdit", "Bash"):
+        record["reason"] = "missing or unsupported tool_name"
         return None
-    path = cwd / event["tool_input"]["file_path"]
+    cwd = event.get("cwd")
+    if not isinstance(cwd, str) or not cwd:
+        record["reason"] = "missing or invalid cwd"
+        return None
+    try:
+        root = Path(git(cwd, "rev-parse", "--show-toplevel").removesuffix("\n")).resolve()
+    except subprocess.CalledProcessError:
+        record["reason"] = "cwd outside Git repository"
+        return None
+    if record["tool"] == "Bash":
+        return root
+    return root if valid_edit(Path(cwd), root, record) else None
+
+
+def valid_edit(cwd, root, record):
+    name = record["file"]
+    if not isinstance(name, str) or not name:
+        record["reason"] = "missing or invalid tool_input.file_path"
+        return False
+    path = cwd / name
     if not is_code(path):
-        return None
-    root = repo_root(cwd)
-    return root if root and path.resolve().is_relative_to(root) else None
+        record["reason"] = "non-code file"
+        return False
+    if not path.resolve().is_relative_to(root):
+        record["reason"] = "file outside repository"
+        return False
+    return True
 
 
 def run_crapy(root, record):
@@ -148,10 +220,15 @@ def append_log(record, started):
 
 
 def post_tool_use(event, record):
+    if not isinstance(event, dict):
+        record["reason"] = "expected a JSON object"
+        return
     record["tool"] = event.get("tool_name", "")
-    record["file"] = event.get("tool_input", {}).get("file_path", "")
-    root = edit_root(event)
-    if root is None:
+    inputs = event.get("tool_input")
+    if isinstance(inputs, dict):
+        record["file"] = inputs.get("file_path", "")
+    root = edit_root(event, record)
+    if root is None or not should_scan(root, event, record):
         return
     context = check_repo(root, record)
     if context:
@@ -183,6 +260,8 @@ def hook():
     }
     try:
         post_tool_use(json.load(sys.stdin), record)
+    except (OSError, ValueError, subprocess.SubprocessError) as error:
+        record["reason"] = str(error)
     finally:
         append_log(record, started)
 
