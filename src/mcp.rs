@@ -1,4 +1,4 @@
-//! Purpose: Read-only MCP server over stdio for `crapy mcp`, with the `analyze_path` and `explain_function` tools.
+//! Purpose: Read-only MCP server over stdio for `crapy mcp`, with the `analyze_path`, `explain_function` and `compare_changes` tools.
 //! Invariants: stdout carries only JSON-RPC messages, one per line; diagnostics go to stderr.
 //!   A bad line gets an error response and the session continues; EOF on stdin ends it with 0.
 //!   Tools only read files, on every request, under the root where the server started; a path that
@@ -96,6 +96,22 @@ fn tool_definitions() -> Value {
                 "required": ["path", "line"]
             },
             "annotations": {"readOnlyHint": true}
+        },
+        {
+            "name": "compare_changes",
+            "description": "Compare the working tree with a Git revision and return the full crapy --diff JSON report. All paths are relative to the server root.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "path": {"type": "string", "description": "Git working tree root"},
+                    "base": {"type": "string", "default": "HEAD", "description": "Git revision"},
+                    "coverage": {"type": "array", "items": {"type": "string"}, "description": "Working tree coverage reports"},
+                    "base_coverage": {"type": "array", "items": {"type": "string"}, "description": "Base revision coverage reports"},
+                    "config": {"type": "string", "description": "TOML policy for both revisions"}
+                },
+                "required": ["path"]
+            },
+            "annotations": {"readOnlyHint": true}
         }
     ])
 }
@@ -111,6 +127,9 @@ fn tool_error(message: impl std::fmt::Display) -> Value {
 /// Resolves a request path against the root; it must exist and stay inside, links followed.
 /// Returns the path relative to the root, the form the CLI would receive from there.
 fn resolve(root: &Path, requested: &str) -> Result<PathBuf, String> {
+    if requested.is_empty() || Path::new(requested).is_absolute() {
+        return Err("expected a nonempty relative path".into());
+    }
     let real = root
         .join(requested)
         .canonicalize()
@@ -266,6 +285,58 @@ fn explain_function(root: &Path, args: &Value) -> Result<Value, String> {
     }))
 }
 
+fn string_input<'a>(value: &'a Value, key: &str) -> Result<&'a str, String> {
+    match value.as_str() {
+        Some(text) => Ok(text),
+        None => Err(format!("{key} must be a string")),
+    }
+}
+
+fn reports(root: &Path, args: &Value, key: &str) -> Result<Vec<PathBuf>, String> {
+    let Some(value) = args.get(key) else {
+        return Ok(Vec::new());
+    };
+    let Some(items) = value.as_array() else {
+        return Err(format!("{key} must be an array of paths"));
+    };
+    let mut paths = Vec::with_capacity(items.len());
+    for item in items {
+        paths.push(resolve(root, string_input(item, key)?)?);
+    }
+    Ok(paths)
+}
+
+fn config_path(root: &Path, args: &Value) -> Result<Option<PathBuf>, String> {
+    match args.get("config") {
+        Some(value) => resolve(root, string_input(value, "config")?).map(Some),
+        None => Ok(None),
+    }
+}
+
+fn compare_changes(root: &Path, args: &Value) -> Result<Value, String> {
+    let base = match args.get("base") {
+        Some(value) => string_input(value, "base")?,
+        None => "HEAD",
+    };
+    let cli = super::Cli {
+        path: path_argument(root, args)?,
+        config: config_path(root, args)?,
+        coverage: reports(root, args, "coverage")?,
+        base_coverage: reports(root, args, "base_coverage")?,
+        diff: Some(base.to_owned()),
+        json: true,
+        health_model: crapy::HealthModel::default(),
+        ratchet: false,
+        functions: false,
+        explain: false,
+        context: false,
+    };
+    Ok(match super::run_diff(&cli, base) {
+        Ok((document, _)) => document,
+        Err(error) => json!({"mode": "diff", "verdict": "unverified", "errors": [error]}),
+    })
+}
+
 fn call_tool(root: &Path, params: Option<&Value>) -> Result<Value, String> {
     let params = params
         .filter(|p| p.is_object())
@@ -282,6 +353,7 @@ fn call_tool(root: &Path, params: Option<&Value>) -> Result<Value, String> {
     let run = match name {
         "analyze_path" => analyze_path,
         "explain_function" => explain_function,
+        "compare_changes" => compare_changes,
         _ => return Err(format!("unknown tool: {name}")),
     };
     Ok(run(root, &args).map_or_else(tool_error, tool_ok))
