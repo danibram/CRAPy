@@ -6,14 +6,43 @@ CRAPy analiza un archivo o directorio y señala qué funciones necesitan revisi�
 
 ## Instalar y probar
 
+En macOS o Linux con glibc puedes instalar CRAPy sin Rust. El instalador comprueba la suma SHA-256 del archivo antes de instalar la última versión en `$HOME/.local/bin`.
+
 ```sh
-cargo install crapy --locked
+curl -fsSL https://raw.githubusercontent.com/danibram/CRAPy/main/install.sh | sh
+export PATH="$HOME/.local/bin:$PATH"
+crapy --version
+```
+
+Añade la línea `export` al perfil de tu shell para que las nuevas terminales encuentren `crapy`. En Windows, sigue las [instrucciones para PowerShell](releases.md#windows-x64).
+
+Ejecuta este comando desde tu proyecto. Cambia `src` por la ruta que quieras analizar. Si omites la ruta, CRAPy analiza el directorio actual.
+
+```sh
 crapy src
 ```
 
-También puedes usar `cargo crapy src`. Si omites la ruta, se analiza el directorio actual. Ambos comandos funcionan aunque tu proyecto no use Rust.
+### Fijar el instalador y la versión en CI
 
-Para instalar sin compiladores, descarga el [binario para tu sistema](https://github.com/danibram/CRAPy/releases/latest). La [guía de instalación](releases.md) incluye comandos para macOS, Linux y Windows.
+Ejecuta solo el comando `curl` y revisa `install-crapy.sh` antes de añadir este bloque a CI. La URL fija el instalador a un commit concreto. El comando `sh` selecciona CRAPy `v0.2.1`.
+
+```sh
+set -e
+curl -fsSLo install-crapy.sh https://raw.githubusercontent.com/danibram/CRAPy/97e2977b4b37af4ff657515ba1e1958c2985fb4b/install.sh
+sh install-crapy.sh v0.2.1
+export PATH="$HOME/.local/bin:$PATH"
+crapy --version
+```
+
+### Instalar con Cargo
+
+Si tienes Rust y compiladores de C y C++, puedes instalar CRAPy con Cargo.
+
+```sh
+cargo install crapy --locked
+```
+
+Con Cargo también puedes usar `cargo crapy src` aunque tu proyecto no tenga un archivo `Cargo.toml`. Consulta los requisitos de compilación y otras opciones en la [guía de instalación](releases.md).
 
 ## Revisar cada pull request
 
@@ -33,7 +62,11 @@ La puntuación de salud estructural va de 0 a 100. Una cifra alta indica una est
 
 ## Ejemplos en pull requests
 
-El segundo comentario compara las métricas con el anterior. En la [PR de JavaScript](https://github.com/danibram/CRAPy/pull/2#issuecomment-7838296875), la cobertura de `discount` subió del 0% al 100% y el índice CRAP bajó de 12 a 3. Si antes faltaban datos, el bot indica `n/a`, como en la [PR de Rust](https://github.com/danibram/CRAPy/pull/5#issuecomment-7838299088).
+En la PR #2, la [primera revisión](https://github.com/danibram/CRAPy/pull/2#issuecomment-7838257669) señaló que `discount` superaba el límite de 10 puntos de CRAP. Tras añadir tres casos de prueba, el [segundo comentario](https://github.com/danibram/CRAPy/pull/2#issuecomment-7838296875) mostró el cambio.
+
+![La PR #2 pasó la revisión de CRAPy. El índice CRAP de discount bajó de 12 a 3 y la cobertura de líneas subió del 0% al 100%.](images/discount.png)
+
+Si antes faltaban datos, el bot indica `n/a`, como en la [PR de Rust](https://github.com/danibram/CRAPy/pull/5#issuecomment-7838299088).
 
 En la [PR de Python](https://github.com/danibram/CRAPy/pull/4), el bot [detecta seis parámetros](https://github.com/danibram/CRAPy/pull/4#issuecomment-7838256289). El siguiente commit agrupa los campos de dirección y el bot [confirma que quedan cuatro](https://github.com/danibram/CRAPy/pull/4#issuecomment-7838296341). Las [seis PR de demostración](../README.md#live-pull-requests) conservan los dos comentarios y enlazan el cambio que resolvió cada aviso.
 

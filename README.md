@@ -6,16 +6,43 @@ Catch tangled control flow, oversized functions and repeated branches before you
 
 ## Run it
 
-Install [CRAPy](https://crates.io/crates/crapy) once with Cargo. Run it in any project.
+On macOS or Linux with glibc, you can install CRAPy without Rust. The installer checks the archive's SHA-256 checksum before installing the latest release in `$HOME/.local/bin`.
 
 ```sh
-cargo install crapy --locked
+curl -fsSL https://raw.githubusercontent.com/danibram/CRAPy/main/install.sh | sh
+export PATH="$HOME/.local/bin:$PATH"
+crapy --version
+```
+
+Add the `export` line to your shell profile so new terminals can find `crapy`. On Windows, follow the [PowerShell instructions](docs/releases.md#windows-x64).
+
+Run this from your project directory. Replace `src` with the path you want to check, or omit it to scan the current directory.
+
+```sh
 crapy src
 ```
 
-Prefer a Cargo subcommand? The same installation gives you **`cargo crapy src`**. Both commands work in projects without a `Cargo.toml`. Omit `src` to check the current directory.
+### Pin the installer and version for CI
 
-**No Rust installed?** Download a [prebuilt binary for macOS, Linux or Windows](https://github.com/danibram/CRAPy/releases/latest) or follow the [installation guide](docs/releases.md).
+Run the `curl` command on its own and review `install-crapy.sh` before adding this block to CI. The URL pins the installer to a specific commit. The `sh` command selects CRAPy `v0.2.1`.
+
+```sh
+set -e
+curl -fsSLo install-crapy.sh https://raw.githubusercontent.com/danibram/CRAPy/97e2977b4b37af4ff657515ba1e1958c2985fb4b/install.sh
+sh install-crapy.sh v0.2.1
+export PATH="$HOME/.local/bin:$PATH"
+crapy --version
+```
+
+### Install with Cargo
+
+If you have Rust and C/C++ compilers, you can build the [published crate](https://crates.io/crates/crapy).
+
+```sh
+cargo install crapy --locked
+```
+
+With Cargo, you can also run `cargo crapy src` in projects without a `Cargo.toml`. See the [installation guide](docs/releases.md) for build requirements and other install options.
 
 ## Read a finding
 
@@ -43,9 +70,11 @@ CRAPy checks complexity, parameters, length, nesting, boolean expressions and id
 
 ## Use in GitHub Actions
 
-Save this as `.github/workflows/crapy.yml`. Change `src` to the directory you want to check. Open a PR and CRAPy comments on the functions that need review. Push a fix and the next comment shows what changed. In [PR #2](https://github.com/danibram/CRAPy/pull/2), the [first check](https://github.com/danibram/CRAPy/pull/2#issuecomment-7838257669) flagged `discount`. After three test cases, the [bot reported](https://github.com/danibram/CRAPy/pull/2#issuecomment-7838296875) the improvement.
+CRAPy comments on functions that need review. In [PR #2](https://github.com/danibram/CRAPy/pull/2), the [first check](https://github.com/danibram/CRAPy/pull/2#issuecomment-7838257669) flagged `discount`. After three new test cases, the [next comment](https://github.com/danibram/CRAPy/pull/2#issuecomment-7838296875) showed how the score changed.
 
-> `discount` · CRAP **12 → 3** · Line coverage **0% → 100%**
+![PR #2 passed the CRAPy check. The CRAP score for discount fell from 12 to 3 as line coverage rose from 0% to 100%.](docs/images/discount.png)
+
+Save this workflow as `.github/workflows/crapy.yml`. Change `src` to the directory you want to check.
 
 ```yaml
 name: CRAPy
