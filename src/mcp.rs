@@ -1,11 +1,16 @@
-//! Purpose: Read-only MCP server over stdio for `crapy mcp`.
+//! Purpose: Read-only MCP server over stdio for `crapy mcp`, with the `analyze_path` and `explain_function` tools.
 //! Invariants: stdout carries only JSON-RPC messages, one per line; diagnostics go to stderr.
 //!   A bad line gets an error response and the session continues; EOF on stdin ends it with 0.
-//! Verify: cargo test --locked --test mcp cr011_
+//!   Tools only read files, on every request, under the root where the server started; a path that
+//!   leaves the root (links included) or is missing is a tool error, an unknown tool is -32602.
+//! Verify: cargo test --locked --test mcp
 
 use serde_json::{Value, json};
 use std::io::{self, BufRead, Write};
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
+
+const DEFAULT_LIMIT: usize = 50;
 
 const LATEST: &str = "2025-06-18";
 const SUPPORTED: [&str; 3] = ["2025-06-18", "2025-03-26", "2024-11-05"];
@@ -63,11 +68,201 @@ fn check_optional(params: Option<&Value>, cursor: bool) -> Result<(), &'static s
     }
 }
 
-fn dispatch(method: &str, params: Option<&Value>, id: Value) -> Value {
+fn tool_definitions() -> Value {
+    json!([
+        {
+            "name": "analyze_path",
+            "description": "Analyze a file or folder under the server root, like `crapy <path> --json --explain`: verdict, counts, errors and findings, paged with a cursor that never changes the decision.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "path": {"type": "string", "description": "File or folder, relative to the server root"},
+                    "limit": {"type": "integer", "minimum": 1, "description": "Findings per page (default 50)"},
+                    "cursor": {"type": "string", "description": "next_cursor of the previous page"}
+                },
+                "required": ["path"]
+            },
+            "annotations": {"readOnlyHint": true}
+        },
+        {
+            "name": "explain_function",
+            "description": "Explain the innermost function that contains a line: model, health, point losses, violations and tied alternatives.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "path": {"type": "string", "description": "Source file, relative to the server root"},
+                    "line": {"type": "integer", "minimum": 1, "description": "1-based line"}
+                },
+                "required": ["path", "line"]
+            },
+            "annotations": {"readOnlyHint": true}
+        }
+    ])
+}
+
+fn tool_ok(value: Value) -> Value {
+    json!({"content": [{"type": "text", "text": value.to_string()}], "structuredContent": value, "isError": false})
+}
+
+fn tool_error(message: impl std::fmt::Display) -> Value {
+    json!({"content": [{"type": "text", "text": message.to_string()}], "isError": true})
+}
+
+/// Resolves a request path against the root; it must exist and stay inside, links followed.
+/// Returns the path relative to the root, the form the CLI would receive from there.
+fn resolve(root: &Path, requested: &str) -> Result<PathBuf, String> {
+    let real = root
+        .join(requested)
+        .canonicalize()
+        .map_err(|e| format!("{requested}: {e}"))?;
+    let relative = real
+        .strip_prefix(root)
+        .map_err(|_| format!("{requested}: outside the root"))?;
+    Ok(if relative.as_os_str().is_empty() {
+        PathBuf::from(".")
+    } else {
+        relative.to_path_buf()
+    })
+}
+
+fn path_argument(root: &Path, args: &Value) -> Result<PathBuf, String> {
+    let requested = args
+        .get("path")
+        .and_then(Value::as_str)
+        .ok_or("path must be a string")?;
+    resolve(root, requested)
+}
+
+fn scan(path: &Path) -> Result<crapy::Report, String> {
+    crapy::analyze_with_coverages(
+        path,
+        crapy::Policy::default(),
+        &[],
+        crapy::HealthModel::default(),
+    )
+}
+
+fn positive(args: &Value, key: &str) -> Result<Option<usize>, String> {
+    match args.get(key) {
+        None | Some(Value::Null) => Ok(None),
+        Some(v) => v
+            .as_u64()
+            .filter(|n| *n >= 1)
+            .map(|n| Some(n as usize))
+            .ok_or(format!("{key} must be an integer of at least 1")),
+    }
+}
+
+fn analyze_path(root: &Path, args: &Value) -> Result<Value, String> {
+    let path = path_argument(root, args)?;
+    let limit = positive(args, "limit")?.unwrap_or(DEFAULT_LIMIT);
+    let start = match args.get("cursor") {
+        None | Some(Value::Null) => 0,
+        Some(c) => c
+            .as_str()
+            .and_then(|c| c.parse::<usize>().ok())
+            .ok_or("cursor is not one returned by this tool")?,
+    };
+    let report = scan(&path)?;
+    let all = &report.findings;
+    let from = start.min(all.len());
+    let to = from.saturating_add(limit).min(all.len());
+    let page: Vec<Value> = all[from..to]
+        .iter()
+        .map(|f| {
+            json!({"file": f.file, "function": f.function, "line": f.line, "rule": f.metric,
+                   "value": f.value, "bound": f.bound, "limit": f.limit})
+        })
+        .collect();
+    Ok(json!({
+        "verdict": report.verdict,
+        "counts": {
+            "files": report.summary.files,
+            "functions": report.summary.functions,
+            "flagged": report.summary.flagged_functions,
+        },
+        "errors": report.errors,
+        "findings": page,
+        "next_cursor": (to < all.len()).then(|| to.to_string()),
+    }))
+}
+
+fn explain_function(root: &Path, args: &Value) -> Result<Value, String> {
+    let path = path_argument(root, args)?;
+    let line = positive(args, "line")?.ok_or("line must be an integer of at least 1")?;
+    if !root.join(&path).is_file() {
+        return Err("path must be a source file".into());
+    }
+    let report = scan(&path)?;
+    let Some(file) = report.files.first() else {
+        return Err(report.errors.join("; "));
+    };
+    let span = |f: &crapy::Function| f.end.saturating_sub(f.line);
+    let inside: Vec<&crapy::Function> = file
+        .functions
+        .iter()
+        .filter(|f| f.line <= line && line <= f.end)
+        .collect();
+    let Some(best) = inside.iter().map(|f| span(f)).min() else {
+        return Err(format!("no function contains line {line}"));
+    };
+    let mut tied = inside.into_iter().filter(|f| span(f) == best);
+    let function = tied.next().expect("a minimum implies a function");
+    let alternatives: Vec<Value> = tied
+        .map(|f| json!({"name": f.name, "line": f.line, "end": f.end}))
+        .collect();
+    let violations: Vec<Value> = report
+        .findings
+        .iter()
+        .filter(|f| f.file == file.path && f.function == function.name)
+        .filter(|f| function.line <= f.line && f.line <= function.end)
+        .map(|f| json!({"rule": f.metric, "line": f.line}))
+        .collect();
+    let serialized = serde_json::to_value(function).map_err(|e| e.to_string())?;
+    let lost = serde_json::to_value(&function.health_points_lost).map_err(|e| e.to_string())?;
+    Ok(json!({
+        "function": {"name": function.name, "line": function.line, "end": function.end},
+        "model": report.health_model,
+        "verdict": function.verdict,
+        "health": serialized["structural_health"],
+        "points_lost": lost,
+        "violations": violations,
+        "alternatives": alternatives,
+    }))
+}
+
+fn call_tool(root: &Path, params: Option<&Value>) -> Result<Value, String> {
+    let params = params
+        .filter(|p| p.is_object())
+        .ok_or("tools/call needs params")?;
+    let name = params
+        .get("name")
+        .and_then(Value::as_str)
+        .ok_or("name must be a string")?;
+    let args = match params.get("arguments") {
+        None | Some(Value::Null) => json!({}),
+        Some(a) if a.is_object() => a.clone(),
+        Some(_) => return Err("arguments must be an object".into()),
+    };
+    let run = match name {
+        "analyze_path" => analyze_path,
+        "explain_function" => explain_function,
+        _ => return Err(format!("unknown tool: {name}")),
+    };
+    Ok(run(root, &args).map_or_else(tool_error, tool_ok))
+}
+
+fn dispatch(root: &Path, method: &str, params: Option<&Value>, id: Value) -> Value {
     let checked = match method {
         "initialize" => check_initialize(params),
         "ping" => check_optional(params, false),
         "tools/list" => check_optional(params, true),
+        "tools/call" => {
+            return match call_tool(root, params) {
+                Ok(result) => ok(id, result),
+                Err(problem) => error(id, INVALID_PARAMS, &format!("Invalid params: {problem}")),
+            };
+        }
         _ => return error(id, -32601, "Method not found"),
     };
     if let Err(problem) = checked {
@@ -76,12 +271,12 @@ fn dispatch(method: &str, params: Option<&Value>, id: Value) -> Value {
     match method {
         "initialize" => ok(id, initialize(params.unwrap_or(&Value::Null))),
         "ping" => ok(id, json!({})),
-        _ => ok(id, json!({"tools": []})),
+        _ => ok(id, json!({"tools": tool_definitions()})),
     }
 }
 
 /// Returns the response for one input line, or `None` when it needs none.
-fn handle(line: &[u8]) -> Option<Value> {
+fn handle(root: &Path, line: &[u8]) -> Option<Value> {
     let Ok(message) = serde_json::from_slice::<Value>(line) else {
         return Some(error(Value::Null, -32700, "Parse error"));
     };
@@ -104,10 +299,10 @@ fn handle(line: &[u8]) -> Option<Value> {
         return Some(error(id.unwrap_or(Value::Null), -32600, "Invalid Request"));
     };
     let id = id?;
-    Some(dispatch(method, object.get("params"), id))
+    Some(dispatch(root, method, object.get("params"), id))
 }
 
-fn serve_on(mut input: impl BufRead, mut output: impl Write) -> io::Result<()> {
+fn serve_on(root: &Path, mut input: impl BufRead, mut output: impl Write) -> io::Result<()> {
     let mut line = Vec::new();
     loop {
         line.clear();
@@ -117,7 +312,7 @@ fn serve_on(mut input: impl BufRead, mut output: impl Write) -> io::Result<()> {
         if line.trim_ascii().is_empty() {
             continue;
         }
-        if let Some(response) = handle(&line) {
+        if let Some(response) = handle(root, &line) {
             writeln!(output, "{response}")?;
             output.flush()?;
         }
@@ -125,7 +320,14 @@ fn serve_on(mut input: impl BufRead, mut output: impl Write) -> io::Result<()> {
 }
 
 pub fn serve() -> ExitCode {
-    match serve_on(io::stdin().lock(), io::stdout().lock()) {
+    let root = match std::env::current_dir().and_then(|d| d.canonicalize()) {
+        Ok(root) => root,
+        Err(e) => {
+            eprintln!("crapy mcp: {e}");
+            return ExitCode::from(2);
+        }
+    };
+    match serve_on(&root, io::stdin().lock(), io::stdout().lock()) {
         Ok(()) => ExitCode::SUCCESS,
         Err(e) => {
             eprintln!("crapy mcp: {e}");
@@ -141,7 +343,7 @@ mod tests {
     fn run(lines: &[&str]) -> Vec<Value> {
         let input = lines.join("\n") + "\n";
         let mut out = Vec::new();
-        serve_on(input.as_bytes(), &mut out).unwrap();
+        serve_on(Path::new("."), input.as_bytes(), &mut out).unwrap();
         String::from_utf8(out)
             .unwrap()
             .lines()
@@ -194,7 +396,7 @@ mod tests {
         input.extend_from_slice(LIST.as_bytes());
         input.push(b'\n');
         let mut out = Vec::new();
-        serve_on(&input[..], &mut out).unwrap();
+        serve_on(Path::new("."), &input[..], &mut out).unwrap();
         let got: Vec<Value> = String::from_utf8(out)
             .unwrap()
             .lines()
