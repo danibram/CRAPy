@@ -92,6 +92,16 @@ def agent_paths(work):
     return paths
 
 
+def install_skill(work, crapy):
+    skill = work / ".claude/skills/crapy"
+    skill.mkdir(parents=True)
+    shutil.copyfile(ROOT / "examples/agents/SKILL.md", skill / "SKILL.md")
+    wrapper = work / ".e1/crapy"
+    command = shlex.join(suites.crapy_command(crapy))
+    wrapper.write_text(f'#!/bin/sh\nexec {command} "$@"\n')
+    wrapper.chmod(0o755)
+
+
 def configure(work, mode, crapy, args):
     hidden = [str(args.out / "work"), str(suites.TASK_DIRS[args.suite])]
     settings = {
@@ -111,10 +121,7 @@ def configure(work, mode, crapy, args):
         config.write_text(json.dumps({"mcpServers": {"crapy": server}}))
         extra = ["--mcp-config", str(config), "--allowedTools", "mcp__crapy"]
     elif mode == "skill":
-        skill = work / ".claude/skills/crapy"
-        skill.mkdir(parents=True)
-        shutil.copyfile(ROOT / "examples/agents/SKILL.md", skill / "SKILL.md")
-        (work / ".e1/crapy").symlink_to(crapy)
+        install_skill(work, crapy)
         paths.insert(0, str(work / ".e1"))
     else:
         command = suites.hook_command(args.suite, crapy, work)
@@ -271,8 +278,9 @@ def tests_pass(work, task):
 
 
 def run_tests(work, command):
+    env = dict(os.environ, CARGO_TARGET_DIR=str(Path(work) / "target"))
     try:
-        run = subprocess.run(shlex.split(command), cwd=work, capture_output=True, timeout=600)
+        run = subprocess.run(shlex.split(command), cwd=work, env=env, capture_output=True, timeout=600)
         return run.returncode == 0
     except subprocess.TimeoutExpired:
         return False
@@ -405,7 +413,13 @@ def read_records(path, trials, tasks):
     return done, study
 
 
+def check_modes(agent, trials):
+    if agent == "claude" and any(t["mode"] == "mcp" for t in trials):
+        raise ValueError(f"MCP analyze_path and explain_function cannot use {suites.CONFIG}. No model was started.")
+
+
 def run_study(args, tasks, trials, path, study):
+    check_modes(args.agent, trials)
     binary = os.environ.get("CRAPY") or str(ROOT / "target/debug/crapy")
     crapy = str(Path(shutil.which(binary) or binary).resolve())
     version = subprocess.check_output([crapy, "--version"], text=True).strip()

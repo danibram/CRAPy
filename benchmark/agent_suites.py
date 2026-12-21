@@ -11,6 +11,7 @@ import subprocess
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+CONFIG = HERE.parent / "examples/strict.toml"
 TASK_DIRS = {"e1": HERE / "agent-tasks", "e1b": HERE / "agent-tasks-e1b"}
 
 
@@ -51,8 +52,13 @@ def fake_edit(task, work):
     shutil.copytree(task["dir"] / overlay, work, dirs_exist_ok=True)
 
 
+def crapy_command(crapy):
+    return [crapy, "--config", str(CONFIG)]
+
+
 def crapy_report(work, crapy, *args):
-    run = subprocess.run([crapy, *args, "--json"], cwd=work, capture_output=True, timeout=60)
+    command = [*crapy_command(crapy), *args, "--json"]
+    run = subprocess.run(command, cwd=work, capture_output=True, timeout=60)
     report = json.loads(run.stdout)
     if run.returncode not in (0, 1) or report["verdict"] == "unverified":
         raise ValueError(f"CRAPy could not verify {work}. {report.get('errors')}")
