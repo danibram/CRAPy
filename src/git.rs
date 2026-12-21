@@ -1,3 +1,7 @@
+//! Purpose: Build snapshots of a Git revision and the working tree for comparison.
+//! Invariants: Reads leave the checkout and index untouched. Churn affects ranking only.
+//! Verify: cargo test --locked --test git
+
 mod rules;
 
 use crate::{ChangedHunk, LineChange, PathEdit, discover, discovery_walker, engine};
@@ -43,6 +47,26 @@ pub struct Churn {
 }
 
 impl Churn {
+    fn from_window(base_sha: &str, window: &Result<Vec<String>>, shallow: bool) -> Self {
+        let mut diagnostics = Vec::new();
+        let inspected = match window {
+            Ok(window) => window.len(),
+            Err(error) => {
+                diagnostics.push(format!("History unavailable at {base_sha}. {error}"));
+                0
+            }
+        };
+        if shallow {
+            diagnostics.push("Shallow history. Counts cover only the commits present.".into());
+        }
+        Self {
+            inspected,
+            shallow,
+            files: Vec::new(),
+            diagnostics,
+        }
+    }
+
     /// Highest count first, then path. Unavailable history is left out.
     pub fn hotspots(&self) -> Vec<(&str, usize)> {
         rank_hotspots(&self.files)
@@ -795,12 +819,6 @@ fn count_commits(repo: &Path, window: &[String], path: &str) -> Result<usize> {
 
 /// Ranking input only. Nothing here reaches a verdict, so a failure becomes a diagnostic.
 fn read_churn(repo: &Path, base_sha: &str, selection: &Path, edits: &[Edit]) -> Churn {
-    let mut churn = Churn {
-        inspected: 0,
-        shallow: false,
-        files: Vec::new(),
-        diagnostics: Vec::new(),
-    };
     let window = checked(git(repo).args([
         "rev-list",
         "--first-parent",
@@ -810,24 +828,8 @@ fn read_churn(repo: &Path, base_sha: &str, selection: &Path, edits: &[Edit]) -> 
     .and_then(|out| utf8(&out).map(|text| text.lines().map(str::to_owned).collect::<Vec<_>>()));
     let shallow = checked(git(repo).args(["rev-parse", "--is-shallow-repository"]))
         .is_ok_and(|out| out == b"true\n");
-    churn.shallow = shallow;
-    let window = match window {
-        Ok(window) => {
-            churn.inspected = window.len();
-            Some(window)
-        }
-        Err(error) => {
-            churn
-                .diagnostics
-                .push(format!("History unavailable at {base_sha}. {error}"));
-            None
-        }
-    };
-    if shallow {
-        churn
-            .diagnostics
-            .push("Shallow history. Counts cover only the commits present.".into());
-    }
+    let mut churn = Churn::from_window(base_sha, &window, shallow);
+    let window = window.ok();
     for edit in edits {
         let Some(path) = edit.new.as_ref().or(edit.old.as_ref()) else {
             continue;
@@ -860,6 +862,17 @@ fn read_churn(repo: &Path, base_sha: &str, selection: &Path, edits: &[Edit]) -> 
         });
     }
     churn
+}
+
+fn candidate_id(candidate: &Path, paths: &BTreeSet<PathBuf>) -> Result<String> {
+    let mut digest = blake3::Hasher::new();
+    for path in paths {
+        let name = relative_name(path)?;
+        digest.update(&(name.len() as u64).to_le_bytes());
+        digest.update(name.as_bytes());
+        digest.update(blake3::hash(&io(fs::read(candidate.join(path)))?).as_bytes());
+    }
+    Ok(format!("working:{}", digest.finalize()))
 }
 
 /// Reads a commit and the current working bytes under a repository-relative directory.
@@ -906,14 +919,7 @@ pub fn read_snapshots(repo: &Path, reference: Option<&str>, selection: &Path) ->
         return Err("Candidate snapshot discovery differs from native discovery".into());
     }
 
-    let mut digest = blake3::Hasher::new();
-    for path in &new {
-        let name = relative_name(path)?;
-        digest.update(&(name.len() as u64).to_le_bytes());
-        digest.update(name.as_bytes());
-        digest.update(blake3::hash(&io(fs::read(candidate.join(path)))?).as_bytes());
-    }
-    let candidate_id = format!("working:{}", digest.finalize());
+    let candidate_id = candidate_id(&candidate, &new)?;
     let edits = edits(&base, &candidate, &old, &new, &scratch)?;
     let churn = read_churn(&repo, &base_sha, selection, &edits);
 

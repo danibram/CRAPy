@@ -7,9 +7,9 @@ mod mcp;
 
 use clap::Parser;
 use crapy::{
-    Contribution, Estimate, Experimental, HealthModel, Policy, Report, analyze_with_coverages,
+    ChangeReport, Contribution, Estimate, Experimental, HealthModel, Measurement, Policy, Report,
+    Scan, analyze_with_coverages, compare_changes,
 };
-use crapy::{Measurement, Scan, compare_changes};
 use std::path::PathBuf;
 use std::process::ExitCode;
 
@@ -254,8 +254,26 @@ fn measurement(value: Option<Measurement>) -> serde_json::Value {
     }
 }
 
-/// Scans both snapshots and returns the envelope plus its exit code.
-fn run_diff(cli: &Cli, reference: &str) -> Result<(serde_json::Value, u8), String> {
+fn diff_outcome(change: &ChangeReport<'_>, ratchet: bool) -> (&'static str, u8) {
+    let verdict = if change.verdict == "unverified" || change.candidate_verdict == "unverified" {
+        "unverified"
+    } else if ratchet {
+        change.verdict
+    } else {
+        change.candidate_verdict
+    };
+    let code = match verdict {
+        "continue" => 0,
+        "review" => 1,
+        _ => 2,
+    };
+    (verdict, code)
+}
+
+fn scan_snapshots(
+    cli: &Cli,
+    reference: &str,
+) -> Result<(crapy::git::Snapshots, Report, Report), String> {
     let policy = load_policy(cli)?;
     let snapshots =
         crapy::git::read_snapshots(&cli.path, Some(reference), std::path::Path::new("."))?;
@@ -272,6 +290,12 @@ fn run_diff(cli: &Cli, reference: &str) -> Result<(serde_json::Value, u8), Strin
         &cli.coverage,
         cli.health_model,
     )?;
+    Ok((snapshots, base, candidate))
+}
+
+/// Scans both snapshots and returns the envelope plus its exit code.
+fn run_diff(cli: &Cli, reference: &str) -> Result<(serde_json::Value, u8), String> {
+    let (snapshots, base, candidate) = scan_snapshots(cli, reference)?;
     let edits = snapshots.edits();
     let scan = |revision, report| Scan {
         revision,
@@ -304,18 +328,7 @@ fn run_diff(cli: &Cli, reference: &str) -> Result<(serde_json::Value, u8), Strin
         })
         .collect();
     let errors: Vec<String> = change.errors.iter().map(|e| format!("{e:?}")).collect();
-    let verdict = if change.verdict == "unverified" || candidate.verdict == "unverified" {
-        "unverified"
-    } else if cli.ratchet {
-        change.verdict
-    } else {
-        candidate.verdict
-    };
-    let code = match verdict {
-        "continue" => 0,
-        "review" => 1,
-        _ => 2,
-    };
+    let (verdict, code) = diff_outcome(&change, cli.ratchet);
     let churn = snapshots.churn();
     let file_churn: Vec<_> = churn
         .files
@@ -396,86 +409,80 @@ fn run(cli: &Cli) -> Result<Report, String> {
     })
 }
 
+fn print_diff(envelope: &serde_json::Value) {
+    let c = &envelope["comparison"];
+    println!(
+        "Diff {} -> {}  candidate {}  comparison {}",
+        c["base"].as_str().unwrap_or(""),
+        c["candidate"].as_str().unwrap_or(""),
+        c["candidate_verdict"].as_str().unwrap_or(""),
+        c["verdict"].as_str().unwrap_or("")
+    );
+    for change in c["changes"].as_array().into_iter().flatten() {
+        println!(
+            "  {}:{} {} {} {} -> {} (limit {})",
+            change["path"].as_str().unwrap_or(""),
+            change["evidence_line"],
+            change["function"].as_str().unwrap_or(""),
+            change["metric"].as_str().unwrap_or(""),
+            change["before"],
+            change["after"],
+            change["limit"]
+        );
+    }
+    for spot in envelope["churn"]["hotspots"]
+        .as_array()
+        .into_iter()
+        .flatten()
+    {
+        println!(
+            "  Churn {}  {} commits",
+            spot["path"].as_str().unwrap_or(""),
+            spot["commits"]
+        );
+    }
+    for err in envelope["errors"].as_array().into_iter().flatten() {
+        println!("Unverified  {err}");
+    }
+}
+
+fn execute(cli: &Cli) -> Result<u8, String> {
+    if let Some(reference) = &cli.diff {
+        let (envelope, code) = run_diff(cli, reference)?;
+        if cli.json {
+            println!("{envelope}");
+        } else {
+            print_diff(&envelope);
+        }
+        return Ok(code);
+    }
+    let report = run(cli)?;
+    if cli.json {
+        println!(
+            "{}",
+            serde_json::to_string(&report).expect("serializable report")
+        );
+    } else {
+        print_report(&report, cli.functions, cli.explain);
+    }
+    Ok(report.exit_code())
+}
+
 fn main() -> ExitCode {
     let mut args = std::env::args_os().skip(1);
     if args.next().is_some_and(|a| a == "mcp") && args.next().is_none() {
         return mcp::serve();
     }
     let cli = Cli::parse();
-    if let Some(reference) = &cli.diff {
-        return match run_diff(&cli, reference) {
-            Ok((envelope, code)) => {
-                if cli.json {
-                    println!("{envelope}");
-                } else {
-                    let c = &envelope["comparison"];
-                    println!(
-                        "Diff {} -> {}  candidate {}  comparison {}",
-                        c["base"].as_str().unwrap_or(""),
-                        c["candidate"].as_str().unwrap_or(""),
-                        c["candidate_verdict"].as_str().unwrap_or(""),
-                        c["verdict"].as_str().unwrap_or("")
-                    );
-                    for change in c["changes"].as_array().into_iter().flatten() {
-                        println!(
-                            "  {}:{} {} {} {} -> {} (limit {})",
-                            change["path"].as_str().unwrap_or(""),
-                            change["evidence_line"],
-                            change["function"].as_str().unwrap_or(""),
-                            change["metric"].as_str().unwrap_or(""),
-                            change["before"],
-                            change["after"],
-                            change["limit"]
-                        );
-                    }
-                    for spot in envelope["churn"]["hotspots"]
-                        .as_array()
-                        .into_iter()
-                        .flatten()
-                    {
-                        println!(
-                            "  Churn {}  {} commits",
-                            spot["path"].as_str().unwrap_or(""),
-                            spot["commits"]
-                        );
-                    }
-                    for err in envelope["errors"].as_array().into_iter().flatten() {
-                        println!("Unverified  {err}");
-                    }
-                }
-                code.into()
-            }
-            Err(e) => {
-                if cli.json {
-                    println!(
-                        "{}",
-                        serde_json::json!({"mode":"diff","verdict":"unverified","errors":[e]})
-                    );
-                } else {
-                    eprintln!("Unverified  {e}");
-                }
-                2.into()
-            }
-        };
-    }
-    match run(&cli) {
-        Ok(report) => {
-            if cli.json {
-                println!(
-                    "{}",
-                    serde_json::to_string(&report).expect("serializable report")
-                );
-            } else {
-                print_report(&report, cli.functions, cli.explain);
-            }
-            report.exit_code().into()
-        }
+    match execute(&cli) {
+        Ok(code) => code.into(),
         Err(e) => {
             if cli.json {
-                println!(
-                    "{}",
-                    serde_json::json!({"verdict":"unverified","errors":[e]})
-                );
+                let mut error = serde_json::json!({"verdict":"unverified","errors":[e]});
+                if cli.diff.is_some() {
+                    error["mode"] = "diff".into();
+                }
+                println!("{error}");
             } else {
                 eprintln!("Unverified  {e}");
             }
