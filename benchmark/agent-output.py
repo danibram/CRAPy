@@ -67,7 +67,7 @@ def feedback(report):
     changes = [change for change in comparison["changes"] if change["worsened"]]
     lines = [finding(change) for change in changes[:MAX_FINDINGS]]
     if len(changes) > MAX_FINDINGS:
-        lines.append(f"and {len(changes) - MAX_FINDINGS} more")
+        lines[-1] += f" | and {len(changes) - MAX_FINDINGS} more"
     return "\n".join(lines)
 
 
