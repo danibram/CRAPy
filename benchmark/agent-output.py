@@ -5,8 +5,11 @@
 
 import json
 import os
+import stat
 import subprocess
 import sys
+import time
+from datetime import datetime, timezone
 from pathlib import Path
 
 
@@ -79,8 +82,10 @@ def edit_root(event):
     return root if path.resolve().is_relative_to(root) else None
 
 
-def check_repo(root):
+def run_crapy(root, record):
     crapy = os.environ.get("CRAPY") or "crapy"
+    record["crapy_attempted"] = True
+    started = time.monotonic()
     try:
         result = subprocess.run(
             [crapy, ".", "--diff=HEAD", "--ratchet", "--json"],
@@ -88,24 +93,79 @@ def check_repo(root):
             capture_output=True,
             timeout=30,
         )
+        record["exit"] = result.returncode
+        return result
+    finally:
+        record["crapy_seconds"] = time.monotonic() - started
+
+
+def check_repo(root, record):
+    try:
+        result = run_crapy(root, record)
         return feedback(json.loads(result.stdout))
     except (OSError, subprocess.TimeoutExpired, ValueError) as error:
         return f"CRAPy could not verify the change: {error}"
 
 
-def post_tool_use(event):
+def append_log(record, started):
+    path = Path(os.environ.get("E1_HOOK_LOG", ""))
+    if not path.is_absolute():
+        return
+    record["seconds"] = time.monotonic() - started
+    try:
+        flags = os.O_WRONLY | os.O_CREAT | os.O_APPEND | os.O_NONBLOCK
+        with os.fdopen(os.open(path, flags, 0o600), "ab", buffering=0) as log:
+            target = os.fstat(log.fileno())
+            if not stat.S_ISREG(target.st_mode) or os.path.samestat(target, os.fstat(1)):
+                return
+            log.write((json.dumps(record) + "\n").encode())
+    except OSError:
+        pass
+
+
+def post_tool_use(event, record):
+    record["tool"] = event.get("tool_name", "")
+    record["file"] = event.get("tool_input", {}).get("file_path", "")
     root = edit_root(event)
     if root is None:
         return
-    context = check_repo(root)
+    context = check_repo(root, record)
     if context:
         output = {"hookEventName": "PostToolUse", "additionalContext": context}
-        print(json.dumps({"hookSpecificOutput": output}))
+        print(json.dumps({"hookSpecificOutput": output}), flush=True)
+        record["additionalContext"] = context
+
+
+def hook_start():
+    now = datetime.now(timezone.utc)
+    stamp = os.environ.pop("E1_HOOK_STARTED", "")
+    try:
+        return datetime.fromtimestamp(float(stamp), timezone.utc) if stamp else now
+    except (ValueError, OverflowError, OSError):
+        return now
+
+
+def hook():
+    at = hook_start()
+    started = time.monotonic() - max(0, time.time() - at.timestamp())
+    record = {
+        "at": at.isoformat(),
+        "tool": "",
+        "file": "",
+        "crapy_attempted": False,
+        "crapy_seconds": 0.0,
+        "exit": None,
+        "additionalContext": "",
+    }
+    try:
+        post_tool_use(json.load(sys.stdin), record)
+    finally:
+        append_log(record, started)
 
 
 if __name__ == "__main__":
     if sys.argv[1:] == ["--hook"]:
-        post_tool_use(json.load(sys.stdin))
+        hook()
     else:
         message = feedback(json.load(sys.stdin))
         if message:

@@ -13,6 +13,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from collections import Counter
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
@@ -56,7 +57,7 @@ def git(work, *args):
 
 
 def trial_env():
-    return {k: v for k, v in os.environ.items() if not k.startswith("GIT_") and k != "CRAPY"}
+    return {k: v for k, v in os.environ.items() if not k.startswith("GIT_") and k not in ("CRAPY", "E1_HOOK_LOG")}
 
 
 @contextmanager
@@ -125,7 +126,9 @@ def configure(work, mode, crapy, out):
         (work / ".e1/crapy").symlink_to(crapy)
         paths.insert(0, str(work / ".e1"))
     else:
-        command = shlex.join(["env", f"CRAPY={crapy}", str(HERE / "agent-hook.sh")])
+        command = shlex.join([
+            "env", f"CRAPY={crapy}", f"E1_HOOK_LOG={work / '.e1/hook.jsonl'}", str(HERE / "agent-hook.sh")
+        ])
         hook = {"type": "command", "command": command}
         settings["hooks"] = {"PostToolUse": [{"matcher": "Edit|Write|MultiEdit", "hooks": [hook]}]}
     (work / ".claude/settings.json").write_text(json.dumps(settings))
@@ -136,9 +139,7 @@ def missing_usage(record):
     return record["usd"] is None or None in record["tokens"].values()
 
 
-def metrics(result, exit_code):
-    if not isinstance(result, dict):
-        result = {}
+def metrics(result, exit_code, tool_calls):
     usage = result.get("usage")
     if not isinstance(usage, dict):
         usage = {}
@@ -149,10 +150,49 @@ def metrics(result, exit_code):
         "exit_code": exit_code,
         "is_error": result.get("is_error", exit_code != 0),
         "permission_denials": len(result.get("permission_denials") or []),
+        "tool_calls": tool_calls,
     }
     if missing_usage(record):
         record.update(usage_unknown=True, is_error=True)
     return record
+
+
+def events(path):
+    with path.open("rb") as stream:
+        for line in stream:
+            try:
+                event = json.loads(line)
+            except ValueError:
+                continue
+            if isinstance(event, dict):
+                yield event
+
+
+def tool_names(blocks):
+    for block in blocks:
+        match block:
+            case {"type": "tool_use", "name": str(name)} if name:
+                yield name
+
+
+def stream_metrics(path, exit_code):
+    result = {}
+    calls = Counter()
+    for event in events(path):
+        match event:
+            case {"type": "result"}:
+                result = event
+            case {"type": "assistant", "message": {"content": list(blocks)}}:
+                calls.update(tool_names(blocks))
+    return metrics(result, exit_code, calls)
+
+
+def hook_metrics(work, mode):
+    path = work / ".e1/hook.jsonl"
+    durations = []
+    if mode == "hook" and path.is_file():
+        durations = [e["seconds"] for e in events(path) if valid_amount(e.get("seconds"))]
+    return {"hook_calls": len(durations), "hook_seconds": math.fsum(durations)}
 
 
 def invoke(args, task, work, env, extra):
@@ -162,23 +202,23 @@ def invoke(args, task, work, env, extra):
             shutil.copytree(task["dir"] / overlay, work, dirs_exist_ok=True)
         elif overlay != "idle":
             raise ValueError(f"Unknown E1_FAKE value {overlay!r}")
-        return metrics({"usage": dict.fromkeys(TOKEN_KEYS.values(), 0), "total_cost_usd": 0}, 0)
+        return metrics({"usage": dict.fromkeys(TOKEN_KEYS.values(), 0), "total_cost_usd": 0}, 0, {})
 
     command = [
         shutil.which("claude") or "claude", "-p", task["prompt"], "--setting-sources", "project",
         "--strict-mcp-config", "--no-session-persistence", "--permission-mode", "acceptEdits",
-        "--output-format", "json", "--disallowedTools", "Task Agent WebFetch WebSearch",
+        "--output-format", "stream-json", "--verbose", "--disallowedTools", "Task Agent WebFetch WebSearch",
         "--model", args.model, "--max-budget-usd", args.budget_usd, *extra,
     ]
-    try:
-        run = subprocess.run(command, cwd=work, env=env, stdin=subprocess.DEVNULL, capture_output=True, timeout=1200)
-    except subprocess.TimeoutExpired:
-        return metrics({}, 124)
-    try:
-        result = json.loads(run.stdout)
-    except ValueError:
-        result = {}
-    return metrics(result, run.returncode)
+    path = work / ".e1/agent.jsonl"
+    with path.open("wb") as stream, (work / ".e1/agent.stderr").open("wb") as errors:
+        try:
+            exit_code = subprocess.run(
+                command, cwd=work, env=env, stdin=subprocess.DEVNULL, stdout=stream, stderr=errors, timeout=1200
+            ).returncode
+        except subprocess.TimeoutExpired:
+            exit_code = 124
+    return stream_metrics(path, exit_code)
 
 
 def crapy_report(work, crapy, *args):
@@ -246,6 +286,7 @@ def execute(args, trial, task, crapy, work):
     ready = time.monotonic()
     result = invoke(args, task, work, env, extra)
     elapsed = time.monotonic() - ready
+    result.update(hook_metrics(work, trial["mode"]))
     return trial | metadata(task) | result | score(work, crapy, task) | {
         "started_at": started_at, "setup_seconds": ready - start, "elapsed_seconds": elapsed,
     }
@@ -270,12 +311,24 @@ def valid_usage(record):
     return (usd is None or valid_amount(usd)) and all(n is None or valid_count(n) for n in tokens.values())
 
 
+def valid_activity(record):
+    calls = record.get("tool_calls", {})
+    hooks = record.get("hook_calls", 0)
+    seconds = record.get("hook_seconds", 0)
+    if record["mode"] != "hook" and (hooks or seconds):
+        return False
+    return (
+        valid_count(hooks) and valid_amount(seconds) and isinstance(calls, dict)
+        and all(name and valid_count(n) for name, n in calls.items())
+    )
+
+
 def valid_measurements(record):
     datetime.fromisoformat(record["started_at"])
     tokens = record["tokens"]
     if not isinstance(tokens, dict) or tokens.keys() != TOKEN_KEYS.keys():
         return False
-    if not valid_usage(record):
+    if not valid_usage(record) or not valid_activity(record):
         return False
     return (
         all(valid_amount(record[k]) for k in ("setup_seconds", "elapsed_seconds"))
