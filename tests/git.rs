@@ -1375,6 +1375,50 @@ impl Comment {
     }
 }
 
+fn comment_step_condition(action: &str) -> String {
+    let start = action
+        .find("name: Post the CRAPy report on the pull request")
+        .expect("comment step");
+    let rest = &action[start..];
+    let rest = &rest[rest.find("if: >-").expect("comment step has an if") + 6..];
+    let end = rest.find("shell:").unwrap();
+    rest[..end].split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+fn eval_condition(condition: &str, ctx: &[(&str, String)], cancelled: bool) -> bool {
+    let inner = condition
+        .trim()
+        .strip_prefix("${{")
+        .and_then(|c| c.strip_suffix("}}"))
+        .expect("expression")
+        .trim();
+    let value = |operand: &str| -> String {
+        let operand = operand.trim();
+        if let Some(lit) = operand
+            .strip_prefix('\'')
+            .and_then(|o| o.strip_suffix('\''))
+        {
+            return lit.to_string();
+        }
+        ctx.iter()
+            .find(|(k, _)| *k == operand)
+            .unwrap_or_else(|| panic!("unknown context {operand}"))
+            .1
+            .clone()
+    };
+    inner.split("&&").all(|clause| {
+        let clause = clause.trim();
+        if clause == "!cancelled()" {
+            return !cancelled;
+        }
+        if let Some((l, r)) = clause.split_once("!=") {
+            return value(l) != value(r);
+        }
+        let (l, r) = clause.split_once("==").expect("clause");
+        value(l) == value(r)
+    })
+}
+
 #[test]
 fn cr010_comment_state_never_decides_the_check() {
     let repo = fixture();
@@ -1384,16 +1428,28 @@ fn cr010_comment_state_never_decides_the_check() {
     let (first, first_code) = crapy(root, &["--diff", "--ratchet"]);
     assert_eq!(first_code, 1);
 
-    // Fork: the Action never comments on a fork, so the check runs with no
-    // comment write at all and still returns the local decision.
+    // Fork gate: GitHub evaluates the `if:` of the comment step, so read it
+    // from action.yml and evaluate it for a same-repo and a fork event.
     let action =
         fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("action.yml")).unwrap();
-    assert!(action.contains("github.event.pull_request.head.repo.full_name == github.repository"));
-    let gate = Comment::new();
+    let condition = comment_step_condition(&action);
+    let ctx = |head: &str| -> Vec<(&'static str, String)> {
+        vec![
+            ("steps.check.outputs.report", "/tmp/report.json".into()),
+            ("inputs.comment", "true".into()),
+            ("github.event_name", "pull_request".into()),
+            ("github.event.pull_request.head.repo.full_name", head.into()),
+            ("github.repository", "acme/app".into()),
+            ("github.actor", "dev".into()),
+        ]
+    };
+    assert!(eval_condition(&condition, &ctx("acme/app"), false));
+    assert!(!eval_condition(&condition, &ctx("fork/app"), false));
+    // The check step has no `if:`: it runs on the fork and decides the same.
     let (fork, fork_code) = crapy(root, &["--diff", "--ratchet"]);
     assert_eq!(fork_code, first_code);
     assert_eq!(comparable(&fork), comparable(&first));
-    assert_eq!(gate.log(), "");
+    let gate = Comment::new();
 
     // The report the Action publishes comes from the plain full scan.
     let report = gate.file("report.json");
