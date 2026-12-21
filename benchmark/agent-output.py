@@ -84,6 +84,7 @@ def edit_root(event):
 
 def run_crapy(root, record):
     crapy = os.environ.get("CRAPY") or "crapy"
+    record["crapy_attempted"] = True
     started = time.monotonic()
     try:
         result = subprocess.run(
@@ -107,17 +108,17 @@ def check_repo(root, record):
 
 
 def append_log(record, started):
-    path = os.environ.get("E1_HOOK_LOG")
-    if not path:
+    path = Path(os.environ.get("E1_HOOK_LOG", ""))
+    if not path.is_absolute():
         return
     record["seconds"] = time.monotonic() - started
     try:
         flags = os.O_WRONLY | os.O_CREAT | os.O_APPEND | os.O_NONBLOCK
-        with os.fdopen(os.open(path, flags, 0o600), "a") as log:
+        with os.fdopen(os.open(path, flags, 0o600), "ab", buffering=0) as log:
             target = os.fstat(log.fileno())
             if not stat.S_ISREG(target.st_mode) or os.path.samestat(target, os.fstat(1)):
                 return
-            log.write(json.dumps(record) + "\n")
+            log.write((json.dumps(record) + "\n").encode())
     except OSError:
         pass
 
@@ -151,6 +152,7 @@ def hook():
         "at": at.isoformat(),
         "tool": "",
         "file": "",
+        "crapy_attempted": False,
         "crapy_seconds": 0.0,
         "exit": None,
         "additionalContext": "",
