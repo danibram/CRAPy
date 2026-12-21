@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-# Purpose: Give the E1 agent a location and a fix hint for each worsening.
-# Invariants: Only worsened limits count. An unverified scan takes precedence.
-# Verify: python3 -I benchmark/test_agent_hook.py -v
+# Purpose: Give the agent a location and fix hint for each worsening. E1_HOOK_REMAINING=1 adds remaining findings.
+# Invariants: Worsened limits come first. An unverified scan takes precedence.
+# Verify: python3 -I benchmark/test_agent_hook_e1b.py -v && python3 -I benchmark/test_agent_hook.py -v
 
 import hashlib
 import json
@@ -42,14 +42,20 @@ def number(value):
     return str(value)
 
 
-def finding(change):
-    metric = change["metric"]
+def finding_key(item):
+    if "after" in item:
+        return item["path"], item["evidence_line"], item["function"], item["metric"]
+    return item["file"], item["line"], item["function"], item["metric"]
+
+
+def finding(item):
+    path, evidence, function, metric = finding_key(item)
     hint = HINTS.get(metric, "Check the reported limit at the evidence line.")
-    line = (
-        f"{change['path']}:{change['evidence_line']} {change['function']} {metric} "
-        f"{number(change['before'])} -> {number(change['after'])} "
-        f"(limit {number(change['limit'])}) Hint: {hint}"
-    )
+    if "after" in item:
+        value = f"{number(item['before'])} -> {number(item['after'])}"
+    else:
+        value = f"still {number(item['value'])}"
+    line = f"{path}:{evidence} {function} {metric} {value} (limit {number(item['limit'])}) Hint: {hint}"
     return " ".join(line.splitlines())
 
 
@@ -58,22 +64,37 @@ def unverified(error):
     return f"CRAPy could not verify the change: {detail}"
 
 
-def feedback(report):
+def verification_error(report):
     comparison = report.get("comparison") or report
     if "unverified" in (report.get("verdict"), comparison.get("verdict")):
         errors = report.get("errors") or comparison.get("errors") or ["unknown error"]
         return unverified(errors[0])
+    return None
 
-    changes = [change for change in comparison["changes"] if change["worsened"]]
-    lines = [finding(change) for change in changes[:MAX_FINDINGS]]
-    if len(changes) > MAX_FINDINGS:
-        lines[-1] += f" | and {len(changes) - MAX_FINDINGS} more"
+
+def format_findings(findings):
+    lines = [finding(item) for item in findings[:MAX_FINDINGS]]
+    if len(findings) > MAX_FINDINGS:
+        lines[-1] += f" | and {len(findings) - MAX_FINDINGS} more"
     return "\n".join(lines)
 
 
-def read_feedback(data):
+def feedback(report, file_reports):
+    if error := verification_error(report):
+        return error
+    comparison = report.get("comparison") or report
+    findings = [change for change in comparison["changes"] if change["worsened"]]
+    worsened = {finding_key(change) for change in findings}
+    for scan in file_reports:
+        if error := verification_error(scan):
+            return error
+        findings.extend(item for item in scan["findings"] if finding_key(item) not in worsened)
+    return format_findings(findings)
+
+
+def read_feedback(data, file_reports=()):
     try:
-        return feedback(json.loads(data))
+        return feedback(json.loads(data), file_reports)
     except (ValueError, AttributeError, KeyError, TypeError):
         return unverified("invalid or incomplete CRAPy report")
 
@@ -138,26 +159,38 @@ def update_snapshot(root, session):
     )
     if changed or (previous and not same_base):
         save_snapshot(path, {"session": session, "head": head, "files": current})
-    return changed, bool(current)
+    return changed, current
 
 
-def should_scan(root, event, record):
-    try:
-        changed, has_diff = update_snapshot(root, event.get("session_id"))
-    except Exception as error:
-        record["snapshot_error"] = str(error) or type(error).__name__
-        if record["tool"] != "Bash":
-            return True
-        changed = sorted(changed_code_files(root))
-        has_diff = bool(changed)
-    if record["tool"] != "Bash":
-        return True
+def bash_targets(record, changed, current, remaining):
     record["changed_files"] = changed
     record["file"] = ", ".join(changed)
-    if not changed or not has_diff:
+    if not changed or not current:
         record["reason"] = "no new code changes" if not changed else "no code diff against HEAD"
-        return False
-    return True
+        return None
+    return sorted(current) if remaining else []
+
+
+def scan_targets(root, event, record):
+    """Return extra files to scan, or None to skip the hook entirely."""
+    remaining = os.environ.get("E1_HOOK_REMAINING") == "1"
+    try:
+        changed, current = update_snapshot(root, event.get("session_id"))
+    except Exception as error:
+        record["snapshot_error"] = str(error) or type(error).__name__
+        if record["tool"] == "Bash":
+            current = changed_code_files(root)
+            return bash_targets(record, sorted(current), current, remaining)
+    else:
+        if record["tool"] == "Bash":
+            return bash_targets(record, changed, current, remaining)
+        if remaining and not changed:
+            record["reason"] = "no new code changes"
+            return None
+    if not remaining:
+        return []
+    path = (Path(event["cwd"]) / record["file"]).resolve().relative_to(root)
+    return [str(path)]
 
 
 def edit_root(event, record):
@@ -196,29 +229,35 @@ def valid_edit(cwd, root, record):
     return True
 
 
-def run_crapy(root, record):
+def run_crapy(root, record, *args):
     crapy = os.environ.get("CRAPY") or "crapy"
     record["crapy_attempted"] = True
     started = time.monotonic()
     try:
-        result = subprocess.run(
-            [crapy, ".", "--diff=HEAD", "--ratchet", "--json"],
+        return subprocess.run(
+            [crapy, *args],
             cwd=root,
             capture_output=True,
             timeout=30,
         )
-        record["exit"] = result.returncode
-        return result
     finally:
-        record["crapy_seconds"] = time.monotonic() - started
+        record["crapy_seconds"] += time.monotonic() - started
 
 
-def check_repo(root, record):
+def file_reports(root, record, targets):
+    for name in targets:
+        path = root / name
+        if path.resolve().is_relative_to(root) and path.is_file():
+            yield json.loads(run_crapy(root, record, "--json", "--", name).stdout)
+
+
+def check_repo(root, record, targets):
     try:
-        result = run_crapy(root, record)
+        result = run_crapy(root, record, ".", "--diff=HEAD", "--ratchet", "--json")
+        record["exit"] = result.returncode
+        return read_feedback(result.stdout, file_reports(root, record, targets))
     except (OSError, subprocess.TimeoutExpired) as error:
         return unverified(error)
-    return read_feedback(result.stdout)
 
 
 def append_log(record, started):
@@ -248,9 +287,12 @@ def post_tool_use(event, record):
     if isinstance(inputs, dict):
         record["file"] = inputs.get("file_path", "")
     root = edit_root(event, record)
-    if root is None or not should_scan(root, event, record):
+    if root is None:
         return
-    context = check_repo(root, record)
+    targets = scan_targets(root, event, record)
+    if targets is None:
+        return
+    context = check_repo(root, record, targets)
     if context:
         output = {"hookEventName": "PostToolUse", "additionalContext": context}
         print(json.dumps({"hookSpecificOutput": output}), flush=True)

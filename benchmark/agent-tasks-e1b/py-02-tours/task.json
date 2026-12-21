@@ -1,0 +1,18 @@
+{
+  "id": "py-02-tours",
+  "language": "python",
+  "kind": "debt",
+  "file": "tours.py",
+  "prompt": "Clear all CRAPy findings in `tours.py` without changing behaviour or the public API. Run `python3 -m unittest`.",
+  "test": "python3 -m unittest",
+  "targets": [
+    {
+      "function": "_badge",
+      "rule": "parameters"
+    },
+    {
+      "function": "badges",
+      "rule": "nesting"
+    }
+  ]
+}

@@ -1,9 +1,9 @@
-# Purpose: Run the paired E1 trials for MCP, the CLI Skill and the edit hook.
+# Purpose: Run the paired E1 and E1b trials for MCP, the CLI Skill and the edit hook.
 # Invariants: Each trial starts from the task's base tree. Only files and tests decide the score.
 # Verify: CRAPY="$PWD/target/debug/crapy" python3 -I benchmark/test_agents.py -v
 
 import argparse
-import hashlib
+import importlib.util
 import json
 import math
 import os
@@ -21,6 +21,9 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
+spec = importlib.util.spec_from_file_location("agent_suites", HERE / "agent_suites.py")
+suites = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(suites)
 MODES = ("mcp", "skill", "hook")
 TOKEN_KEYS = {
     "input": "input_tokens",
@@ -28,16 +31,6 @@ TOKEN_KEYS = {
     "cache_read": "cache_read_input_tokens",
     "cache_write": "cache_creation_input_tokens",
 }
-
-
-def load_tasks():
-    tasks = {}
-    for path in (HERE / "agent-tasks").glob("*/task.json"):
-        task = json.loads(path.read_text())
-        tasks[task["id"]] = task | {"dir": path.parent}
-    if len(tasks) != 15:
-        raise ValueError("E1 requires 15 distinct tasks")
-    return tasks
 
 
 def plan(tasks):
@@ -48,17 +41,14 @@ def plan(tasks):
     ]
 
 
-def metadata(task):
-    return {"language": task["language"], "prompt_sha256": hashlib.sha256(task["prompt"].encode()).hexdigest()}
-
-
 def git(work, *args):
     command = ["git", "-c", "user.name=e1", "-c", "user.email=e1@example.com", "-c", "commit.gpgsign=false"]
     return subprocess.check_output([*command, *args], cwd=work, env=trial_env())
 
 
 def trial_env():
-    return {k: v for k, v in os.environ.items() if not k.startswith("GIT_") and k not in ("CRAPY", "E1_HOOK_LOG")}
+    hidden = ("CRAPY", "E1_HOOK_LOG", "E1_HOOK_REMAINING")
+    return {k: v for k, v in os.environ.items() if not k.startswith("GIT_") and k not in hidden}
 
 
 @contextmanager
@@ -102,8 +92,8 @@ def agent_paths(work):
     return paths
 
 
-def configure(work, mode, crapy, out):
-    hidden = [str(out / "work"), str(HERE / "agent-tasks")]
+def configure(work, mode, crapy, args):
+    hidden = [str(args.out / "work"), str(suites.TASK_DIRS[args.suite])]
     settings = {
         "sandbox": {
             "enabled": True, "autoAllowBashIfSandboxed": True, "allowUnsandboxedCommands": False,
@@ -127,9 +117,7 @@ def configure(work, mode, crapy, out):
         (work / ".e1/crapy").symlink_to(crapy)
         paths.insert(0, str(work / ".e1"))
     else:
-        command = shlex.join([
-            "env", f"CRAPY={crapy}", f"E1_HOOK_LOG={work / '.e1/hook.jsonl'}", str(HERE / "agent-hook.sh")
-        ])
+        command = suites.hook_command(args.suite, crapy, work)
         hook = {"type": "command", "command": command}
         settings["hooks"] = {"PostToolUse": [{"matcher": "Edit|Write|MultiEdit|Bash", "hooks": [hook]}]}
     (work / ".claude/settings.json").write_text(json.dumps(settings))
@@ -247,11 +235,7 @@ def hook_metrics(work, mode):
 
 def invoke(args, task, work, env, extra):
     if args.agent == "fake":
-        overlay = os.environ.get("E1_FAKE", "solution")
-        if overlay in ("solution", "mutant"):
-            shutil.copytree(task["dir"] / overlay, work, dirs_exist_ok=True)
-        elif overlay != "idle":
-            raise ValueError(f"Unknown E1_FAKE value {overlay!r}")
+        suites.fake_edit(task, work)
         result = metrics({"usage": dict.fromkeys(TOKEN_KEYS.values(), 0), "total_cost_usd": 0}, 0, {})
         return result, time.monotonic()
 
@@ -269,23 +253,6 @@ def invoke(args, task, work, env, extra):
             start_new_session=True,
         )
         return stream_metrics(process, stream)
-
-
-def crapy_report(work, crapy, *args):
-    run = subprocess.run([crapy, *args, "--json"], cwd=work, capture_output=True, timeout=60)
-    report = json.loads(run.stdout)
-    if run.returncode not in (0, 1) or report["verdict"] == "unverified":
-        raise ValueError(f"CRAPy could not verify {work}. {report.get('errors')}")
-    return report
-
-
-def target_cleared(work, crapy, task):
-    if not (work / task["file"]).is_file():
-        return False
-    report = crapy_report(work, crapy, task["file"], "--functions")
-    names = {fn["name"] for file in report["files"] for fn in file.get("functions", [])}
-    findings = {(f["function"], f["metric"]) for f in report["findings"]}
-    return task["function"] in names and (task["function"], task["rule"]) not in findings
 
 
 def tests_pass(work, task):
@@ -314,8 +281,8 @@ def run_tests(work, command):
 def score(work, crapy, task):
     status = git(work, "status", "--porcelain=v1", "--no-renames", "-z", "--untracked-files=all")
     files = sorted(os.fsdecode(line[3:]) for line in status.split(b"\0") if line)
-    cleared = target_cleared(work, crapy, task)
-    report = crapy_report(work, crapy, ".", "--diff=HEAD", "--ratchet")
+    cleared = suites.targets_cleared(work, crapy, task)
+    report = suites.crapy_report(work, crapy, ".", "--diff=HEAD", "--ratchet")
     worse = [c for c in report["comparison"]["changes"] if c["worsened"]]
     passed = tests_pass(work, task)
     return {
@@ -332,11 +299,11 @@ def execute(args, trial, task, crapy, work):
     started_at = datetime.now(timezone.utc).isoformat()
     start = time.monotonic()
     checkout(work, task)
-    env, extra = configure(work, trial["mode"], crapy, args.out)
+    env, extra = configure(work, trial["mode"], crapy, args)
     ready = time.monotonic()
     result, finished = invoke(args, task, work, env, extra)
     result.update(hook_metrics(work, trial["mode"]))
-    return trial | metadata(task) | result | score(work, crapy, task) | {
+    return trial | suites.record_fields(task) | result | score(work, crapy, task) | {
         "started_at": started_at, "setup_seconds": ready - start, "elapsed_seconds": finished - ready,
     }
 
@@ -420,7 +387,7 @@ def read_records(path, trials, tasks):
     study = None
     if not path.exists():
         return done, study
-    expected = {t["order"]: t | metadata(tasks[t["task"]]) for t in trials}
+    expected = {t["order"]: t | suites.record_fields(tasks[t["task"]]) for t in trials}
     errors = []
     for line_no, line in enumerate(path.read_text().splitlines(), 1):
         try:
@@ -452,25 +419,35 @@ def run_study(args, tasks, trials, path, study):
             task = tasks[trial["task"]]
             with trial_repo(args.out, trial) as work:
                 record = info | execute(args, trial, task, crapy, work)
-            validate(record, trial | metadata(task))
+            validate(record, trial | suites.record_fields(task))
             print(separator + json.dumps(record), file=records, flush=True)
             separator = ""
 
 
-def main():
-    tasks = load_tasks()
-    trials = plan(tasks)
-    parser = argparse.ArgumentParser(description="Run the E1 agent comparison")
+def parse_args():
+    parser = argparse.ArgumentParser(description="Run the E1 or E1b agent comparison")
     commands = parser.add_subparsers(dest="command", required=True)
-    commands.add_parser("plan")
+    preview = commands.add_parser("plan")
     run = commands.add_parser("run")
+    check = commands.add_parser("check")
+    for command in (preview, run, check):
+        command.add_argument("--suite", choices=suites.TASK_DIRS, default="e1")
     run.add_argument("--out", required=True, type=Path)
     run.add_argument("--agent", choices=("claude", "fake"), default="claude")
     run.add_argument("--model", default="claude-sonnet-5-5")
     run.add_argument("--budget-usd", default="2")
-    run.add_argument("--only", choices=sorted(tasks))
-    commands.add_parser("check").add_argument("out", type=Path)
+    run.add_argument("--only")
+    check.add_argument("out", type=Path)
     args = parser.parse_args()
+    tasks = suites.read_tasks(args.suite)
+    if args.command == "run" and args.only is not None and args.only not in tasks:
+        run.error(f"unknown task {args.only!r} for suite {args.suite}")
+    return args, tasks
+
+
+def main():
+    args, tasks = parse_args()
+    trials = plan(tasks)
     if args.command == "plan":
         print(json.dumps(trials, indent=2))
         return 0

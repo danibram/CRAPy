@@ -1,0 +1,9 @@
+{
+  "id": "py-03-printing",
+  "language": "python",
+  "kind": "feature",
+  "file": "printing.py",
+  "prompt": "In `printing.py`, include the job's bleed on all four edges when quoting ink. Expand each dimension by twice bleed_mm before rounding the area. Keep existing rates and copy counts. Run `python3 -m unittest`. The project keeps CRAPy clean: your change must not add CRAPy findings.",
+  "test": "python3 -m unittest",
+  "targets": []
+}
