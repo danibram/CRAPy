@@ -45,7 +45,7 @@ fn cr016_the_verify_steps_build_the_prototype_too() {
     assert!(
         reference.contains("cargo clippy --locked --all-targets --features mcp -- -D warnings")
     );
-    assert!(reference.contains("cargo test --locked --features mcp --test mcp"));
+    assert!(reference.contains("cargo test --locked --features mcp --bins --test mcp"));
 }
 
 #[test]
