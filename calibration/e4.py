@@ -1,7 +1,7 @@
-# Purpose: Scan the CR-021 pilot with the published release and each E4 candidate.
+# Purpose: Scan the CR-021 pilot and draw blind review forms for E4.
 # Invariants: Verify every locked file before scanning. Keep parser rejections in coverage.
-# Verify: python3 -I tests/acceptance/cr022_draw.py Draw Scan
-"""Reproduce the E4 scan from local archives and a trusted candidate binary."""
+# Verify: E4_PACKET=/path/to/packet.jsonl python3 -I tests/acceptance/cr022_draw.py
+"""Reproduce the E4 scan and seeded sample from local inputs."""
 
 import argparse
 import csv
@@ -20,7 +20,8 @@ from tempfile import TemporaryDirectory
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tests/acceptance"))
 from cr022_draw import (
-    BASE, BASELINE, CANDIDATES, RELEASE, SCAN, check, coverage, lock, population, replay_scan,
+    BASE, BASELINE, CANDIDATES, FORM, RELEASE, SAMPLE, SCAN, SEED,
+    body_of, check, coverage, draw, lock, population, read, replay_scan,
 )
 
 sys.path.insert(0, str(BASE / "calibration"))
@@ -47,13 +48,17 @@ def unpack_project(archive, row, project, dest):
 
 
 def unpack_sources(archives, projects, dest):
+    roots = {}
     with (BASE / "calibration/pilot.tsv").open() as stream:
         rows = csv.DictReader(stream, delimiter="\t")
         for index, (row, project) in enumerate(zip(rows, projects, strict=True)):
             checksum = row["sha256"]
             check(checksum == project["provenance"]["sha256"], f"Wrong archive for {row['project']}")
             archive = checked(archives / f"{checksum}.tar.gz", checksum)
-            unpack_project(archive, row, project, dest / str(index))
+            root = dest / str(index)
+            unpack_project(archive, row, project, root)
+            roots[row["project"]] = root
+    return roots
 
 
 def unpack_release(path, dest):
@@ -153,6 +158,76 @@ def run_pilot_scan(args):
     return record
 
 
+def measurements(scan):
+    """Use the first reporting candidate in the fixed comparison order."""
+    measured = {}
+    for candidate in scan["candidates"]:
+        for project in candidate["projects"]:
+            for path, function, line, rule, value, limit in project["findings"]:
+                key = project["project"], path, function, line, rule
+                measured.setdefault(key, (value, limit))
+    return measured
+
+
+def draw_sample(projects):
+    scan = read(SCAN)
+    raised = replay_scan(scan, projects)
+    measured = measurements(scan)
+    ranges = {
+        (project["project"], path): [(start, end) for start, end, _, _ in functions]
+        for project in projects for path, _, _, _, functions in project["files"]
+    }
+    items = []
+    for number, key in enumerate(draw(raised), 1):
+        language, project, path, function, line, rule = key
+        start, end = body_of(ranges[project, path], line)
+        value, limit = measured[key[1:]]
+        items.append({
+            "id": f"E4-{number:03d}", "language": language, "project": project,
+            "path": path, "function": function, "line": line, "start": start, "end": end,
+            "rule": rule, "value": value, "limit": limit, "raised_by": raised[key],
+        })
+    return {"seed": SEED, "findings": items}
+
+
+def blind_form(item, root):
+    lines = (root / item["path"]).read_text(encoding="utf-8").splitlines()
+    first = max(1, item["start"] - 20)
+    last = min(len(lines), item["end"] + 20)
+    form = {key: value for key, value in item.items() if key in FORM}
+    form["source"] = "\n".join(f"{n}|{lines[n - 1]}" for n in range(first, last + 1))
+    return form
+
+
+def packet_path(value):
+    packet = Path(value).resolve()
+    if not packet.parent.is_dir():
+        raise argparse.ArgumentTypeError("choose an existing output directory")
+    if packet.is_relative_to(BASE) or any(parent.samefile(BASE) for parent in packet.parents):
+        raise argparse.ArgumentTypeError("choose a file outside the repository")
+    return packet
+
+
+def write_packet(packet, items, roots):
+    with TemporaryDirectory(dir=packet.parent) as temp:
+        output = Path(temp) / "packet.jsonl"
+        with output.open("w", encoding="utf-8") as stream:
+            for item in items:
+                form = blind_form(item, roots[item["project"]])
+                stream.write(json.dumps(form, allow_nan=False) + "\n")
+        output.replace(packet)
+
+
+def run_sample(args):
+    projects = lock()
+    sample = draw_sample(projects)
+    with TemporaryDirectory() as sources:
+        roots = unpack_sources(args.archives, projects, Path(sources))
+        record(SAMPLE, sample, args.check)
+        if args.packet:
+            write_packet(args.packet, sample["findings"], roots)
+
+
 def render(value, indent=""):
     """Keep each rejection, finding and coverage pair on one line."""
     child = indent + "  "
@@ -167,21 +242,34 @@ def render(value, indent=""):
     return left + "\n" + ",\n".join(child + row for row in rows) + "\n" + indent + right
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    command = parser.add_subparsers(required=True).add_parser("scan")
-    for name in ("archives", "release", "candidate"):
-        command.add_argument(f"--{name}", type=Path, required=True)
-    command.add_argument("--revision", required=True)
-    command.add_argument("--check", action="store_true")
-    args = parser.parse_args()
-    data = (render(run_pilot_scan(args)) + "\n").encode()
-    output = BASE / SCAN
-    if args.check:
+def record(name, value, check_only):
+    data = (render(value) + "\n").encode()
+    output = BASE / name
+    if check_only:
         if not output.is_file() or output.read_bytes() != data:
-            raise SystemExit(f"{SCAN} differs from the reproduced scan")
+            raise SystemExit(f"{name} differs from the reproduced record")
     else:
         output.write_bytes(data)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    commands = parser.add_subparsers(dest="command", required=True)
+    scan = commands.add_parser("scan")
+    sample = commands.add_parser("sample")
+    for command in (scan, sample):
+        command.add_argument("--archives", type=Path, required=True)
+        command.add_argument("--check", action="store_true")
+    scan.add_argument("--release", type=Path, required=True)
+    scan.add_argument("--candidate", type=Path, required=True)
+    scan.add_argument("--revision", required=True)
+    sample.add_argument("--packet", type=packet_path, metavar="FILE",
+                        help="Write blind JSONL forms outside the repository")
+    args = parser.parse_args()
+    if args.command == "sample":
+        run_sample(args)
+    else:
+        record(SCAN, run_pilot_scan(args), args.check)
 
 
 if __name__ == "__main__":
