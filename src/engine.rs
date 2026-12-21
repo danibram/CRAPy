@@ -1,6 +1,10 @@
+//! Purpose: Match parser nodes to the engine's function metrics.
+//! Invariants: Nodes and metrics agree on function order and source ranges.
+//! Verify: cargo test --locked --test measurement --test hints
+
 mod bindings;
 mod compat;
-use crate::{FileReport, Function, ScopeEvidence, ScopePart, syntax};
+use crate::{FileReport, Function, Policy, ScopeEvidence, ScopePart, hints, syntax};
 use big_code_analysis::tree_sitter::Node;
 use big_code_analysis::{Ast, FuncSpace, LANG, MetricsOptions, SpaceKind, get_from_ext};
 use big_code_analysis_ast::{self as tags, Checker, Getter, Search};
@@ -32,7 +36,7 @@ struct SiblingOwner {
 
 #[derive(Default)]
 pub(crate) struct Index<'a> {
-    functions: VecDeque<Node<'a>>,
+    pub(crate) functions: VecDeque<Node<'a>>,
     has_js_bindings: bool,
     owners: HashMap<usize, Option<ScopePart>>,
     owner_nodes: Vec<Node<'a>>,
@@ -389,7 +393,8 @@ fn flatten(
         let line = space.start_line;
         let n = nodes
             .functions
-            .pop_front()
+            .get(out.len())
+            .copied()
             .ok_or_else(|| format!("line {line}: missing function node"))?;
         let end = n.end_position();
         if n.start_position().row + 1 != line
@@ -412,7 +417,13 @@ fn flatten(
     Ok(())
 }
 
-pub fn scan(name: &str, code: &str) -> Result<FileReport, String> {
+pub(crate) struct Source<'a> {
+    pub path: &'a str,
+    pub policy: Option<&'a Policy>,
+}
+
+pub(crate) fn scan(source: &Source, code: &str) -> Result<(FileReport, Vec<hints::Hint>), String> {
+    let name = source.path;
     let lang = language(Path::new(name)).ok_or("Unsupported extension")?;
     let (ast, syntax_adaptations) = compat::parse(name, code, lang)?;
     let mut file = FileReport {
@@ -436,7 +447,7 @@ pub fn scan(name: &str, code: &str) -> Result<FileReport, String> {
         .map_err(|e| e.to_string())?;
     let mut nodes = classify(&ast);
     flatten(&raw, &mut nodes, code, &mut file.functions, &file.language)?;
-    if !nodes.functions.is_empty() {
+    if nodes.functions.len() != file.functions.len() {
         return Err("Missing engine metrics for recognized functions".into());
     }
     let mut seen = HashSet::new();
@@ -453,5 +464,6 @@ pub fn scan(name: &str, code: &str) -> Result<FileReport, String> {
         });
     }
     file.bca = Some(raw);
-    Ok(file)
+    let hints = hints::collect(&file, code, &nodes, source.policy);
+    Ok((file, hints))
 }

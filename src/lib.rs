@@ -21,6 +21,7 @@ pub use experimental::Experimental;
 pub mod git;
 mod graph;
 mod health;
+pub mod hints;
 pub use health::{Bound, Measurement};
 mod scoring;
 mod syntax;
@@ -28,7 +29,6 @@ pub use scoring::{Contribution, Estimate, HealthModel};
 
 use big_code_analysis::FuncSpace;
 use coverage::Reports as CoverageReports;
-pub use engine::scan as measure_source;
 use ignore::WalkBuilder;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
@@ -317,6 +317,7 @@ pub struct Report {
     pub summary: Summary,
     pub findings: Vec<Finding>,
     pub warnings: Vec<Finding>,
+    pub hints: Vec<hints::Hint>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub clones: Vec<Vec<String>>,
     #[serde(skip_serializing_if = "graph::Modules::is_empty")]
@@ -491,12 +492,22 @@ fn discover(root: &Path, errors: &mut Vec<String>) -> Vec<PathBuf> {
     paths
 }
 
+pub fn measure_source(name: &str, code: &str) -> Result<FileReport, String> {
+    let source = engine::Source {
+        path: name,
+        policy: None,
+    };
+    Ok(engine::scan(&source, code)?.0)
+}
+
 fn scan_sources(
     root: &Path,
     paths: Vec<PathBuf>,
     coverage: &mut CoverageReports,
     errors: &mut Vec<String>,
-) -> Vec<FileReport> {
+    policy: &Policy,
+) -> (Vec<FileReport>, Vec<hints::Hint>) {
+    let mut hints = Vec::new();
     let directory = root.is_dir();
     let mut files = Vec::new();
     for path in paths {
@@ -505,7 +516,11 @@ fn scan_sources(
         } else {
             &path
         };
-        let name = display.to_string_lossy().to_string();
+        let display = display.to_string_lossy();
+        let name = engine::Source {
+            path: &display,
+            policy: Some(policy),
+        };
         let scanned = std::fs::read_to_string(&path)
             .map_err(|e| e.to_string())
             .and_then(|code| {
@@ -513,16 +528,17 @@ fn scan_sources(
                     .map_err(|_| "Analyzer failed while processing source".to_string())?
             });
         match scanned {
-            Ok(mut file) => {
+            Ok((mut file, advice)) => {
+                hints.extend(advice);
                 if let Err(e) = coverage.apply(&path, &mut file) {
-                    errors.push(format!("{name}: {e}"));
+                    errors.push(format!("{display}: {e}"));
                 }
                 files.push(file)
             }
-            Err(e) => errors.push(format!("{name}: {e}")),
+            Err(e) => errors.push(format!("{display}: {e}")),
         }
     }
-    files
+    (files, hints)
 }
 
 pub fn analyze(
@@ -556,7 +572,7 @@ pub fn analyze_with_coverages(
     let mut errors = Vec::new();
     let paths = discover(root, &mut errors);
     let mut coverage = CoverageReports::read(coverage_paths, &paths)?;
-    let files = scan_sources(root, paths, &mut coverage, &mut errors);
+    let (files, hints) = scan_sources(root, paths, &mut coverage, &mut errors, &policy);
     errors.extend(coverage.errors());
     let mut report = Report {
         engine: engine::ENGINE,
@@ -565,6 +581,7 @@ pub fn analyze_with_coverages(
         verdict: "unverified",
         policy: policy.with_warnings(),
         summary: Summary::default(),
+        hints,
         findings: vec![],
         warnings: vec![],
         clones: vec![],
