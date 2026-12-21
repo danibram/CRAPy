@@ -18,6 +18,7 @@ fn crapy(dir: &Path, args: &[&str]) -> Command {
 }
 
 /// Runs a command with stdin left open and empty, and kills it if it has not ended in 20 s.
+#[cfg(not(feature = "mcp"))]
 fn run_open(mut command: Command) -> Output {
     let mut child = command
         .stdin(Stdio::piped())
