@@ -5,13 +5,16 @@
 # Verify: python3 -I benchmark/test_agents.py -v
 """Exercise benchmark/agents.py through its command line with the offline fake agent."""
 
+import importlib.util
 import json
 import os
+import signal
 import subprocess
 import tempfile
 import unittest
 from collections import Counter
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 RUNNER = ROOT / "benchmark" / "agents.py"
@@ -134,6 +137,35 @@ class Scoring(unittest.TestCase):
             self.assertFalse(record["target_cleared"], record)
             self.assertFalse(record["solved"], record)
             self.assertEqual(record["changed_files"], [])
+
+
+class Stop(unittest.TestCase):
+    def test_a_group_left_with_only_zombies_counts_as_stopped(self):
+        # On macOS, killpg on a process group whose members are all zombies fails with EPERM.
+        spec = importlib.util.spec_from_file_location("agents", RUNNER)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        sent = []
+
+        def killpg(pid, sig):
+            sent.append(sig)
+            if sig == 0:
+                raise PermissionError(1, "Operation not permitted")
+
+        class Finished:
+            pid = 999_999
+            returncode = 0
+
+            def poll(self):
+                return 0
+
+            def wait(self, timeout=None):
+                return 0
+
+        with mock.patch.object(module.os, "killpg", killpg):
+            module.stop_group(Finished())
+        self.assertEqual(sent[0], signal.SIGTERM)
+        self.assertNotIn(signal.SIGKILL, sent)
 
 
 class Check(unittest.TestCase):
