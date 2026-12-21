@@ -64,22 +64,46 @@ def feedback(report):
     return "\n".join(lines)
 
 
-def edit_root(event):
-    if event.get("hook_event_name", "PostToolUse") != "PostToolUse":
-        return None
-    if event.get("tool_name") not in ("Edit", "Write"):
-        return None
-    cwd = Path(event["cwd"])
-    path = cwd / event["tool_input"]["file_path"]
-    if path.suffix.lower() not in CODE_SUFFIXES:
-        return None
+def repo_root(cwd):
     result = subprocess.run(
         ["git", "rev-parse", "--show-toplevel"], cwd=cwd, capture_output=True, timeout=5
     )
     if result.returncode:
         return None
-    root = Path(os.fsdecode(result.stdout.removesuffix(b"\n"))).resolve()
-    return root if path.resolve().is_relative_to(root) else None
+    return Path(os.fsdecode(result.stdout.removesuffix(b"\n"))).resolve()
+
+
+def is_code(path):
+    return path.suffix.lower() in CODE_SUFFIXES
+
+
+def has_code_changes(root):
+    for args in (
+        ["diff", "--name-only", "-z", "HEAD", "--"],
+        ["ls-files", "--others", "--exclude-standard", "-z"],
+    ):
+        result = subprocess.run(["git", *args], cwd=root, capture_output=True, timeout=5)
+        paths = os.fsdecode(result.stdout).split("\0")
+        if not result.returncode and any(is_code(Path(path)) for path in paths):
+            return True
+    return False
+
+
+def edit_root(event):
+    if event.get("hook_event_name", "PostToolUse") != "PostToolUse":
+        return None
+    tool = event.get("tool_name")
+    cwd = Path(event["cwd"])
+    if tool == "Bash":
+        root = repo_root(cwd)
+        return root if root and has_code_changes(root) else None
+    if tool not in ("Edit", "Write", "MultiEdit"):
+        return None
+    path = cwd / event["tool_input"]["file_path"]
+    if not is_code(path):
+        return None
+    root = repo_root(cwd)
+    return root if root and path.resolve().is_relative_to(root) else None
 
 
 def run_crapy(root, record):
