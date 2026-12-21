@@ -102,9 +102,24 @@ The check covers every function in the selected path, including unchanged code. 
 
 | Exit | Verdict | What to do |
 | ---: | --- | --- |
-| 0 | `continue` | Proceed. Optional warnings can still appear. |
-| 1 | `review` | Check the findings. At least one function exceeded a limit. |
+| 0 | `continue` | Proceed. Passing functions can still have warnings. |
+| 1 | `review` | Check the findings. At least one function exceeded a blocking limit. |
 | 2 | `unverified` | Check the errors. The scan was incomplete or found no functions. |
+
+## Default limits
+
+CRAPy checks maintainability one function at a time. By default, any of these conditions triggers `review` and exit code 1.
+
+- Cognitive complexity exceeds 20.
+- The body has more than 80 lines of code and cognitive complexity exceeds 5.
+- Control flow nests more than 4 levels deep.
+- A conditional has identical branches.
+
+On passing functions, CRAPy warns about cognitive complexity of 16 to 20, cyclomatic complexity above 10, more than 5 parameters or more than 3 boolean operators in one expression. It also warns above 80 lines when cognitive complexity is 5 or less. Warnings leave the exit code unchanged.
+
+In the [second recalibration round](https://github.com/danibram/CRAPy/blob/main/research/recalibration.md) across ten new projects, AI models did all the reviews and recommended changes to 76 of 100 functions flagged by these limits.
+
+To keep the earlier limits, save [`examples/strict.toml`](examples/strict.toml) in your project and run `crapy src --config examples/strict.toml`. In Rust, use `Policy::strict()`.
 
 ## Set your own limits
 
@@ -117,7 +132,9 @@ parameters = 4
 code_lines = 40
 ```
 
-Five parameters now trigger review. A passing function over 40 code lines gets a warning. The default review limit stays at 60 lines. [All policy settings](docs/reference.md#configure-a-decision) · [Optional five-language profile](profiles/advisory-v2/length.toml)
+Five parameters now trigger review. The `[warn]` table replaces the built-in warning list. Passing functions get a warning above 40 code lines. Length still blocks only above 80 lines when cognitive complexity exceeds 5.
+
+[All policy settings](docs/reference.md#configure-a-decision) · [Optional five-language profile](profiles/advisory-v2/length.toml)
 
 ## Live pull requests
 

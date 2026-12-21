@@ -1,3 +1,7 @@
+//! Purpose: Compare function measurements against the same policy on both sides.
+//! Invariants: A newly applicable limit can trigger review even if the value shrinks.
+//! Verify: cargo test --locked --test compare --test defaults
+
 use crate::{Bound, Function, Measurement, Policy, health};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -29,6 +33,26 @@ pub struct FunctionComparison {
     pub errors: Vec<MissingMeasurement>,
 }
 
+impl health::Limit {
+    fn comparison_bounds(
+        &self,
+        policy: &Policy,
+        base: Option<&Function>,
+        candidate: &Function,
+        raw_before: Option<Measurement>,
+    ) -> Option<(Measurement, Option<Measurement>)> {
+        let limit = self.limit?;
+        if !policy.applies(self.metric, candidate) {
+            return None;
+        }
+        let before = match base {
+            Some(f) if !policy.applies(self.metric, f) => None,
+            _ => raw_before,
+        };
+        Some((limit, before))
+    }
+}
+
 /// Compares raw measurements for one pair the caller has already matched.
 /// Pass `None` for the base when the candidate is a new function.
 /// An invalid policy returns an error. Missing required measurements yield `unverified`.
@@ -44,12 +68,15 @@ pub fn compare_function(
     let mut base_limits = base.map(|f| health::review_limits(f, policy));
 
     for rule in health::review_limits(candidate, policy) {
-        let before = base_limits
+        let raw_before = base_limits
             .as_mut()
             .and_then(Iterator::next)
             .and_then(|rule| rule.value);
-        let Some(limit) = rule.limit else { continue };
-        let missing_base = base.is_some() && before.is_none();
+        let Some((limit, before)) = rule.comparison_bounds(policy, base, candidate, raw_before)
+        else {
+            continue;
+        };
+        let missing_base = base.is_some() && raw_before.is_none();
         if missing_base {
             errors.push(MissingMeasurement {
                 side: ComparisonSide::Base,
@@ -71,7 +98,7 @@ pub fn compare_function(
         {
             worsenings.push(RuleWorsening {
                 metric: rule.metric,
-                before,
+                before: raw_before,
                 after,
                 limit,
                 bound: rule.bound,

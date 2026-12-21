@@ -54,8 +54,8 @@ Desde el repositorio de CRAPy, ejecuta `crapy examples/review/shipping.ts --expl
 
 | Código | Veredicto | Qué hacer |
 | ---: | --- | --- |
-| 0 | `continue` | Las funciones cumplen los límites. Puede haber avisos opcionales. |
-| 1 | `review` | Revisa las infracciones en `findings`. |
+| 0 | `continue` | Puedes continuar. Las funciones que pasan la revisión pueden tener avisos. |
+| 1 | `review` | Al menos una función supera un límite que bloquea. Consulta `findings`. |
 | 2 | `unverified` | Consulta `errors`. Puede faltar cobertura, haber errores de análisis o no haberse encontrado funciones. |
 
 La puntuación de salud estructural va de 0 a 100. Una cifra alta indica una estructura más sencilla según el modelo. El veredicto depende de los límites que hayas configurado. Una función puede tener buena puntuación y superar uno de esos límites.
@@ -83,23 +83,35 @@ crapy src --json > crapy-report.json
 
 La opción `--context` busca cuerpos de función duplicados y ciclos de importación en JavaScript y TypeScript. Estos datos no cambian el veredicto. Para integrar el análisis en CI, conserva el código de salida al [guardar el JSON](migration.md#run-in-ci).
 
-## Configurar los límites
+## Límites por defecto
 
-Por defecto, cada función admite hasta 10 puntos de complejidad ciclomática, 15 de complejidad cognitiva, 5 parámetros, 60 líneas de código, 4 niveles de anidamiento y 3 operadores booleanos por expresión. Las ramas idénticas activan la revisión.
+CRAPy mide la mantenibilidad de cada función. Por defecto, cualquiera de estas condiciones activa `review` y el código de salida 1.
+
+- La complejidad cognitiva supera 20.
+- El cuerpo tiene más de 80 líneas de código y la complejidad cognitiva supera 5.
+- El flujo de control supera los 4 niveles de anidamiento.
+- Un condicional tiene ramas idénticas.
+
+En las funciones que pasan la revisión, CRAPy avisa si la complejidad cognitiva está entre 16 y 20, la ciclomática supera 10, hay más de 5 parámetros o una expresión tiene más de 3 operadores booleanos. También avisa si hay más de 80 líneas y la complejidad cognitiva es de 5 o menos. Los avisos no cambian el código de salida.
+
+En la [segunda ronda de recalibración](https://github.com/danibram/CRAPy/blob/main/research/recalibration.md) con diez proyectos nuevos, los modelos de IA hicieron todas las revisiones y consideraron que 76 de las 100 funciones señaladas merecían un cambio.
+
+Para conservar los límites anteriores, guarda [`examples/strict.toml`](../examples/strict.toml) en tu proyecto y ejecuta `crapy src --config examples/strict.toml`. En Rust, usa `Policy::strict()`.
+
+## Configurar los límites
 
 Guarda este ejemplo en `crapy.toml` y ejecuta `crapy src --config crapy.toml`.
 
 ```toml
 parameters = 4
-code_lines = 60
 
 [warn]
 code_lines = 40
 ```
 
-Si la función cumple los demás límites, entre 41 y 60 líneas recibe un aviso. A partir de 61 líneas o de 5 parámetros se pide revisión. Los avisos dejan intactos la puntuación y el código de salida.
+Con 5 parámetros ya se pide revisión. La tabla `[warn]` sustituye la lista de avisos por defecto. Las funciones que pasan la revisión reciben un aviso si superan las 40 líneas de código. La longitud solo bloquea si hay más de 80 líneas y la complejidad cognitiva supera 5.
 
-El [perfil por lenguaje](../profiles/advisory-v2/length.toml) avisa desde 41 líneas en JavaScript, TypeScript y Python, 42 en Go y 47 en Rust. Puedes copiarlo a tu proyecto y pasarlo con `--config`.
+El [perfil por lenguaje](../profiles/advisory-v2/length.toml) avisa desde 41 líneas en JavaScript, TypeScript y Python, 42 en Go y 47 en Rust. Puedes copiarlo a tu proyecto y pasarlo con `--config`. Consulta [todos los ajustes](reference.md#configure-a-decision).
 
 ## Añadir cobertura
 

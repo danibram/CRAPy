@@ -1,3 +1,7 @@
+//! Purpose: Compare the Cargo subcommand with the standalone CLI.
+//! Invariants: Both commands use the same inputs and must agree on output and exit status.
+//! Verify: cargo test --locked --test cargo
+
 use std::env;
 use std::fs;
 use std::path::Path;
@@ -112,9 +116,17 @@ fn cr007_cargo_subcommand_matches_the_cli_for_the_ratchet() {
         assert_eq!(via_cargo.status.code(), Some(exit), "{via_cargo:?}");
         assert_eq!(via_cargo.stdout, direct.stdout, "{args:?}");
     };
-    let plain = ["--json", "."];
-    let diff = ["--json", ".", "--diff"];
-    let ratchet = ["--json", ".", "--diff=HEAD", "--ratchet"];
+    let strict = concat!(env!("CARGO_MANIFEST_DIR"), "/examples/strict.toml");
+    let plain = ["--json", ".", "--config", strict];
+    let diff = ["--json", ".", "--diff", "--config", strict];
+    let ratchet = [
+        "--json",
+        ".",
+        "--diff=HEAD",
+        "--ratchet",
+        "--config",
+        strict,
+    ];
     fs::write(root.join("cost.ts"), cr007_cost(6)).unwrap();
     check(&plain, 1);
     check(&diff, 1);

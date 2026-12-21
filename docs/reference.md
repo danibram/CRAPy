@@ -28,8 +28,8 @@ The path defaults to the current directory. Use `--explain` to see which measure
 
 | Exit | Verdict | What the caller should do |
 | --- | --- | --- |
-| 0 | `continue` | Proceed to the next check. All measured functions meet the configured limits. |
-| 1 | `review` | Inspect the findings. At least one function exceeded a configured limit. |
+| 0 | `continue` | Proceed to the next check. Passing functions can still have warnings. |
+| 1 | `review` | Inspect the findings. At least one function exceeded a blocking limit. |
 | 2 | `unverified` | Check the errors. Missing required data, rejected source, invalid input or zero measured functions prevent a decision. |
 
 Errors take precedence over findings. A passing result says nothing about whether the implementation meets its requirements. A function that always returns the wrong constant can pass.
@@ -42,33 +42,50 @@ By default the exit code follows the candidate verdict, so unchanged debt still 
 
 ## Configure a decision
 
-Pass `--config` with a partial TOML file. [The example policy](../examples/policy.toml) lists the defaults and optional limits. CRAPy rejects unknown keys. It accepts values equal to a limit. One function beyond a limit triggers review even if the project average is low.
+CRAPy checks maintainability per function. In the [second recalibration round](../research/recalibration.md) across ten new projects, AI models did all the reviews and recommended changes to 76 of 100 functions flagged by these limits.
 
-| Default maximum per function | Value |
-| --- | ---: |
-| Cyclomatic complexity | 10 |
-| Cognitive complexity | 15 |
-| Parameters | 5 |
-| Body lines containing code | 60 |
-| Control flow nesting | 4 |
-| Boolean operators in one expression | 3 |
-| Conditionals with identical branches | 0 |
+### Blocking limits
 
-These thresholds are starting points for a team policy. Change them to suit your project. You can also cap exits, distinct call targets, Halstead volume, Halstead difficulty and CRAP, or require a minimum Visual Studio maintainability index. A requested metric must exist on every measured function.
+One function above an applicable maximum triggers `review`. A value equal to the maximum passes that check.
+
+| Metric | Default maximum | TOML key |
+| --- | ---: | --- |
+| Cognitive complexity | 20 | `cognitive` |
+| Body lines containing code | 80 | `code_lines`, only when `cognitive` exceeds 5 |
+| Control flow nesting | 4 | `nesting` |
+| Conditionals with identical branches | 0 | `identical_branches` |
+
+`code_lines_min_cognitive` sets the lowest cognitive complexity at which length blocks. The default is 6. An otherwise passing 81-line function gets a warning at 5 and triggers review at 6. Raising complexity from 5 to 6 also triggers review with `--diff --ratchet` even if the line count stays at 81. Set `code_lines_min_cognitive = 0` to enforce the line limit at any complexity.
+
+### Warning limits
+
+Only functions with a `continue` verdict get warnings. Warnings leave scores, flagged counts and exit codes unchanged.
+
+| Metric | Warn above | TOML key |
+| --- | ---: | --- |
+| Cognitive complexity | 15 | `cognitive`, through 20 |
+| Cyclomatic complexity | 10 | `cyclomatic` |
+| Parameters | 5 | `parameters` |
+| Boolean operators in one expression | 3 | `max_boolean_operators` |
+| Body lines containing code | 80 | `code_lines`, only when `cognitive` is 5 or less |
+
+Pass a partial TOML file with `--config`. To make a warning block, set a top-level limit such as `parameters = 5`. To restore all seven earlier limits, run `crapy src --config examples/strict.toml` with [the strict policy](../examples/strict.toml) or use `Policy::strict()` in Rust.
+
+[The example policy](../examples/policy.toml) lists the defaults and optional limits. You can cap exits, distinct call targets, Halstead volume, Halstead difficulty and CRAP, or require a minimum Visual Studio maintainability index. A requested metric must exist on every measured function. CRAPy rejects unknown keys.
 
 ### Try a limit without changing the verdict
 
-The [length profile](../profiles/advisory-v1/length.toml) warns about functions with 41 to 60 body lines that pass every review check. A function over 60 lines still triggers review. To try it on your code, replace `src` with the path to your project.
+The [length profile](../profiles/advisory-v1/length.toml) warns above 40 code lines on passing functions. The blocking limits stay the same. To try it on your code, replace `src` with the path to your project.
 
 ```sh
 ./target/release/crapy src --config profiles/advisory-v1/length.toml
 ```
 
-Add a `[warn]` table at the end of a policy to set your own warning limits. Use the same keys as the seven structural checks in [the example policy](../examples/policy.toml). Each warning limit must be a nonnegative integer below its review limit. CRAPy checks for warnings only on functions with a `continue` verdict. Warnings leave scores, flagged counts and exit codes unchanged.
+An explicit `[warn]` table replaces the built-in warnings for complexity, parameters and boolean operators. Without that table, CRAPy skips any built-in warning at or above its blocking limit. The warning for functions over the line limit but below `code_lines_min_cognitive` still applies even with `warn = {}`.
+
+Use the structural keys in [the example policy](../examples/policy.toml). Each warning limit must be a nonnegative integer below the blocking limit if one exists.
 
 ```toml
-code_lines = 60
-
 [warn]
 code_lines = 40
 ```
@@ -79,7 +96,7 @@ The [language profile](../profiles/advisory-v2/length.toml) warns above 40 code 
 ./target/release/crapy src --config profiles/advisory-v2/length.toml --json
 ```
 
-Add a `[length_warnings]` table to customize these rules. An entry replaces only `warn.code_lines` for that language. Unlisted languages keep the global settings. Each entry requires a `code_lines` limit below the review limit. All specified minima must hold. The optional keys `min_cyclomatic`, `min_cognitive` and `min_nesting` accept values up to the corresponding review limit.
+Add a `[length_warnings]` table to customize these rules. An entry replaces only `warn.code_lines` for that language. Unlisted languages keep the global settings. Each entry requires a `code_lines` limit below the review limit. All specified minima must hold. The optional keys `min_cyclomatic`, `min_cognitive` and `min_nesting` cannot exceed the corresponding review limit if one exists.
 
 ```toml
 [length_warnings]
@@ -87,7 +104,7 @@ go = { code_lines = 41 }
 rust = { code_lines = 46 }
 ```
 
-Rust callers constructing a complete `Policy` literal need to supply `length_warnings` or use `..Policy::default()`. Existing TOML policies work unchanged.
+See the [migration guide](migration.md#keep-the-earlier-crapy-limits) for changes to partial policies and Rust `Policy` literals.
 
 ## Understand structural health
 
@@ -107,7 +124,7 @@ penalty = min(100, ceil(100 × excess / max(1, limit)))
 health  = 100 - ceil(sum of the seven penalties / 7)
 ```
 
-For example, four boolean operators against a limit of three cost 34 penalty points on that signal. With the other six signals in bounds, health is 95 and the verdict is `review`. Every exceeded limit triggers review independently. The six optional limits, including CRAP, affect the verdict separately. A function can score 100 and still need review for low coverage under a CRAP cap.
+For example, four boolean operators against a limit of three cost 34 penalty points on that signal. With the other six signals in bounds, health is 95. The default policy warns and the strict policy returns `review`. The six optional limits, including CRAP, affect the verdict separately. A function can score 100 and still need review for low coverage under a CRAP cap.
 
 The report lists each function's structural violations in `smells`. Check `findings` for all violations, including optional limits. The file set, author identities, history, distribution percentiles, duplicate functions and import relationships never enter the formula. The summary describes the run after CRAPy evaluates each function.
 
@@ -119,7 +136,7 @@ The text report shows counts, minima, means, 95th percentiles and maxima, follow
 | --- | --- |
 | `verdict`, `policy`, `version`, `engine`, `health_model` | Decision, effective limits and versions |
 | `errors`, `findings` | Analysis failures and each violation with file, function, line, measured value and bound |
-| `warnings` | Optional advice on passing functions, in the same format as findings. CRAPy omits this field when empty. |
+| `warnings` | Advice on passing functions in the same format as findings. An empty list means no warnings. |
 | `summary` | File and function counts, measured distributions, functions with coverage, duplicate functions and distinct flagged functions |
 | `files[].functions` | Per-function verdict, `structural_health`, `smells`, measurements and inclusive line ranges |
 | `files[].functions[].experimental` | Candidate measurements on supported grammars in v2 and v3. Use `--explain` for text |
@@ -180,7 +197,7 @@ The [original examples](../examples/mixed) cover C, C++, Go, Java, JavaScript, P
 - Class and Rust implementation reports connect methods that share explicit `this.` or `self.` members or reference each other through the receiver. A `large_disconnected` advisory requires at least ten recognized methods and two separate groups that use the receiver. This heuristic can miss implicit member access. It never blocks a function.
 - CRAPy collects import statements and counts comments containing `TODO`, `FIXME`, `HACK` or `XXX`.
 
-The studies in [research/](../research/) used the previous definitions of `nesting` and `code_lines`.
+Earlier [studies](../research/) used the previous definitions of `nesting` and `code_lines`.
 
 Directory scans respect local ignore files and skip hidden entries, unsupported extensions, TypeScript declaration files, `node_modules`, `target`, `dist`, `build`, `coverage`, `vendor` and `__pycache__`. Check the file list when scanning a mixed repository. A grammar can reject valid source. Error or missing nodes, trees deeper than 256 levels and inconsistent function ranges produce `unverified`. Top-level statements outside recognized functions lack individual verdicts.
 

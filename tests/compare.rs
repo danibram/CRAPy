@@ -1,3 +1,7 @@
+//! Purpose: Test comparisons of individual functions and source changes.
+//! Invariants: Comparisons preserve raw measurements and report missing evidence.
+//! Verify: cargo test --locked --test compare
+
 use crapy::{
     Bound, ComparisonSide, Function, Measurement, MissingMeasurement, Policy, RuleWorsening,
     analyze, compare_function,
@@ -16,7 +20,7 @@ fn function(parameters: usize) -> Function {
 fn cr001_analyzed_pair_worsens_at_candidate_line() {
     let dir = tempfile::tempdir().unwrap();
     let source = dir.path().join("cost.ts");
-    let policy = Policy::default();
+    let policy = Policy::strict();
     fs::write(&source, "function cost(a, b, c, d, e) { return a; }").unwrap();
     let base = analyze(&source, policy.clone(), None).unwrap();
     fs::write(&source, "\nfunction cost(a, b, c, d, e, f) { return a; }").unwrap();
@@ -47,7 +51,7 @@ fn cr001_analyzed_pair_worsens_at_candidate_line() {
 
 #[test]
 fn cr001_equality_and_improvement_do_not_increase_excess() {
-    let policy = Policy::default();
+    let policy = Policy::strict();
     for (before, after) in [(4, 5), (5, 5), (6, 6), (7, 6), (6, 4)] {
         let result = compare_function(Some(&function(before)), &function(after), &policy).unwrap();
         assert_eq!(result.verdict, "continue", "{before} to {after}");
@@ -58,7 +62,7 @@ fn cr001_equality_and_improvement_do_not_increase_excess() {
 
 #[test]
 fn cr001_existing_debt_can_worsen() {
-    let result = compare_function(Some(&function(6)), &function(7), &Policy::default()).unwrap();
+    let result = compare_function(Some(&function(6)), &function(7), &Policy::strict()).unwrap();
     assert_eq!(result.verdict, "review");
     assert_eq!(result.worsenings.len(), 1);
     assert_eq!(result.worsenings[0].before, Some(Measurement::Count(6)));
@@ -128,7 +132,7 @@ fn cr001_minimum_uses_raw_values() {
 fn cr001_missing_required_data_takes_precedence_on_either_side() {
     let policy = Policy {
         max_crap: Some(5),
-        ..Policy::default()
+        ..Policy::strict()
     };
     let mut base = function(5);
     let mut candidate = function(6);
@@ -212,7 +216,7 @@ fn cr001_nonfinite_candidate_measurement_is_missing() {
 fn cr001_nonfinite_measurements_on_both_sides_take_precedence() {
     let policy = Policy {
         max_crap: Some(5),
-        ..Policy::default()
+        ..Policy::strict()
     };
     let mut base = function(5);
     let mut candidate = function(6);
@@ -338,8 +342,10 @@ fn cr001_disabled_limits_ignore_nonfinite_measurements() {
 
 #[test]
 fn cr001_warning_only_increase_continues() {
-    let mut policy = Policy::default();
-    policy.warn.insert("parameters".into(), 3);
+    let policy = Policy {
+        warn: Some([("parameters".into(), 3)].into()),
+        ..Policy::strict()
+    };
     let result = compare_function(Some(&function(3)), &function(4), &policy).unwrap();
     assert_eq!(result.verdict, "continue");
     assert!(result.worsenings.is_empty());
@@ -355,7 +361,7 @@ fn cr001_count_comparison_preserves_integer_precision() {
     let mut candidate = function(count + 1);
     candidate.exits = count + 1;
     let policy = Policy {
-        parameters: count,
+        parameters: Some(count),
         exits: Some(count),
         ..Policy::default()
     };

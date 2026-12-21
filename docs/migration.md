@@ -1,4 +1,32 @@
-# Moving from crap4ts to CRAPy
+# Migrating to CRAPy
+
+## Keep the earlier CRAPy limits
+
+To keep all seven earlier limits, copy [`examples/strict.toml`](../examples/strict.toml) into your project at the same path and run this command.
+
+```sh
+crapy src --config examples/strict.toml
+```
+
+In Rust, pass `Policy::strict()` in place of `Policy::default()`. Both options restore the cognitive limit of 15 and the 60-line limit at any complexity. They also enforce the original maxima of 10 for cyclomatic complexity, 5 parameters and 3 boolean operators per expression.
+
+The new defaults focus on maintainability. In the [second recalibration round](../research/recalibration.md) across ten new projects, AI models did all the reviews and recommended changes to 76 of 100 functions flagged by these limits.
+
+| Metric | What blocks by default now | What only warns |
+| --- | --- | --- |
+| `cognitive` | Above 20 | 16 through 20 |
+| `code_lines` | Above 80 with cognitive complexity above 5 | Above 80 with cognitive complexity of 5 or less |
+| `nesting` | Above 4 | None |
+| `identical_branches` | Above 0 | None |
+| `cyclomatic` | Never | Above 10 |
+| `parameters` | Never | Above 5 |
+| `max_boolean_operators` | Never | Above 3 per expression |
+
+Partial TOML files inherit the new defaults for omitted keys. Keep any top-level limits you already enforce. For example, `parameters = 5` still blocks a sixth parameter. If you set `code_lines = 60`, add `code_lines_min_cognitive = 0` to enforce it on every function. A `[warn]` table replaces the [built-in warning list](reference.md#try-a-limit-without-changing-the-verdict).
+
+In Rust `Policy` literals, `cyclomatic`, `parameters` and `max_boolean_operators` now take `Option<usize>`. Use `Some(limit)` to enforce a limit. The `warn` field takes `Some(map)` for custom warnings or `None` for built-in warnings. Use `..Policy::strict()` to inherit the previous limits, including `code_lines_min_cognitive = 0`.
+
+## Moving from crap4ts to CRAPy
 
 [CRAPy](../README.md) supersedes [crap4ts 0.6](https://github.com/danibram/crap4ts/tree/41e37bb). The main change is what can fail a build. A `crap4ts --baseline … --fail-regression` job compares revisions. CRAPy evaluates the selected source as it exists now. An unchanged legacy function can trigger review on the first run.
 
@@ -24,7 +52,7 @@ Then run
 crapy src --config crapy.toml --coverage coverage/coverage-final.json --functions
 ```
 
-The seven structural rules still apply. The CRAP cap requires coverage for every measured function. To inspect structure before you have coverage, omit both the cap and the coverage argument. CRAPy uses standard cyclomatic complexity in the formula. Its parser and coverage mapping can change the values you saw in crap4ts.
+The [default structural limits](reference.md#configure-a-decision) still apply. The CRAP cap requires coverage for every measured function. To inspect structure before you have coverage, omit both the cap and the coverage argument. CRAPy uses standard cyclomatic complexity in the formula. Its parser and coverage mapping can change the values you saw in crap4ts.
 
 ## Translate your setup
 

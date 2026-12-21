@@ -1,3 +1,7 @@
+//! Purpose: Test comparisons between scan reports.
+//! Invariants: Both snapshots use the same policy unless the test checks incompatibility.
+//! Verify: cargo test --locked --test compare
+
 use super::cr002_hunk as hunk;
 use crapy::{
     Bound, ChangeReport, ChangeStatus, ComparisonError, ComparisonSide, Measurement, PathEdit,
@@ -7,7 +11,7 @@ use std::fs;
 
 const SHIPPING: &str = include_str!("../../examples/review/shipping.ts");
 
-fn scan(files: &[(&str, &str)], policy: Policy, coverage: Option<&str>) -> Report {
+fn scan(files: &[(&str, &str)], mut policy: Policy, coverage: Option<&str>) -> Report {
     let dir = tempfile::tempdir().unwrap();
     for (name, source) in files {
         let path = dir.path().join(name);
@@ -19,6 +23,7 @@ fn scan(files: &[(&str, &str)], policy: Policy, coverage: Option<&str>) -> Repor
         fs::write(&path, coverage).unwrap();
         path
     });
+    policy.parameters.get_or_insert(5);
     analyze(dir.path(), policy, coverage.as_deref()).unwrap()
 }
 
@@ -282,7 +287,7 @@ fn cr004_incompatible_scans() {
         .verdict,
         "unverified"
     );
-    candidate.policy.parameters += 1;
+    candidate.policy.parameters = Some(6);
     candidate.engine = "other";
     candidate.health_model = "other";
     let report = compare(&base, &candidate, &[]);
@@ -379,7 +384,7 @@ fn cr004_minimum_and_warning() {
     assert_eq!(report.verdict, "review");
 
     let policy = Policy {
-        warn: [("cyclomatic".into(), 1)].into(),
+        warn: Some([("cyclomatic".into(), 1)].into()),
         ..Policy::default()
     };
     let base = scan(
