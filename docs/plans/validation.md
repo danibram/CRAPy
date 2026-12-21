@@ -39,7 +39,9 @@ Allow two days once independent mutation reports exist. This experiment does not
 
 ## E4. Test defaults on new projects
 
-Allow one to two days per round. Start before freezing v0.4 rules. Repeat with the v0.5 candidate before any public launch. These five repositories cover the four requested languages. On 2026-12-20 their names did not occur in `calibration/*.tsv`. The links pin the source, not a completed scan.
+Allow one to two days per round. Start before freezing v0.4 rules. Repeat with the v0.5 candidate before any public launch. These five repositories cover the four requested languages. On 2026-12-20 their names did not occur in `calibration/*.tsv`.
+
+The [first E4 round](../../research/e4.md) blocked promotion for all four candidates. Even if all 20 split votes counted as actionable, the total would reach only 60 of 100. CRAPy parsed 305 of 312 TypeScript files. The two AI reviewers agreed on 40 noise labels, so E4 requires recalibration.
 
 | Language | Repository and revision |
 | --- | --- |
