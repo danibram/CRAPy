@@ -1,3 +1,10 @@
+//! Purpose: The `crapy` command line: scans a path, compares edits with `--diff`, or serves MCP with `crapy mcp`.
+//! Invariants: Exactly `crapy mcp` starts the server; any other arguments, such as `./mcp`, go to the scan.
+//!   Scan results go to stdout and the exit code carries the verdict.
+//! Verify: cargo test --locked
+
+mod mcp;
+
 use clap::Parser;
 use crapy::{
     Contribution, Estimate, Experimental, HealthModel, Policy, Report, analyze_with_coverages,
@@ -390,6 +397,10 @@ fn run(cli: &Cli) -> Result<Report, String> {
 }
 
 fn main() -> ExitCode {
+    let mut args = std::env::args_os().skip(1);
+    if args.next().is_some_and(|a| a == "mcp") && args.next().is_none() {
+        return mcp::serve();
+    }
     let cli = Cli::parse();
     if let Some(reference) = &cli.diff {
         return match run_diff(&cli, reference) {
