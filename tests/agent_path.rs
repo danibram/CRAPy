@@ -7,33 +7,12 @@
 use std::fs;
 use std::io::Write;
 use std::path::Path;
-use std::process::{Command, Output, Stdio};
-use std::thread;
-use std::time::Duration;
+use std::process::Command;
 
 fn crapy(dir: &Path, args: &[&str]) -> Command {
     let mut command = Command::new(env!("CARGO_BIN_EXE_crapy"));
     command.current_dir(dir).args(args);
     command
-}
-
-/// Runs a command with stdin left open and empty, and kills it if it has not ended in 20 s.
-#[cfg(not(feature = "mcp"))]
-fn run_open(mut command: Command) -> Output {
-    let mut child = command
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .unwrap();
-    let pid = child.id().to_string();
-    let stdin = child.stdin.take().unwrap();
-    thread::spawn(move || {
-        thread::sleep(Duration::from_secs(20));
-        drop(stdin);
-        let _ = Command::new("kill").args(["-9", &pid]).status();
-    });
-    child.wait_with_output().unwrap()
 }
 
 fn manifest() -> toml::Value {
@@ -70,33 +49,58 @@ fn cr016_the_mcp_proof_only_builds_with_the_feature() {
     );
 }
 
+/// What a default build does with `crapy mcp`; with the feature on, tests/mcp.rs covers the server.
 #[cfg(not(feature = "mcp"))]
-#[test]
-fn cr016_a_default_build_does_not_serve_mcp() {
-    let dir = tempfile::tempdir().unwrap();
-    let out = run_open(crapy(dir.path(), &["mcp"]));
-    assert_eq!(out.status.code(), Some(2), "{out:?}");
-    assert!(
-        out.stdout.is_empty(),
-        "nothing on stdout: {}",
-        String::from_utf8_lossy(&out.stdout)
-    );
-    let err = String::from_utf8_lossy(&out.stderr);
-    assert!(err.contains("--features mcp"), "{err}");
-    assert!(err.contains("docs/agents.md"), "{err}");
-}
+mod default_build {
+    use super::crapy;
+    use std::process::{Command, Output, Stdio};
+    use std::thread;
+    use std::time::Duration;
 
-#[cfg(not(feature = "mcp"))]
-#[test]
-fn cr016_help_does_not_offer_mcp() {
-    let dir = tempfile::tempdir().unwrap();
-    let out = crapy(dir.path(), &["--help"]).output().unwrap();
-    assert!(out.status.success());
-    assert!(
-        !String::from_utf8_lossy(&out.stdout)
-            .to_lowercase()
-            .contains("mcp")
-    );
+    /// Runs a command with stdin left open and empty, and kills it if it has not ended in 20 s.
+    fn run_open(mut command: Command) -> Output {
+        let mut child = command
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .unwrap();
+        let pid = child.id().to_string();
+        let stdin = child.stdin.take().unwrap();
+        thread::spawn(move || {
+            thread::sleep(Duration::from_secs(20));
+            drop(stdin);
+            let _ = Command::new("kill").args(["-9", &pid]).status();
+        });
+        child.wait_with_output().unwrap()
+    }
+
+    #[test]
+    fn cr016_a_default_build_does_not_serve_mcp() {
+        let dir = tempfile::tempdir().unwrap();
+        let out = run_open(crapy(dir.path(), &["mcp"]));
+        assert_eq!(out.status.code(), Some(2), "{out:?}");
+        assert!(
+            out.stdout.is_empty(),
+            "nothing on stdout: {}",
+            String::from_utf8_lossy(&out.stdout)
+        );
+        let err = String::from_utf8_lossy(&out.stderr);
+        assert!(err.contains("--features mcp"), "{err}");
+        assert!(err.contains("docs/agents.md"), "{err}");
+    }
+
+    #[test]
+    fn cr016_help_does_not_offer_mcp() {
+        let dir = tempfile::tempdir().unwrap();
+        let out = crapy(dir.path(), &["--help"]).output().unwrap();
+        assert!(out.status.success());
+        assert!(
+            !String::from_utf8_lossy(&out.stdout)
+                .to_lowercase()
+                .contains("mcp")
+        );
+    }
 }
 
 #[test]
