@@ -14,6 +14,8 @@ Allow one to two days after the PR-2 comparison works. Use the same agent, model
 
 The [E1 study](../../research/e1.md) was inconclusive across [45 runs](../../research/e1.json). The CLI with a Skill stays the default.
 
+The [E1b follow-up](../../research/e1b.md) omitted rule names and repeated the comparison over [45 runs](../../research/e1b.json). The result was also inconclusive.
+
 - [x] Compare MCP, CLI with a Skill, and a `PostToolUse` hook on `Edit` and `Write` with prototype `--format agent` output. Include the evidence line and a short fix hint.
 - [x] Count a task as solved only if the target finding disappears, tests pass and no new finding appears. Record setup time, tokens, elapsed time, missed edits and regressions per task. Compare paired outcomes against CLI with a Skill.
 - [x] Prefer a mode with at least 15% relative improvement in resolution, or at least 40% lower token use or latency without lower resolution. Reject a mode that adds regressions or loses the gain to setup. For differences below 5% on all measures keep the simpler CLI path. Report counts instead of a relative gain against zero.
