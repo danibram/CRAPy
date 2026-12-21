@@ -46,6 +46,10 @@ struct Cli {
     /// With `--diff`, exit 1 only when the edit makes a limit worse; unchanged debt continues.
     #[arg(long, requires = "diff")]
     ratchet: bool,
+    /// With `--diff`, read coverage for the base revision. Repeat as with `--coverage`.
+    /// The candidate's `--coverage` reports never apply to the base.
+    #[arg(long, requires = "diff")]
+    base_coverage: Vec<PathBuf>,
 }
 
 fn print_terms(terms: &[Contribution], sign: char, digits: usize) {
@@ -248,8 +252,13 @@ fn run_diff(cli: &Cli, reference: &str) -> Result<(serde_json::Value, u8), Strin
     let policy = load_policy(cli)?;
     let snapshots =
         crapy::git::read_snapshots(&cli.path, Some(reference), std::path::Path::new("."))?;
-    let base =
-        analyze_with_coverages(snapshots.base_path(), policy.clone(), &[], cli.health_model)?;
+    reject_shared_reports(&cli.coverage, &cli.base_coverage)?;
+    let base = analyze_with_coverages(
+        snapshots.base_path(),
+        policy.clone(),
+        &cli.base_coverage,
+        cli.health_model,
+    )?;
     let candidate = analyze_with_coverages(
         snapshots.candidate_path(),
         policy,
@@ -316,6 +325,19 @@ fn run_diff(cli: &Cli, reference: &str) -> Result<(serde_json::Value, u8), Strin
         },
     });
     Ok((envelope, code))
+}
+
+/// One report file cannot describe both revisions.
+fn reject_shared_reports(candidate: &[PathBuf], base: &[PathBuf]) -> Result<(), String> {
+    let key = |p: &PathBuf| p.canonicalize().unwrap_or_else(|_| p.clone());
+    let candidate: Vec<PathBuf> = candidate.iter().map(key).collect();
+    match base.iter().find(|p| candidate.contains(&key(p))) {
+        Some(p) => Err(format!(
+            "{}: coverage report given as both --coverage and --base-coverage",
+            p.display()
+        )),
+        None => Ok(()),
+    }
 }
 
 fn load_policy(cli: &Cli) -> Result<Policy, String> {

@@ -202,6 +202,8 @@ Pass `--coverage` once per report. The alias `--lcov` also works. Each report mu
 | Python | `coverage json -o coverage.json` | Executed and missing lines |
 | Rust | LLVM coverage exported as LCOV | Lines |
 
+With `--diff`, `--coverage` applies only to the candidate. Pass `--base-coverage` once per report for the base revision. CRAPy reads each side independently and never infers one side's coverage from the other. A report given as both `--coverage` and `--base-coverage` is an error, as is a base report that matches no measured function. If `max_crap` applies, both scans need complete coverage or the result is `unverified` (exit 2). `--base-coverage` requires `--diff`.
+
 For a mixed source tree with reports in separate files, run the following command.
 
 ```sh

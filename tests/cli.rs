@@ -1321,3 +1321,112 @@ fn cr007_ratchet_with_incomplete_inputs_is_unverified() {
         .unwrap();
     assert_eq!(plain.status.code(), Some(2));
 }
+
+const CR008_POLICY: &str = "max_crap = 6\n";
+
+fn cr008_repo() -> tempfile::TempDir {
+    let repo = tempdir().unwrap();
+    let root = repo.path();
+    cr006_git(root, &["init", "--template="]);
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("examples/pull-requests");
+    fs::copy(dir.join("discount.js"), root.join("discount.js")).unwrap();
+    fs::write(root.join("p.toml"), CR008_POLICY).unwrap();
+    cr006_git(root, &["add", "."]);
+    cr006_git(root, &["commit", "-m", "base"]);
+    let edited = fs::read_to_string(root.join("discount.js"))
+        .unwrap()
+        .replace("  return 0;", "  if (total > 50) return 5;\n  return 0;");
+    fs::write(root.join("discount.js"), edited).unwrap();
+    fs::write(
+        root.join("base.info"),
+        "SF:discount.js\nDA:2,3\nDA:3,2\nDA:4,1\nend_of_record\n",
+    )
+    .unwrap();
+    fs::write(
+        root.join("cand.info"),
+        "SF:discount.js\nDA:2,1\nDA:3,0\nDA:4,0\nDA:5,0\nend_of_record\n",
+    )
+    .unwrap();
+    repo
+}
+
+fn cr008_args<'a>(extra: &[&'a str]) -> Vec<&'a str> {
+    let mut args = vec![".", "--diff", "--config", "p.toml"];
+    args.extend_from_slice(extra);
+    args
+}
+
+#[test]
+fn cr008_base_and_candidate_coverage_stay_separate() {
+    let repo = cr008_repo();
+    let root = repo.path();
+    let mut args = cr008_args(&["--coverage", "cand.info", "--base-coverage", "base.info"]);
+    args.push("--ratchet");
+    let out = run(root, &args, 1);
+    let changes = out["comparison"]["changes"].as_array().unwrap();
+    let crap = changes.iter().find(|c| c["metric"] == "crap").unwrap();
+    assert_eq!(crap["before"], 3.0);
+    assert!(crap["after"].as_f64().unwrap() > 6.0);
+    assert_eq!(crap["worsened"], true);
+}
+
+#[test]
+fn cr008_negative_control_swapped_reports_move_the_values() {
+    let repo = cr008_repo();
+    let root = repo.path();
+    let mut args = cr008_args(&["--coverage", "base.info", "--base-coverage", "cand.info"]);
+    args.push("--ratchet");
+    let out = run(root, &args, 0);
+    assert_eq!(out["comparison"]["base_verdict"], "review");
+    assert_eq!(out["comparison"]["candidate_verdict"], "continue");
+    let changes = out["comparison"]["changes"].as_array().unwrap();
+    assert!(changes.iter().all(|c| c["worsened"] == false));
+}
+
+#[test]
+fn cr008_missing_evidence_on_either_side_is_unverified() {
+    let repo = cr008_repo();
+    let root = repo.path();
+    for extra in [
+        &["--coverage", "cand.info"][..],
+        &["--base-coverage", "base.info"][..],
+        &[][..],
+    ] {
+        let mut args = cr008_args(extra);
+        args.push("--ratchet");
+        run(root, &args, 2);
+    }
+    run(root, &[".", "--diff", "--ratchet"], 0);
+}
+
+#[test]
+fn cr008_rejects_ambiguous_or_misplaced_reports() {
+    let repo = cr008_repo();
+    let root = repo.path();
+    let both = run(
+        root,
+        &cr008_args(&["--coverage", "cand.info", "--base-coverage", "./cand.info"]),
+        2,
+    );
+    assert!(both["errors"][0].as_str().unwrap().contains("both"));
+    fs::write(root.join("dup.info"), "SF:discount.js\nDA:2,1\nend_of_record\n").unwrap();
+    fs::write(root.join("other.info"), "SF:other.js\nDA:2,1\nend_of_record\n").unwrap();
+    for bad in ["dup.info", "other.info"] {
+        let args = cr008_args(&[
+            "--coverage",
+            "cand.info",
+            "--base-coverage",
+            "base.info",
+            "--base-coverage",
+            bad,
+        ]);
+        run(root, &args, 2);
+    }
+    let output = Command::new(env!("CARGO_BIN_EXE_crapy"))
+        .current_dir(root)
+        .args([".", "--base-coverage", "base.info", "--json"])
+        .output()
+        .unwrap();
+    assert_eq!(output.status.code(), Some(2));
+    assert!(String::from_utf8_lossy(&output.stderr).contains("--diff"));
+}
