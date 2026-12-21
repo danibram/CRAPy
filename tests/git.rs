@@ -1,3 +1,7 @@
+//! Purpose: Test Git snapshots, change comparisons and pull request comments.
+//! Invariants: Tests use temporary repositories and a stand-in for the GitHub CLI.
+//! Verify: cargo test --locked --test git
+
 use crapy::git::read_snapshots;
 use crapy::{Measurement, Policy, Scan, analyze, compare_changes};
 use std::fs;
@@ -1153,6 +1157,12 @@ fn cr009_unavailable_history_is_null_and_keeps_the_verdict() {
         .join(&parent[..2])
         .join(&parent[2..]);
     let mut mode = fs::metadata(&object).unwrap().permissions();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        mode.set_mode(mode.mode() | 0o200);
+    }
+    #[cfg(not(unix))]
     mode.set_readonly(false);
     fs::set_permissions(&object, mode).unwrap();
     fs::remove_file(object).unwrap();

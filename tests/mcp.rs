@@ -32,7 +32,12 @@ fn session(mut command: Command, input: &str) -> Output {
         thread::sleep(Duration::from_secs(30));
         let _ = Command::new("kill").args(["-9", &pid]).status();
     });
-    child.stdin.take().unwrap().write_all(input.as_bytes()).unwrap();
+    child
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(input.as_bytes())
+        .unwrap();
     child.wait_with_output().unwrap()
 }
 
@@ -43,6 +48,7 @@ fn crapy(dir: &Path, args: &[&str]) -> Command {
 }
 
 /// Every stdout line as JSON-RPC 2.0; a line that is not fails the test.
+#[rustfmt::skip]
 fn messages(out: &Output) -> Vec<Value> {
     String::from_utf8(out.stdout.clone())
         .unwrap()
@@ -71,14 +77,24 @@ fn lines(items: &[&str]) -> String {
 #[test]
 fn cr011_initialize_then_list_tools() {
     let dir = tempfile::tempdir().unwrap();
-    let out = session(crapy(dir.path(), &["mcp"]), &lines(&[INIT, INITIALIZED, LIST]));
+    let out = session(
+        crapy(dir.path(), &["mcp"]),
+        &lines(&[INIT, INITIALIZED, LIST]),
+    );
     assert_eq!(out.status.code(), Some(0), "{out:?}");
     let got = messages(&out);
-    assert_eq!(got.len(), 2, "one response per request and none for a notification: {got:?}");
+    assert_eq!(
+        got.len(),
+        2,
+        "one response per request and none for a notification: {got:?}"
+    );
     let init = answer(&got, json!(1));
     assert!(init["result"]["protocolVersion"].is_string(), "{init}");
     assert_eq!(init["result"]["serverInfo"]["name"], "crapy", "{init}");
-    assert!(init["result"]["capabilities"]["tools"].is_object(), "{init}");
+    assert!(
+        init["result"]["capabilities"]["tools"].is_object(),
+        "{init}"
+    );
     assert!(answer(&got, json!(2))["result"]["tools"].is_array());
 }
 
@@ -99,7 +115,10 @@ fn cr011_malformed_requests_get_errors_and_the_session_goes_on() {
     assert_eq!(answer(&got, Value::Null)["error"]["code"], -32700);
     assert_eq!(answer(&got, json!(3))["error"]["code"], -32601);
     assert_eq!(answer(&got, json!(4))["error"]["code"], -32600);
-    assert!(answer(&got, json!(2))["result"]["tools"].is_array(), "the session must survive bad input");
+    assert!(
+        answer(&got, json!(2))["result"]["tools"].is_array(),
+        "the session must survive bad input"
+    );
     assert_eq!(got.len(), 5, "{got:?}");
 }
 
@@ -107,7 +126,11 @@ fn cr011_malformed_requests_get_errors_and_the_session_goes_on() {
 fn cr011_a_directory_named_mcp_is_still_scanned_with_a_path() {
     let dir = tempfile::tempdir().unwrap();
     fs::create_dir(dir.path().join("mcp")).unwrap();
-    fs::write(dir.path().join("mcp/demo.py"), "def cost(x):\n    return x\n").unwrap();
+    fs::write(
+        dir.path().join("mcp/demo.py"),
+        "def cost(x):\n    return x\n",
+    )
+    .unwrap();
     let scan = session(crapy(dir.path(), &["./mcp", "--json"]), "");
     assert_eq!(scan.status.code(), Some(0), "{scan:?}");
     let report: Value = serde_json::from_slice(&scan.stdout).unwrap();
@@ -123,7 +146,9 @@ fn cr011_a_directory_named_mcp_is_still_scanned_with_a_path() {
 fn cr011_the_cargo_wrapper_starts_the_same_server() {
     let dir = tempfile::tempdir().unwrap();
     let home = tempfile::tempdir().unwrap();
-    let bin = Path::new(env!("CARGO_BIN_EXE_cargo-crapy")).parent().unwrap();
+    let bin = Path::new(env!("CARGO_BIN_EXE_cargo-crapy"))
+        .parent()
+        .unwrap();
     let mut paths = vec![bin.to_owned()];
     paths.extend(env::split_paths(&env::var_os("PATH").unwrap()));
     let mut cargo = Command::new(env!("CARGO"));
@@ -169,7 +194,12 @@ impl Live {
         });
         let input = child.stdin.take().unwrap();
         let output = BufReader::new(child.stdout.take().unwrap());
-        let mut live = Live { child, input, output, next: 100 };
+        let mut live = Live {
+            child,
+            input,
+            output,
+            next: 100,
+        };
         let init = live.request(INIT);
         assert!(init["result"].is_object(), "{init}");
         writeln!(live.input, "{INITIALIZED}").unwrap();
@@ -182,7 +212,11 @@ impl Live {
         writeln!(self.input, "{line}").unwrap();
         loop {
             let mut text = String::new();
-            assert!(self.output.read_line(&mut text).unwrap() > 0, "the server closed stdout");
+            assert!(
+                self.output.read_line(&mut text).unwrap() > 0,
+                "the server closed stdout"
+            );
+            #[rustfmt::skip]
             let message: Value = serde_json::from_str(&text).unwrap_or_else(|e| panic!("not JSON ({e}): {text}"));
             assert_eq!(message["jsonrpc"], "2.0", "{text}");
             if message["id"] == sent["id"] {
@@ -203,7 +237,10 @@ impl Live {
         let response = self.call(tool, arguments.clone());
         let result = &response["result"];
         assert!(result.is_object(), "{tool} {arguments} gave {response}");
-        assert_ne!(result["isError"], true, "{tool} {arguments} gave {response}");
+        assert_ne!(
+            result["isError"], true,
+            "{tool} {arguments} gave {response}"
+        );
         assert!(result["content"].is_array(), "{response}");
         result["structuredContent"].clone()
     }
@@ -234,6 +271,7 @@ fn findings(result: &Value) -> Vec<Value> {
     result["findings"].as_array().unwrap().clone()
 }
 
+#[rustfmt::skip]
 fn names(list: &Value) -> Vec<String> {
     list.as_array().unwrap().iter().map(|f| f["name"].as_str().unwrap().to_owned()).collect()
 }
@@ -241,7 +279,10 @@ fn names(list: &Value) -> Vec<String> {
 #[test]
 fn cr012_both_tools_are_listed_with_an_input_schema() {
     let dir = tempfile::tempdir().unwrap();
-    let out = session(crapy(dir.path(), &["mcp"]), &lines(&[INIT, INITIALIZED, LIST]));
+    let out = session(
+        crapy(dir.path(), &["mcp"]),
+        &lines(&[INIT, INITIALIZED, LIST]),
+    );
     let tools = answer(&messages(&out), json!(2))["result"]["tools"].clone();
     let listed = names(&tools);
     assert!(listed.iter().any(|n| n == "analyze_path"), "{tools}");
@@ -263,7 +304,10 @@ fn cr012_analyze_path_gives_the_cli_verdict_and_findings_for_shipping_cost() {
     assert_eq!(findings(&result), cli_findings(&cli));
     assert_eq!(result["counts"]["files"], cli["summary"]["files"]);
     assert_eq!(result["counts"]["functions"], cli["summary"]["functions"]);
-    assert_eq!(result["counts"]["flagged"], cli["summary"]["flagged_functions"]);
+    assert_eq!(
+        result["counts"]["flagged"],
+        cli["summary"]["flagged_functions"]
+    );
     assert_eq!(result["errors"], cli["errors"]);
     assert!(result["next_cursor"].is_null(), "{result}");
     live.end();
@@ -276,7 +320,10 @@ fn cr012_explain_function_gives_the_cli_explanation_for_shipping_cost() {
     let cli = cli_json(dir.path(), "shipping.ts");
     let function = &cli["files"][0]["functions"][0];
     let mut live = Live::start(dir.path());
-    let result = live.result("explain_function", json!({"path": "shipping.ts", "line": 3}));
+    let result = live.result(
+        "explain_function",
+        json!({"path": "shipping.ts", "line": 3}),
+    );
     assert_eq!(result["function"]["name"], "shippingCost");
     assert_eq!(result["function"]["line"], 1);
     assert_eq!(result["model"], cli["health_model"]);
@@ -284,10 +331,18 @@ fn cr012_explain_function_gives_the_cli_explanation_for_shipping_cost() {
     assert_eq!(result["health"], function["structural_health"]);
     assert_eq!(result["points_lost"], function["health_points_lost"]);
     let violations = result["violations"].as_array().unwrap();
-    assert!(violations.iter().any(|v| v["rule"] == "identical_branches" && v["line"] == 2), "{result}");
+    assert!(
+        violations
+            .iter()
+            .any(|v| v["rule"] == "identical_branches" && v["line"] == 2),
+        "{result}"
+    );
     assert_eq!(result["alternatives"], json!([]));
     // Negative control: a line outside every function is a tool error, not a protocol error.
-    let outside = live.call("explain_function", json!({"path": "shipping.ts", "line": 40}));
+    let outside = live.call(
+        "explain_function",
+        json!({"path": "shipping.ts", "line": 40}),
+    );
     assert_eq!(outside["result"]["isError"], true, "{outside}");
     live.end();
 }
@@ -297,8 +352,14 @@ fn cr012_explain_function_picks_the_innermost_function_and_reports_ties() {
     let dir = tempfile::tempdir().unwrap();
     fs::write(dir.path().join("nested.ts"), NESTED).unwrap();
     let mut live = Live::start(dir.path());
-    assert_eq!(live.result("explain_function", json!({"path": "nested.ts", "line": 3}))["function"]["name"], "inner");
-    assert_eq!(live.result("explain_function", json!({"path": "nested.ts", "line": 6}))["function"]["name"], "outer");
+    assert_eq!(
+        live.result("explain_function", json!({"path": "nested.ts", "line": 3}))["function"]["name"],
+        "inner"
+    );
+    assert_eq!(
+        live.result("explain_function", json!({"path": "nested.ts", "line": 6}))["function"]["name"],
+        "outer"
+    );
     let tie = live.result("explain_function", json!({"path": "nested.ts", "line": 8}));
     let mut both = vec![tie["function"]["name"].as_str().unwrap().to_owned()];
     both.extend(names(&tie["alternatives"]));
@@ -321,8 +382,14 @@ fn cr012_pages_never_change_the_decision() {
     let mut pages = Vec::new();
     let mut page = live.result("analyze_path", json!({"path": "src", "limit": 1}));
     loop {
-        assert_eq!(page["verdict"], cli["verdict"], "a page changed the decision: {page}");
-        assert_eq!(page["counts"]["flagged"], cli["summary"]["flagged_functions"]);
+        assert_eq!(
+            page["verdict"], cli["verdict"],
+            "a page changed the decision: {page}"
+        );
+        assert_eq!(
+            page["counts"]["flagged"],
+            cli["summary"]["flagged_functions"]
+        );
         assert!(findings(&page).len() <= 1, "{page}");
         pages.extend(findings(&page));
         if page["next_cursor"].is_null() {
@@ -330,7 +397,10 @@ fn cr012_pages_never_change_the_decision() {
         }
         assert!(page["next_cursor"].is_string(), "{page}");
         let cursor = page["next_cursor"].clone();
-        page = live.result("analyze_path", json!({"path": "src", "limit": 1, "cursor": cursor}));
+        page = live.result(
+            "analyze_path",
+            json!({"path": "src", "limit": 1, "cursor": cursor}),
+        );
     }
     assert_eq!(pages, findings(&whole));
     assert_eq!(pages, cli_findings(&cli));
@@ -359,13 +429,22 @@ fn cr012_an_edit_during_the_session_is_read_on_the_next_request() {
     let file = dir.path().join("shipping.ts");
     fs::write(&file, SHIPPING).unwrap();
     let mut live = Live::start(dir.path());
-    assert_eq!(live.result("analyze_path", json!({"path": "shipping.ts"}))["verdict"], "review");
+    assert_eq!(
+        live.result("analyze_path", json!({"path": "shipping.ts"}))["verdict"],
+        "review"
+    );
     fs::write(&file, SHIPPING_FIXED).unwrap();
     let after = live.result("analyze_path", json!({"path": "shipping.ts"}));
-    assert_eq!(after["verdict"], cli_json(dir.path(), "shipping.ts")["verdict"]);
+    assert_eq!(
+        after["verdict"],
+        cli_json(dir.path(), "shipping.ts")["verdict"]
+    );
     assert_eq!(after["verdict"], "continue");
     assert_eq!(findings(&after), Vec::<Value>::new());
-    let explained = live.result("explain_function", json!({"path": "shipping.ts", "line": 2}));
+    let explained = live.result(
+        "explain_function",
+        json!({"path": "shipping.ts", "line": 2}),
+    );
     assert_eq!(explained["violations"], json!([]));
     live.end();
 }
@@ -378,17 +457,32 @@ fn cr012_paths_outside_the_root_are_rejected_as_tool_errors() {
     fs::write(dir.path().join("shipping.ts"), SHIPPING).unwrap();
     std::os::unix::fs::symlink(outside.path(), dir.path().join("escape")).unwrap();
     let mut live = Live::start(dir.path());
-    let parent = format!("../{}/shipping.ts", outside.path().file_name().unwrap().to_str().unwrap());
-    for path in [parent.as_str(), "escape/shipping.ts", "escape", outside.path().to_str().unwrap(), "missing.ts"] {
+    let parent = format!(
+        "../{}/shipping.ts",
+        outside.path().file_name().unwrap().to_str().unwrap()
+    );
+    for path in [
+        parent.as_str(),
+        "escape/shipping.ts",
+        "escape",
+        outside.path().to_str().unwrap(),
+        "missing.ts",
+    ] {
         for tool in ["analyze_path", "explain_function"] {
             let response = live.call(tool, json!({"path": path, "line": 1}));
-            assert_eq!(response["result"]["isError"], true, "{tool} {path} must be refused: {response}");
+            assert_eq!(
+                response["result"]["isError"], true,
+                "{tool} {path} must be refused: {response}"
+            );
         }
     }
     let unknown = live.call("rewrite_code", json!({"path": "shipping.ts"}));
     assert_eq!(unknown["error"]["code"], -32602, "{unknown}");
     // Negative control: the same file inside the root is analyzed.
-    assert_eq!(live.result("analyze_path", json!({"path": "shipping.ts"}))["verdict"], "review");
+    assert_eq!(
+        live.result("analyze_path", json!({"path": "shipping.ts"}))["verdict"],
+        "review"
+    );
     live.end();
 }
 
@@ -396,14 +490,23 @@ fn cr012_paths_outside_the_root_are_rejected_as_tool_errors() {
 
 const COST: &str = "export function cost(a: number): number {\n  return a + 1;\n}\n";
 const COST_BROKEN: &str = "export function cost(a: number, b: boolean): number {\n  if (b) {\n    return a + 1;\n  } else {\n    return a + 1;\n  }\n}\n";
-const COST_REPAIRED: &str = "export function cost(a: number, b: boolean): number {\n  return b ? a + 1 : a;\n}\n";
-const DISCOUNT: &str = "export function discount(total, member) {\n  if (total >= 100) return 20;\n  return 0;\n}\n";
+const COST_REPAIRED: &str =
+    "export function cost(a: number, b: boolean): number {\n  return b ? a + 1 : a;\n}\n";
+const DISCOUNT: &str =
+    "export function discount(total, member) {\n  if (total >= 100) return 20;\n  return 0;\n}\n";
 const DISCOUNT_EDIT: &str = "export function discount(total, member) {\n  if (total >= 100) return 20;\n  if (member) return 10;\n  if (member && total > 5) return 7;\n  return 0;\n}\n";
 
 fn git(dir: &Path, args: &[&str]) {
     let out = Command::new("git")
         .current_dir(dir)
-        .args(["-c", "user.name=proof", "-c", "user.email=proof@example.com", "-c", "commit.gpgsign=false"])
+        .args([
+            "-c",
+            "user.name=proof",
+            "-c",
+            "user.email=proof@example.com",
+            "-c",
+            "commit.gpgsign=false",
+        ])
         .args(args)
         .output()
         .unwrap();
@@ -429,6 +532,7 @@ fn cli_diff(dir: &Path, args: &[&str]) -> Value {
     serde_json::from_slice(&out.stdout).unwrap_or_else(|e| panic!("{e}: {out:?}"))
 }
 
+#[rustfmt::skip]
 fn worsened(result: &Value) -> Vec<String> {
     result["comparison"]["changes"]
         .as_array()
@@ -442,15 +546,25 @@ fn worsened(result: &Value) -> Vec<String> {
 #[test]
 fn cr013_compare_changes_is_listed_with_its_inputs() {
     let dir = tempfile::tempdir().unwrap();
-    let out = session(crapy(dir.path(), &["mcp"]), &lines(&[INIT, INITIALIZED, LIST]));
+    let out = session(
+        crapy(dir.path(), &["mcp"]),
+        &lines(&[INIT, INITIALIZED, LIST]),
+    );
     let tools = answer(&messages(&out), json!(2))["result"]["tools"].clone();
     let mut listed = names(&tools);
     listed.sort();
-    assert_eq!(listed, ["analyze_path", "compare_changes", "explain_function"]);
+    assert_eq!(
+        listed,
+        ["analyze_path", "compare_changes", "explain_function"]
+    );
+    #[rustfmt::skip]
     let compare = tools.as_array().unwrap().iter().find(|t| t["name"] == "compare_changes").unwrap();
     let properties = &compare["inputSchema"]["properties"];
     for input in ["path", "base", "coverage", "base_coverage", "config"] {
-        assert!(properties[input].is_object(), "compare_changes needs an input {input}: {compare}");
+        assert!(
+            properties[input].is_object(),
+            "compare_changes needs an input {input}: {compare}"
+        );
     }
 }
 
@@ -499,15 +613,27 @@ fn cr013_a_missing_ref_or_a_folder_that_is_not_the_repo_root_is_unverified_not_a
     fs::create_dir(dir.path().join("sub")).unwrap();
     let mut live = Live::start(dir.path());
     for (arguments, cli) in [
-        (json!({"path": ".", "base": "no-such-ref"}), vec![".", "--diff=no-such-ref"]),
+        (
+            json!({"path": ".", "base": "no-such-ref"}),
+            vec![".", "--diff=no-such-ref"],
+        ),
         (json!({"path": "sub"}), vec!["sub", "--diff"]),
     ] {
         let response = live.call("compare_changes", arguments.clone());
-        assert!(response["error"].is_null(), "{arguments} must not be a protocol error: {response}");
-        assert_ne!(response["result"]["isError"], true, "{arguments} is a domain result: {response}");
+        assert!(
+            response["error"].is_null(),
+            "{arguments} must not be a protocol error: {response}"
+        );
+        assert_ne!(
+            response["result"]["isError"], true,
+            "{arguments} is a domain result: {response}"
+        );
         let result = &response["result"]["structuredContent"];
         assert_eq!(result["verdict"], "unverified", "{response}");
-        assert!(!result["errors"].as_array().unwrap().is_empty(), "{response}");
+        assert!(
+            !result["errors"].as_array().unwrap().is_empty(),
+            "{response}"
+        );
         assert_eq!(*result, cli_diff(dir.path(), &cli));
     }
     live.end();
@@ -523,13 +649,28 @@ fn cr013_coverage_for_each_revision_is_passed_like_the_cli() {
     git(dir.path(), &["commit", "-qm", "base"]);
     fs::write(dir.path().join("discount.js"), DISCOUNT_EDIT).unwrap();
     fs::create_dir(dir.path().join("coverage")).unwrap();
-    fs::write(dir.path().join("coverage/after.info"), "SF:discount.js\nDA:2,3\nDA:3,0\nDA:4,0\nDA:5,1\nend_of_record\n").unwrap();
-    fs::write(dir.path().join("coverage/before.info"), "SF:discount.js\nDA:2,1\nDA:3,1\nend_of_record\n").unwrap();
+    fs::write(
+        dir.path().join("coverage/after.info"),
+        "SF:discount.js\nDA:2,3\nDA:3,0\nDA:4,0\nDA:5,1\nend_of_record\n",
+    )
+    .unwrap();
+    fs::write(
+        dir.path().join("coverage/before.info"),
+        "SF:discount.js\nDA:2,1\nDA:3,1\nend_of_record\n",
+    )
+    .unwrap();
     let mut live = Live::start(dir.path());
 
-    let candidate_only = live.result("compare_changes", json!({"path": ".", "config": "policy.toml", "coverage": ["coverage/after.info"]}));
+    let candidate_only = live.result(
+        "compare_changes",
+        json!({"path": ".", "config": "policy.toml", "coverage": ["coverage/after.info"]}),
+    );
+    #[rustfmt::skip]
     assert_eq!(candidate_only, cli_diff(dir.path(), &[".", "--diff", "--config", "policy.toml", "--coverage", "coverage/after.info"]));
-    assert_eq!(candidate_only["comparison"]["verdict"], "unverified", "the base has no coverage: {candidate_only}");
+    assert_eq!(
+        candidate_only["comparison"]["verdict"], "unverified",
+        "the base has no coverage: {candidate_only}"
+    );
 
     let both = live.result(
         "compare_changes",
@@ -537,11 +678,24 @@ fn cr013_coverage_for_each_revision_is_passed_like_the_cli() {
     );
     let cli = cli_diff(
         dir.path(),
-        &[".", "--diff", "--config", "policy.toml", "--coverage", "coverage/after.info", "--base-coverage", "coverage/before.info"],
+        &[
+            ".",
+            "--diff",
+            "--config",
+            "policy.toml",
+            "--coverage",
+            "coverage/after.info",
+            "--base-coverage",
+            "coverage/before.info",
+        ],
     );
     assert_eq!(both, cli);
+    #[rustfmt::skip]
     let crap = both["comparison"]["changes"].as_array().unwrap().iter().find(|c| c["metric"] == "crap").unwrap().clone();
-    assert!(crap["before"].is_number() && crap["after"].is_number(), "both revisions measured: {both}");
+    assert!(
+        crap["before"].is_number() && crap["after"].is_number(),
+        "both revisions measured: {both}"
+    );
     // Negative control: the candidate's report never stands in for the base.
     assert_ne!(both["comparison"], candidate_only["comparison"]);
     live.end();
@@ -550,11 +704,18 @@ fn cr013_coverage_for_each_revision_is_passed_like_the_cli() {
 #[test]
 fn cr013_inputs_outside_the_root_are_tool_errors() {
     let outside = tempfile::tempdir().unwrap();
-    fs::write(outside.path().join("after.info"), "SF:cost.ts\nDA:1,1\nend_of_record\n").unwrap();
+    fs::write(
+        outside.path().join("after.info"),
+        "SF:cost.ts\nDA:1,1\nend_of_record\n",
+    )
+    .unwrap();
     let dir = repo();
     std::os::unix::fs::symlink(outside.path(), dir.path().join("escape")).unwrap();
     let mut live = Live::start(dir.path());
-    let parent = format!("../{}", outside.path().file_name().unwrap().to_str().unwrap());
+    let parent = format!(
+        "../{}",
+        outside.path().file_name().unwrap().to_str().unwrap()
+    );
     for arguments in [
         json!({"path": parent}),
         json!({"path": "escape"}),
@@ -564,9 +725,15 @@ fn cr013_inputs_outside_the_root_are_tool_errors() {
         json!({"path": ".", "base": 7}),
     ] {
         let response = live.call("compare_changes", arguments.clone());
-        assert_eq!(response["result"]["isError"], true, "{arguments} must be refused: {response}");
+        assert_eq!(
+            response["result"]["isError"], true,
+            "{arguments} must be refused: {response}"
+        );
     }
     // Negative control: the same request inside the root is compared.
-    assert_eq!(live.result("compare_changes", json!({"path": "."}))["comparison"]["verdict"], "continue");
+    assert_eq!(
+        live.result("compare_changes", json!({"path": "."}))["comparison"]["verdict"],
+        "continue"
+    );
     live.end();
 }
