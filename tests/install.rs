@@ -1,3 +1,7 @@
+//! Purpose: Exercise the shell installer and Windows release guide with local archives.
+//! Invariants: Check both executables and preserve existing installs on checksum failure.
+//! Verify: cargo test --locked --test install
+
 #![cfg(any(
     all(windows, target_arch = "x86_64"),
     all(
@@ -48,6 +52,8 @@ mod unix {
     use super::{check, check_binaries};
     use std::{fs, os::unix::fs::PermissionsExt, path::Path, process::Command};
 
+    const TAG: &str = concat!("v", env!("CARGO_PKG_VERSION"));
+
     fn install(pinned: bool, bad_checksum: bool) {
         let temp = tempfile::tempdir().unwrap();
         let root = temp.path();
@@ -57,13 +63,7 @@ mod unix {
         for dir in [&tools, &fixture, &home] {
             fs::create_dir(dir).unwrap();
         }
-        let (target, checksum) = match (std::env::consts::OS, std::env::consts::ARCH) {
-            ("macos", "aarch64") => ("aarch64-apple-darwin", "shasum"),
-            ("macos", "x86_64") => ("x86_64-apple-darwin", "shasum"),
-            ("linux", "aarch64") => ("aarch64-unknown-linux-gnu", "sha256sum"),
-            ("linux", "x86_64") => ("x86_64-unknown-linux-gnu", "sha256sum"),
-            _ => panic!("unsupported release platform"),
-        };
+        let (target, checksum) = release_platform();
         for name in [
             "uname", "mktemp", "mkdir", "rm", "awk", "grep", "tar", "gzip", "install", "cp",
             checksum,
@@ -76,14 +76,6 @@ mod unix {
             std::os::unix::fs::symlink(source, tools.join(name)).unwrap();
         }
 
-        for (name, binary) in [
-            ("crapy", env!("CARGO_BIN_EXE_crapy")),
-            ("cargo-crapy", env!("CARGO_BIN_EXE_cargo-crapy")),
-        ] {
-            fs::copy(binary, fixture.join(name)).unwrap();
-        }
-        let tag = concat!("v", env!("CARGO_PKG_VERSION"));
-        let archive = format!("crapy-{tag}-{target}.tar.gz");
         let command = |program: &str| {
             let mut command = Command::new(tools.join(program));
             command
@@ -94,49 +86,12 @@ mod unix {
                 .current_dir(&fixture);
             command
         };
-        check(
-            command("tar")
-                .args(["-czf", &archive, "crapy", "cargo-crapy"])
-                .output()
-                .unwrap(),
-            0,
-            "",
-        );
-        let mut hash = command(checksum);
-        if checksum == "shasum" {
-            hash.args(["-a", "256"]);
-        }
-        let digest = hash.arg(&archive).output().unwrap();
-        assert!(digest.status.success(), "{digest:?}");
-        let mut sums = String::from_utf8(digest.stdout).unwrap();
-        if bad_checksum {
-            let wrong = if sums.starts_with('0') { "1" } else { "0" };
-            sums.replace_range(..1, wrong);
-        }
-        fs::write(fixture.join("SHA256SUMS"), sums).unwrap();
+        let archive = prepare_archive(&fixture, target, command("tar"));
+        let hash = command(checksum);
+        write_checksums(&fixture, &archive, checksum, hash, bad_checksum);
+        stub_curl(&tools);
 
-        let curl = tools.join("curl");
-        fs::write(
-            &curl,
-            r#"#!/bin/sh
-set -eu
-[ "$#" -eq 4 ] && [ "$1" = -fsSL ] && [ "$3" = -o ] || exit 90
-case "$4" in
-  SHA256SUMS|"$ARCHIVE") ;;
-  *) exit 91 ;;
-esac
-[ "$2" = "$RELEASE_URL/$4" ] || exit 92
-cp "$FIXTURE/$4" "$4"
-"#,
-        )
-        .unwrap();
-        fs::set_permissions(curl, fs::Permissions::from_mode(0o755)).unwrap();
-
-        let prefix = if pinned {
-            root.join("custom bin")
-        } else {
-            home.join(".local/bin")
-        };
+        let prefix = install_prefix(root, &home, pinned);
         let binaries = ["crapy", "cargo-crapy"];
         if bad_checksum {
             fs::create_dir_all(&prefix).unwrap();
@@ -145,28 +100,12 @@ cp "$FIXTURE/$4" "$4"
             }
         }
         let repo = Path::new(env!("CARGO_MANIFEST_DIR"));
-        let mut installer = Command::new("/bin/sh");
+        let mut installer = installer_command(root, &home, &tools, &fixture, &archive);
         installer
-            .env_clear()
-            .env("HOME", &home)
-            .env("PATH", &tools)
-            .env("TMPDIR", root)
-            .env("FIXTURE", &fixture)
-            .env("ARCHIVE", &archive)
-            .env(
-                "RELEASE_URL",
-                format!(
-                    "https://github.com/danibram/CRAPy/releases/{}",
-                    if pinned {
-                        format!("download/{tag}")
-                    } else {
-                        "latest/download".into()
-                    }
-                ),
-            )
+            .env("RELEASE_URL", release_url(pinned))
             .arg(repo.join("install.sh"));
         if pinned {
-            installer.env("CRAPY_BIN_DIR", &prefix).arg(tag);
+            installer.env("CRAPY_BIN_DIR", &prefix).arg(TAG);
         }
         let output = installer.output().unwrap();
         if bad_checksum {
@@ -192,6 +131,108 @@ cp "$FIXTURE/$4" "$4"
         });
     }
 
+    fn install_prefix(root: &Path, home: &Path, pinned: bool) -> std::path::PathBuf {
+        if pinned {
+            root.join("custom bin")
+        } else {
+            home.join(".local/bin")
+        }
+    }
+
+    fn release_platform() -> (&'static str, &'static str) {
+        match (std::env::consts::OS, std::env::consts::ARCH) {
+            ("macos", "aarch64") => ("aarch64-apple-darwin", "shasum"),
+            ("macos", "x86_64") => ("x86_64-apple-darwin", "shasum"),
+            ("linux", "aarch64") => ("aarch64-unknown-linux-gnu", "sha256sum"),
+            ("linux", "x86_64") => ("x86_64-unknown-linux-gnu", "sha256sum"),
+            _ => panic!("unsupported release platform"),
+        }
+    }
+
+    fn write_checksums(
+        fixture: &Path,
+        archive: &str,
+        checksum: &str,
+        mut hash: Command,
+        bad_checksum: bool,
+    ) {
+        if checksum == "shasum" {
+            hash.args(["-a", "256"]);
+        }
+        let digest = hash.arg(archive).output().unwrap();
+        assert!(digest.status.success(), "{digest:?}");
+        let mut sums = String::from_utf8(digest.stdout).unwrap();
+        if bad_checksum {
+            let wrong = if sums.starts_with('0') { "1" } else { "0" };
+            sums.replace_range(..1, wrong);
+        }
+        fs::write(fixture.join("SHA256SUMS"), sums).unwrap();
+    }
+
+    fn prepare_archive(fixture: &Path, target: &str, mut tar: Command) -> String {
+        for (name, binary) in [
+            ("crapy", env!("CARGO_BIN_EXE_crapy")),
+            ("cargo-crapy", env!("CARGO_BIN_EXE_cargo-crapy")),
+        ] {
+            fs::copy(binary, fixture.join(name)).unwrap();
+        }
+        let archive = format!("crapy-{TAG}-{target}.tar.gz");
+        check(
+            tar.args(["-czf", &archive, "crapy", "cargo-crapy"])
+                .output()
+                .unwrap(),
+            0,
+            "",
+        );
+        archive
+    }
+
+    fn stub_curl(tools: &Path) {
+        let curl = tools.join("curl");
+        fs::write(
+            &curl,
+            r#"#!/bin/sh
+set -eu
+[ "$#" -eq 4 ] && [ "$1" = -fsSL ] && [ "$3" = -o ] || exit 90
+case "$4" in
+  SHA256SUMS|"$ARCHIVE") ;;
+  *) exit 91 ;;
+esac
+[ "$2" = "$RELEASE_URL/$4" ] || exit 92
+cp "$FIXTURE/$4" "$4"
+"#,
+        )
+        .unwrap();
+        fs::set_permissions(curl, fs::Permissions::from_mode(0o755)).unwrap();
+    }
+
+    fn release_url(pinned: bool) -> String {
+        let path = if pinned {
+            format!("download/{TAG}")
+        } else {
+            "latest/download".into()
+        };
+        format!("https://github.com/danibram/CRAPy/releases/{path}")
+    }
+
+    fn installer_command(
+        root: &Path,
+        home: &Path,
+        tools: &Path,
+        fixture: &Path,
+        archive: &str,
+    ) -> Command {
+        let mut installer = Command::new("/bin/sh");
+        installer
+            .env_clear()
+            .env("HOME", home)
+            .env("PATH", tools)
+            .env("TMPDIR", root)
+            .env("FIXTURE", fixture)
+            .env("ARCHIVE", archive);
+        installer
+    }
+
     #[test]
     fn cr017_default_empty_prefix() {
         install(false, false);
@@ -209,27 +250,7 @@ cp "$FIXTURE/$4" "$4"
 }
 
 #[cfg(windows)]
-#[test]
-fn cr017_windows_release_guide() {
-    use std::{env, fs};
-
-    let repo = Path::new(env!("CARGO_MANIFEST_DIR"));
-    let guide = fs::read_to_string(repo.join("docs/releases.md"))
-        .unwrap()
-        .replace("\r\n", "\n");
-    let (_, block) = guide.split_once("```powershell\n").unwrap();
-    let (block, _) = block.split_once("\n```").unwrap();
-    let temp = tempfile::tempdir().unwrap();
-    let root = temp.path();
-    let fixture = root.join("fixture");
-    fs::create_dir(&fixture).unwrap();
-    fs::copy(env!("CARGO_BIN_EXE_crapy"), fixture.join("crapy.exe")).unwrap();
-    fs::copy(
-        env!("CARGO_BIN_EXE_cargo-crapy"),
-        fixture.join("cargo-crapy.exe"),
-    )
-    .unwrap();
-    let script = r#"$ErrorActionPreference = 'Stop'
+const WINDOWS_INSTALL_SCRIPT: &str = r#"$ErrorActionPreference = 'Stop'
 function Install-FromGuide {
 __GUIDE__
 }
@@ -275,8 +296,37 @@ if (Test-Path -LiteralPath (Join-Path $clean 'CRAPy')) { throw 'Expected an empt
 "$hash  $file" | Set-Content fixture/SHA256SUMS
 Install-FromGuide
 exit $LASTEXITCODE
-"#
-    .replace("__GUIDE__", block);
+"#;
+
+#[cfg(windows)]
+fn windows_install_script(repo: &Path) -> String {
+    use std::fs;
+
+    let guide = fs::read_to_string(repo.join("docs/releases.md"))
+        .unwrap()
+        .replace("\r\n", "\n");
+    let (_, block) = guide.split_once("```powershell\n").unwrap();
+    let (block, _) = block.split_once("\n```").unwrap();
+    WINDOWS_INSTALL_SCRIPT.replace("__GUIDE__", block)
+}
+
+#[cfg(windows)]
+#[test]
+fn cr017_windows_release_guide() {
+    use std::{env, fs};
+
+    let repo = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let script = windows_install_script(repo);
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path();
+    let fixture = root.join("fixture");
+    fs::create_dir(&fixture).unwrap();
+    fs::copy(env!("CARGO_BIN_EXE_crapy"), fixture.join("crapy.exe")).unwrap();
+    fs::copy(
+        env!("CARGO_BIN_EXE_cargo-crapy"),
+        fixture.join("cargo-crapy.exe"),
+    )
+    .unwrap();
     let pwsh = env::split_paths(&env::var_os("PATH").unwrap_or_default())
         .map(|dir| dir.join("pwsh.exe"))
         .find(|path| path.is_absolute() && path.is_file())
