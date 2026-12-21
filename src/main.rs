@@ -309,10 +309,31 @@ fn run_diff(cli: &Cli, reference: &str) -> Result<(serde_json::Value, u8), Strin
         "review" => 1,
         _ => 2,
     };
+    let churn = snapshots.churn();
+    let file_churn: Vec<_> = churn
+        .files
+        .iter()
+        .map(
+            |f| serde_json::json!({"path": f.path, "base_path": f.base_path, "commits": f.commits}),
+        )
+        .collect();
+    let hotspots: Vec<_> = churn
+        .hotspots()
+        .into_iter()
+        .map(|(path, commits)| serde_json::json!({"path": path, "commits": commits}))
+        .collect();
     let envelope = serde_json::json!({
         "mode": if cli.ratchet { "ratchet" } else { "diff" },
         "verdict": verdict,
         "errors": errors,
+        "churn": {
+            "window": crapy::git::CHURN_WINDOW,
+            "inspected": churn.inspected,
+            "shallow": churn.shallow,
+            "files": file_churn,
+            "hotspots": hotspots,
+            "diagnostics": churn.diagnostics,
+        },
         "candidate": serde_json::to_value(&candidate).map_err(|e| e.to_string())?,
         "comparison": {
             "base": change.base_revision,
@@ -394,6 +415,17 @@ fn main() -> ExitCode {
                             change["before"],
                             change["after"],
                             change["limit"]
+                        );
+                    }
+                    for spot in envelope["churn"]["hotspots"]
+                        .as_array()
+                        .into_iter()
+                        .flatten()
+                    {
+                        println!(
+                            "  Churn {}  {} commits",
+                            spot["path"].as_str().unwrap_or(""),
+                            spot["commits"]
                         );
                     }
                     for err in envelope["errors"].as_array().into_iter().flatten() {

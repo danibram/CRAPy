@@ -19,6 +19,44 @@ pub struct Snapshots {
     base_exclusions: Vec<PathBuf>,
     candidate_exclusions: Vec<PathBuf>,
     edits: Vec<Edit>,
+    churn: Churn,
+}
+
+/// Commits inspected for churn, counted back from the base along the first parent.
+pub const CHURN_WINDOW: usize = 100;
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct FileChurn {
+    /// Candidate path, or the base path for a deleted file.
+    pub path: String,
+    pub base_path: Option<String>,
+    /// `None` when history for the base path is unavailable.
+    pub commits: Option<usize>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Churn {
+    pub inspected: usize,
+    pub shallow: bool,
+    pub files: Vec<FileChurn>,
+    pub diagnostics: Vec<String>,
+}
+
+impl Churn {
+    /// Highest count first, then path. Unavailable history is left out.
+    pub fn hotspots(&self) -> Vec<(&str, usize)> {
+        rank_hotspots(&self.files)
+    }
+}
+
+/// Orders by descending count, then path, whatever the input order.
+pub fn rank_hotspots(files: &[FileChurn]) -> Vec<(&str, usize)> {
+    let mut ranked: Vec<_> = files
+        .iter()
+        .filter_map(|file| file.commits.map(|n| (file.path.as_str(), n)))
+        .collect();
+    ranked.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(b.0)));
+    ranked
 }
 
 struct Edit {
@@ -50,6 +88,10 @@ impl Snapshots {
 
     pub fn candidate_exclusions(&self) -> &[PathBuf] {
         &self.candidate_exclusions
+    }
+
+    pub fn churn(&self) -> &Churn {
+        &self.churn
     }
 
     pub fn edits(&self) -> Vec<PathEdit<'_>> {
@@ -718,6 +760,108 @@ fn edits(
     Ok(edits)
 }
 
+fn count_commits(repo: &Path, window: &[String], path: &str) -> Result<usize> {
+    let tip = window.first().ok_or("No history window")?;
+    let mut args = vec![
+        "--literal-pathspecs".to_owned(),
+        "rev-list".into(),
+        "--first-parent".into(),
+        "--count".into(),
+        tip.clone(),
+    ];
+    if let (true, Some(oldest)) = (window.len() == CHURN_WINDOW, window.last()) {
+        let parent = format!("{oldest}^1");
+        let has_parent = git(repo)
+            .args([
+                "rev-parse",
+                "--verify",
+                "--quiet",
+                "--end-of-options",
+                &parent,
+            ])
+            .output()
+            .is_ok_and(|output| output.status.success());
+        if has_parent {
+            args.extend(["--not".into(), parent]);
+        }
+    }
+    args.extend(["--".into(), path.to_owned()]);
+    let output = checked(git(repo).args(&args))?;
+    utf8(&output)?
+        .trim()
+        .parse()
+        .map_err(|error: std::num::ParseIntError| error.to_string())
+}
+
+/// Ranking input only. Nothing here reaches a verdict, so a failure becomes a diagnostic.
+fn read_churn(repo: &Path, base_sha: &str, selection: &Path, edits: &[Edit]) -> Churn {
+    let mut churn = Churn {
+        inspected: 0,
+        shallow: false,
+        files: Vec::new(),
+        diagnostics: Vec::new(),
+    };
+    let window = checked(git(repo).args([
+        "rev-list",
+        "--first-parent",
+        &format!("--max-count={CHURN_WINDOW}"),
+        base_sha,
+    ]))
+    .and_then(|out| utf8(&out).map(|text| text.lines().map(str::to_owned).collect::<Vec<_>>()));
+    let shallow = checked(git(repo).args(["rev-parse", "--is-shallow-repository"]))
+        .is_ok_and(|out| out == b"true\n");
+    churn.shallow = shallow;
+    let window = match window {
+        Ok(window) => {
+            churn.inspected = window.len();
+            Some(window)
+        }
+        Err(error) => {
+            churn
+                .diagnostics
+                .push(format!("History unavailable at {base_sha}. {error}"));
+            None
+        }
+    };
+    if shallow {
+        churn
+            .diagnostics
+            .push("Shallow history. Counts cover only the commits present.".into());
+    }
+    for edit in edits {
+        let Some(path) = edit.new.as_ref().or(edit.old.as_ref()) else {
+            continue;
+        };
+        let commits = match (&edit.old, &window) {
+            (None, _) => Some(0),
+            (Some(old), Some(window)) => {
+                let full = selection.join(old);
+                match relative_name(&full).and_then(|name| count_commits(repo, window, &name)) {
+                    Ok(n) => Some(n),
+                    Err(error) => {
+                        churn
+                            .diagnostics
+                            .push(format!("History for {old}. {error}"));
+                        None
+                    }
+                }
+            }
+            (Some(old), None) => {
+                churn
+                    .diagnostics
+                    .push(format!("History for {old} is unavailable."));
+                None
+            }
+        };
+        churn.files.push(FileChurn {
+            path: path.clone(),
+            base_path: edit.old.clone(),
+            commits,
+        });
+    }
+    churn
+}
+
 /// Reads a commit and the current working bytes under a repository-relative directory.
 /// The returned paths remain available for the lifetime of the snapshots.
 pub fn read_snapshots(repo: &Path, reference: Option<&str>, selection: &Path) -> Result<Snapshots> {
@@ -771,6 +915,7 @@ pub fn read_snapshots(repo: &Path, reference: Option<&str>, selection: &Path) ->
     }
     let candidate_id = format!("working:{}", digest.finalize());
     let edits = edits(&base, &candidate, &old, &new, &scratch)?;
+    let churn = read_churn(&repo, &base_sha, selection, &edits);
 
     Ok(Snapshots {
         _storage: storage,
@@ -781,5 +926,6 @@ pub fn read_snapshots(repo: &Path, reference: Option<&str>, selection: &Path) ->
         base_exclusions,
         candidate_exclusions,
         edits,
+        churn,
     })
 }

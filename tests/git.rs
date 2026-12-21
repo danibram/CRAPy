@@ -968,3 +968,211 @@ fn cr005_candidate_canonical_rule_does_not_activate_committed_variant() {
         }
     }
 }
+
+const FIVE: &str = "function cost(a,b,c,d,e) {\n  return a;\n}\n";
+const SIX: &str = "function cost(a,b,c,d,e,f) {\n  return a;\n}\n";
+
+fn commit_file(root: &Path, name: &str, body: &str) {
+    fs::write(root.join(name), body).unwrap();
+    git(root, &["add", name]);
+    git(root, &["commit", "-m", name]);
+}
+
+fn crapy(root: &Path, args: &[&str]) -> (serde_json::Value, i32) {
+    let output = Command::new(env!("CARGO_BIN_EXE_crapy"))
+        .current_dir(root)
+        .arg("--json")
+        .args(args)
+        .output()
+        .unwrap();
+    let json = serde_json::from_slice(&output.stdout).unwrap_or_else(|_| panic!("{output:?}"));
+    (json, output.status.code().unwrap())
+}
+
+/// Commits each file in the given order, touched `extra` more times, then edits
+/// every file and adds one untracked file in the working tree.
+fn churn_fixture(order: &[(&str, usize)]) -> tempfile::TempDir {
+    let repo = fixture();
+    let root = repo.path();
+    for (name, extra) in order {
+        commit_file(root, name, FIVE);
+        for n in 0..*extra {
+            let body = format!("{FIVE}// touch {n}\n");
+            commit_file(root, name, &body);
+        }
+    }
+    for (name, _) in order {
+        fs::write(root.join(name), SIX).unwrap();
+    }
+    fs::write(root.join("added.ts"), FIVE).unwrap();
+    repo
+}
+
+fn hotspots(json: &serde_json::Value) -> Vec<(String, u64)> {
+    json["churn"]["hotspots"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|h| {
+            (
+                h["path"].as_str().unwrap().into(),
+                h["commits"].as_u64().unwrap(),
+            )
+        })
+        .collect()
+}
+
+fn pairs(items: &[(&str, u64)]) -> Vec<(String, u64)> {
+    items.iter().map(|(p, n)| ((*p).into(), *n)).collect()
+}
+
+#[test]
+fn cr009_ranks_by_churn_without_changing_verdicts() {
+    let forward = churn_fixture(&[("a.ts", 0), ("b.ts", 2), ("c.ts", 2), ("d.ts", 1)]);
+    let reverse = churn_fixture(&[("d.ts", 1), ("c.ts", 2), ("b.ts", 2), ("a.ts", 0)]);
+    let (one, code_one) = crapy(forward.path(), &["--diff"]);
+    let (two, code_two) = crapy(reverse.path(), &["--diff"]);
+    let expected = pairs(&[
+        ("b.ts", 3),
+        ("c.ts", 3),
+        ("d.ts", 2),
+        ("a.ts", 1),
+        ("added.ts", 0),
+    ]);
+    assert_eq!(hotspots(&one), expected);
+    assert_eq!(hotspots(&two), expected);
+    assert_eq!((code_one, code_two), (1, 1));
+    assert_eq!(one["churn"]["inspected"], 9);
+    assert_eq!(one["churn"]["shallow"], false);
+    assert_eq!(one["churn"]["diagnostics"], serde_json::json!([]));
+    let added = one["churn"]["files"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|f| f["path"] == "added.ts")
+        .unwrap();
+    assert_eq!(added["commits"], 0);
+    assert!(added["base_path"].is_null());
+    assert_eq!(one["verdict"], two["verdict"]);
+    assert_eq!(one["comparison"]["verdict"], two["comparison"]["verdict"]);
+    assert_eq!(one["comparison"]["changes"], two["comparison"]["changes"]);
+
+    // Negative control: ranking is stable for any input order.
+    let counts = [("x.ts", 2), ("b.ts", 5), ("a.ts", 5), ("m.ts", 0)];
+    let files: Vec<_> = counts
+        .iter()
+        .map(|(path, n)| crapy::git::FileChurn {
+            path: (*path).into(),
+            base_path: None,
+            commits: Some(*n),
+        })
+        .collect();
+    let mut flipped = files.clone();
+    flipped.reverse();
+    let ranked = crapy::git::rank_hotspots(&files);
+    assert_eq!(ranked, crapy::git::rank_hotspots(&flipped));
+    assert_eq!(
+        ranked,
+        vec![("a.ts", 5), ("b.ts", 5), ("x.ts", 2), ("m.ts", 0)]
+    );
+}
+
+#[test]
+fn cr009_shallow_history_changes_only_churn() {
+    let origin = churn_fixture(&[("a.ts", 0), ("b.ts", 2)]);
+    let (full, full_code) = crapy(origin.path(), &["--diff", "--ratchet"]);
+    // The clone starts from the same committed tree, then gets the same edits.
+    let parent = tempfile::tempdir().unwrap();
+    let clone = parent.path().join("clone");
+    let url = format!("file://{}", origin.path().display());
+    git(
+        parent.path(),
+        &["clone", "--depth", "1", &url, clone.to_str().unwrap()],
+    );
+    for name in ["a.ts", "b.ts"] {
+        fs::write(clone.join(name), SIX).unwrap();
+    }
+    fs::write(clone.join("added.ts"), FIVE).unwrap();
+    let (shallow, shallow_code) = crapy(&clone, &["--diff", "--ratchet"]);
+    assert_eq!(full_code, shallow_code);
+    assert_eq!(full["verdict"], shallow["verdict"]);
+    assert_eq!(
+        full["comparison"]["changes"],
+        shallow["comparison"]["changes"]
+    );
+    assert_eq!(full["churn"]["inspected"], 4);
+    assert_eq!(full["churn"]["shallow"], false);
+    assert_eq!(shallow["churn"]["inspected"], 1);
+    assert_eq!(shallow["churn"]["shallow"], true);
+    assert!(
+        !shallow["churn"]["diagnostics"]
+            .as_array()
+            .unwrap()
+            .is_empty()
+    );
+    assert_eq!(
+        hotspots(&shallow),
+        pairs(&[("a.ts", 1), ("b.ts", 1), ("added.ts", 0)])
+    );
+}
+
+#[test]
+fn cr009_window_stops_at_one_hundred_first_parent_commits() {
+    let repo = fixture();
+    let root = repo.path();
+    commit_file(root, "old.ts", FIVE);
+    commit_file(root, "hot.ts", FIVE);
+    for n in 0..98 {
+        let message = format!("filler {n}");
+        git(root, &["commit", "--allow-empty", "-m", &message]);
+    }
+    commit_file(root, "hot.ts", &format!("{FIVE}// again\n"));
+    // 101 commits exist, so the oldest falls outside the window.
+    fs::write(root.join("old.ts"), SIX).unwrap();
+    fs::write(root.join("hot.ts"), SIX).unwrap();
+    let (json, code) = crapy(root, &["--diff"]);
+    assert_eq!(code, 1);
+    assert_eq!(json["churn"]["inspected"], 100);
+    assert_eq!(json["churn"]["window"], 100);
+    assert_eq!(hotspots(&json), pairs(&[("hot.ts", 2), ("old.ts", 0)]));
+}
+
+#[test]
+fn cr009_unavailable_history_is_null_and_keeps_the_verdict() {
+    let repo = fixture();
+    let root = repo.path();
+    commit_file(root, "a.ts", FIVE);
+    commit_file(root, "b.ts", FIVE);
+    fs::write(root.join("a.ts"), SIX).unwrap();
+    fs::write(root.join("new.ts"), FIVE).unwrap();
+    let (intact, intact_code) = crapy(root, &["--diff", "--ratchet"]);
+    // Remove the parent commit object so the walk from the base fails.
+    let parent = git(root, &["rev-parse", "HEAD^"]);
+    let object = root
+        .join(".git/objects")
+        .join(&parent[..2])
+        .join(&parent[2..]);
+    let mut mode = fs::metadata(&object).unwrap().permissions();
+    mode.set_readonly(false);
+    fs::set_permissions(&object, mode).unwrap();
+    fs::remove_file(object).unwrap();
+    let (broken, broken_code) = crapy(root, &["--diff", "--ratchet"]);
+    assert_eq!(intact_code, broken_code);
+    assert_eq!(intact["verdict"], broken["verdict"]);
+    assert_eq!(
+        intact["comparison"]["changes"],
+        broken["comparison"]["changes"]
+    );
+    let files = broken["churn"]["files"].as_array().unwrap();
+    let a = files.iter().find(|f| f["path"] == "a.ts").unwrap();
+    let new = files.iter().find(|f| f["path"] == "new.ts").unwrap();
+    assert!(a["commits"].is_null());
+    assert_eq!(new["commits"], 0);
+    assert!(
+        !broken["churn"]["diagnostics"]
+            .as_array()
+            .unwrap()
+            .is_empty()
+    );
+    assert_eq!(hotspots(&broken), pairs(&[("new.ts", 0)]));
+}
