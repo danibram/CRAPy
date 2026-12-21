@@ -25,7 +25,8 @@ TARGET = Path(tempfile.gettempdir()) / "crapy-e1-cargo-target"
 
 
 def tasks():
-    return sorted(json.loads((d / "task.json").read_text()) | {"dir": d} for d in TASKS.iterdir() if d.is_dir())
+    found = [json.loads((d / "task.json").read_text()) | {"dir": d} for d in TASKS.iterdir() if d.is_dir()]
+    return sorted(found, key=lambda task: task["id"])
 
 
 def git(repo, *args):
