@@ -1,6 +1,6 @@
 # Validate the CRAPy roadmap
 
-Run these experiments before promoting the corresponding [v0.3 features](v0.3.md) or [later releases](v0.4-v1.0.md). The [roadmap](https://crapy-roadmap-v0-3-wbuv.pages.grok.bot/) supplies the hypotheses and thresholds. No experiment below has a result yet.
+Run these experiments before promoting the corresponding [v0.3 features](v0.3.md) or [later releases](v0.4-v1.0.md). The [roadmap](https://crapy-roadmap-v0-3-wbuv.pages.grok.bot/) supplies the hypotheses and thresholds.
 
 ## Record a decision
 
@@ -12,9 +12,12 @@ Run these experiments before promoting the corresponding [v0.3 features](v0.3.md
 
 Allow one to two days after the PR-2 comparison works. Use the same agent, model version, starting tree, prompt, tests and budget for 15 tasks across TypeScript, Python and Rust. Reset each task between trials. Rotate the order of three modes for 45 runs.
 
-- [ ] Compare MCP, CLI with a Skill, and a `PostToolUse` hook on `Edit` and `Write` with prototype `--format agent` output. Include the evidence line and a short fix hint. Test Cursor hooks separately before promising support.
-- [ ] Count a task as solved only if the target finding disappears, tests pass and no new finding appears. Record setup time, tokens, elapsed time, missed edits and regressions per task. Compare paired outcomes against CLI with a Skill.
-- [ ] Prefer a mode with at least 15% relative improvement in resolution, or at least 40% lower token use or latency without lower resolution. Reject a mode that adds regressions or loses the gain to setup. For differences below 5% on all measures keep the simpler CLI path. Report counts instead of a relative gain against zero.
+The [E1 study](../../research/e1.md) was inconclusive across [45 runs](../../research/e1.json). The CLI with a Skill stays the default.
+
+- [x] Compare MCP, CLI with a Skill, and a `PostToolUse` hook on `Edit` and `Write` with prototype `--format agent` output. Include the evidence line and a short fix hint.
+- [x] Count a task as solved only if the target finding disappears, tests pass and no new finding appears. Record setup time, tokens, elapsed time, missed edits and regressions per task. Compare paired outcomes against CLI with a Skill.
+- [x] Prefer a mode with at least 15% relative improvement in resolution, or at least 40% lower token use or latency without lower resolution. Reject a mode that adds regressions or loses the gain to setup. For differences below 5% on all measures keep the simpler CLI path. Report counts instead of a relative gain against zero.
+- [ ] Test Cursor hooks separately before promising support.
 
 ## E2. Distinguish extraction from fragmentation
 
