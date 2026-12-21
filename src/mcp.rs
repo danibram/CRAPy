@@ -91,7 +91,7 @@ fn handle(line: &[u8]) -> Option<Value> {
     let id = object.get("id").cloned();
     let valid_id = id
         .as_ref()
-        .is_none_or(|i| i.is_string() || i.is_number() || i.is_null());
+        .is_none_or(|i| i.is_string() || i.is_i64() || i.is_u64());
     if !valid_id || object.get("jsonrpc") != Some(&json!("2.0")) {
         let echo = id.filter(|_| valid_id).unwrap_or(Value::Null);
         return Some(error(echo, -32600, "Invalid Request"));
@@ -171,6 +171,38 @@ mod tests {
         assert_eq!((code(&got[2]), &got[2]["id"]), (-32600, &json!(4)));
         assert_eq!((code(&got[3]), &got[3]["id"]), (-32600, &Value::Null));
         assert!(got[4]["result"]["tools"].is_array());
+    }
+
+    #[test]
+    fn null_and_fractional_ids_are_invalid_request_and_session_continues() {
+        let got = run(&[
+            r#"{"jsonrpc":"2.0","id":null,"method":"tools/list"}"#,
+            r#"{"jsonrpc":"2.0","id":1.5,"method":"tools/list"}"#,
+            r#"{"jsonrpc":"2.0","id":null,"method":"notifications/initialized"}"#,
+            LIST,
+        ]);
+        assert_eq!(got.len(), 4);
+        for m in &got[..3] {
+            assert_eq!((code(m), &m["id"]), (-32600, &Value::Null));
+        }
+        assert!(got[3]["result"]["tools"].is_array());
+    }
+
+    #[test]
+    fn invalid_utf8_is_parse_error_and_session_continues() {
+        let mut input = b"{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"\xff\"}\n".to_vec();
+        input.extend_from_slice(LIST.as_bytes());
+        input.push(b'\n');
+        let mut out = Vec::new();
+        serve_on(&input[..], &mut out).unwrap();
+        let got: Vec<Value> = String::from_utf8(out)
+            .unwrap()
+            .lines()
+            .map(|l| serde_json::from_str(l).unwrap())
+            .collect();
+        assert_eq!(got.len(), 2);
+        assert_eq!((code(&got[0]), &got[0]["id"]), (-32700, &Value::Null));
+        assert!(got[1]["result"]["tools"].is_array());
     }
 
     #[test]
