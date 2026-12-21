@@ -1,3 +1,5 @@
+#![cfg(feature = "mcp")]
+
 //! Purpose: Proof of CR-011 to CR-013, written from the tickets before the code: `crapy mcp` speaks MCP
 //!   over stdio and its read-only tools give the same evidence as the CLI.
 //! Invariants: Each case drives the real binary through stdin and stdout and checks its exit status.

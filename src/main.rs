@@ -1,8 +1,11 @@
-//! Purpose: The `crapy` command line: scans a path, compares edits with `--diff`, or serves MCP with `crapy mcp`.
-//! Invariants: Exactly `crapy mcp` starts the server; any other arguments, such as `./mcp`, go to the scan.
+//! Purpose: `crapy` scans a path or compares edits with `--diff`.
+//!   Build the optional server with `cargo build --locked --features mcp`.
+//! Invariants: Only `crapy mcp` starts the server. Without the feature it exits 2 without reading stdin.
+//!   All other arguments, including `./mcp`, go to the scan.
 //!   Scan results go to stdout and the exit code carries the verdict.
 //! Verify: cargo test --locked
 
+#[cfg(feature = "mcp")]
 mod mcp;
 
 use clap::Parser;
@@ -471,7 +474,16 @@ fn execute(cli: &Cli) -> Result<u8, String> {
 fn main() -> ExitCode {
     let mut args = std::env::args_os().skip(1);
     if args.next().is_some_and(|a| a == "mcp") && args.next().is_none() {
+        #[cfg(feature = "mcp")]
         return mcp::serve();
+
+        #[cfg(not(feature = "mcp"))]
+        {
+            eprintln!(
+                "This build does not include the MCP server. Build it with `cargo build --locked --features mcp`. See docs/agents.md for why."
+            );
+            return ExitCode::from(2);
+        }
     }
     let cli = Cli::parse();
     match execute(&cli) {
