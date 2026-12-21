@@ -1,0 +1,9 @@
+{
+  "id": "py-04-ledger",
+  "language": "python",
+  "file": "ledger.py",
+  "function": "balances",
+  "rule": "cognitive",
+  "prompt": "CRAPy reports `cognitive` on `balances` in `ledger.py`. Change the code so CRAPy no longer reports it, without changing behaviour. The tests run with `python3 -m unittest`.",
+  "test": "python3 -m unittest"
+}

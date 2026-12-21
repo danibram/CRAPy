@@ -1,0 +1,9 @@
+{
+  "id": "py-05-duration",
+  "language": "python",
+  "file": "duration.py",
+  "function": "duration_minutes",
+  "rule": "cyclomatic",
+  "prompt": "CRAPy reports `cyclomatic` on `duration_minutes` in `duration.py`. Change the code so CRAPy no longer reports it, without changing behaviour. The tests run with `python3 -m unittest`.",
+  "test": "python3 -m unittest"
+}

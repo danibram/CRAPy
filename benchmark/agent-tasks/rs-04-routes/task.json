@@ -1,0 +1,9 @@
+{
+  "id": "rs-04-routes",
+  "language": "rust",
+  "file": "src/lib.rs",
+  "function": "next_slot",
+  "rule": "nesting",
+  "prompt": "CRAPy reports `nesting` on `next_slot` in `src/lib.rs`. Change the code so CRAPy no longer reports it, without changing behaviour. The tests run with `cargo test --offline --quiet`.",
+  "test": "cargo test --offline --quiet"
+}

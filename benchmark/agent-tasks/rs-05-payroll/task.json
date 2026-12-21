@@ -1,0 +1,9 @@
+{
+  "id": "rs-05-payroll",
+  "language": "rust",
+  "file": "src/lib.rs",
+  "function": "paid_minutes",
+  "rule": "cognitive",
+  "prompt": "CRAPy reports `cognitive` on `paid_minutes` in `src/lib.rs`. Change the code so CRAPy no longer reports it, without changing behaviour. The tests run with `cargo test --offline --quiet`.",
+  "test": "cargo test --offline --quiet"
+}
