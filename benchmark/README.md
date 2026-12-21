@@ -39,6 +39,30 @@ The JSON sums counts for nesting area, simple statements, duplicated statements,
 
 Use the pairs to diagnose regressions. Validate future weights on other tasks and independent reviewers before interpreting a higher match count as a better model.
 
+## Fragmentation study
+
+[Ten separate tasks](fragmentation.py) each start with one function. A trivial split moves code but leaves the reader tracing the same decision across functions. A genuine extraction gives a rule its own inputs and result. For example, the checkout split passes a partial freight charge and all four inputs to `finish`. The extraction gives `standard_freight` everything it needs to quote delivery before an express upgrade.
+
+Each task stores its base once. The module builds both variants from that source and keeps all three available to `run.task` through Python's source cache. The fixtures use plain functions with positional arguments. The [tests](test_fragmentation.py) compare return types and values against an independent oracle over each declared domain. These checks cover behavior on those inputs. They cannot establish whether a split helps a maintainer.
+
+Review the functions before reading `why_trivial` and `why_genuine`. Identify a rule you could change and test in isolation. Keep the caller's contract in view. The CSV reader requires `import_row(row, number)` to return `(number, status)`, so the adapter keeps the line number out of order validation. Flag a case for revision if either label is debatable.
+
+Run the checks and print a task from the CRAPy root.
+
+```sh
+cargo build --locked --release -q
+python3 -m unittest discover -s benchmark -p test_fragmentation.py
+cd benchmark
+python3 - <<'PY'
+from fragmentation import TRIPLES
+from run import task
+
+case = next(t for t in TRIPLES if t.name == "checkout")
+for entry in (case.base, case.trivial, case.genuine):
+    print("\n\n".join(task(entry).values()))
+PY
+```
+
 ## Agent studies
 
 E1 and E1b use [the original limits](../examples/strict.toml) for task checks, the edit hook, the CLI skill and scoring. The tasks depend on specific findings. For example, [the rentals task](agent-tasks/py-02-rentals/task.json) asks the agent to fix a `parameters` finding in `_stay_total`. With the current defaults, CRAPy returns `continue` for the untouched file and lets some naive E1b feature implementations pass the ratchet.
