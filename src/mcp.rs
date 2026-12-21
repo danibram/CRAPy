@@ -187,6 +187,19 @@ fn analyze_path(root: &Path, args: &Value) -> Result<Value, String> {
     }))
 }
 
+/// The function a finding belongs to: the innermost one with that name whose lines hold the
+/// finding's line, so a same-named nested function does not lend its findings to the outer one.
+fn owner<'a>(
+    functions: &'a [crapy::Function],
+    name: &str,
+    line: usize,
+) -> Option<&'a crapy::Function> {
+    functions
+        .iter()
+        .filter(|f| f.name == name && f.line <= line && line <= f.end)
+        .min_by_key(|f| f.end.saturating_sub(f.line))
+}
+
 fn explain_function(root: &Path, args: &Value) -> Result<Value, String> {
     let path = path_argument(root, args)?;
     let line = positive(args, "line")?.ok_or("line must be an integer of at least 1")?;
@@ -214,8 +227,10 @@ fn explain_function(root: &Path, args: &Value) -> Result<Value, String> {
     let violations: Vec<Value> = report
         .findings
         .iter()
-        .filter(|f| f.file == file.path && f.function == function.name)
-        .filter(|f| function.line <= f.line && f.line <= function.end)
+        .filter(|f| f.file == file.path)
+        .filter(|f| {
+            owner(&file.functions, &f.function, f.line).is_some_and(|o| std::ptr::eq(o, function))
+        })
         .map(|f| json!({"rule": f.metric, "line": f.line}))
         .collect();
     let serialized = serde_json::to_value(function).map_err(|e| e.to_string())?;
@@ -339,6 +354,26 @@ pub fn serve() -> ExitCode {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn same_named_nested_function_keeps_its_findings() {
+        let dir = tempfile::tempdir().unwrap();
+        let source = "export function f(a: number): number {\n  function f(b: boolean): number {\n    if (b) { return 1; } else { return 1; }\n  }\n  return f(true) + a;\n}\n";
+        std::fs::write(dir.path().join("f.ts"), source).unwrap();
+        let root = dir.path().canonicalize().unwrap();
+        let rules = |line: u64| {
+            let args = json!({"path": "f.ts", "line": line});
+            let out = std::env::set_current_dir(&root)
+                .map_err(|e| e.to_string())
+                .and_then(|()| explain_function(&root, &args))
+                .unwrap();
+            (out["function"]["line"].clone(), out["violations"].clone())
+        };
+        assert_eq!(rules(5), (json!(1), json!([])));
+        let (line, violations) = rules(3);
+        assert_eq!(line, json!(2));
+        assert_eq!(violations[0]["rule"], "identical_branches");
+    }
 
     fn run(lines: &[&str]) -> Vec<Value> {
         let input = lines.join("\n") + "\n";
