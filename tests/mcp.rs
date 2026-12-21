@@ -371,6 +371,25 @@ fn cr012_explain_function_picks_the_innermost_function_and_reports_ties() {
 }
 
 #[test]
+fn cr065_explain_function_returns_the_selected_hint_or_null() {
+    let dir = tempfile::tempdir().unwrap();
+    let code = format!(
+        "class A {{ cost(x) {{ return x; }} }}\nclass B {{ cost(x) {{\n{}  if (x) {{\n    if (x.y) {{\n      if (x.z) {{ go(); }}\n    }}\n  }}\n}} }}\n",
+        "  if (x) { go(); }\n".repeat(16)
+    );
+    fs::write(dir.path().join("cost.js"), code).unwrap();
+    let cli = cli_json(dir.path(), "cost.js");
+    let hint = &cli["hints"][0];
+    assert!(hint["extract"].is_object(), "{hint}");
+    let mut live = Live::start(dir.path());
+    let flagged = live.result("explain_function", json!({"path": "cost.js", "line": 5}));
+    assert_eq!(flagged.get("hint"), Some(hint));
+    let clean = live.result("explain_function", json!({"path": "cost.js", "line": 1}));
+    assert_eq!(clean.get("hint"), Some(&Value::Null));
+    live.end();
+}
+
+#[test]
 fn cr012_pages_never_change_the_decision() {
     let dir = tempfile::tempdir().unwrap();
     fs::create_dir(dir.path().join("src")).unwrap();

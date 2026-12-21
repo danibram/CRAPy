@@ -16,6 +16,8 @@ use std::collections::BTreeSet;
 
 #[derive(Debug, Serialize)]
 pub struct Hint {
+    #[serde(skip)]
+    pub(crate) function_index: usize,
     pub file: String,
     pub function: String,
     pub line: usize,
@@ -95,12 +97,13 @@ pub(crate) fn collect(
         return Vec::new();
     }
     let mut hints = Vec::new();
-    for (f, &root) in file.functions.iter().zip(&index.functions) {
+    for (function_index, (f, &root)) in file.functions.iter().zip(&index.functions).enumerate() {
         let measures = Measures::from(f);
         if measures.passes(policy) {
             continue;
         }
         let mut hint = Hint {
+            function_index,
             file: file.path.clone(),
             function: f.name.clone(),
             line: f.line,

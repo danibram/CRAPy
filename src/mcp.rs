@@ -168,6 +168,9 @@ fn scan(root: &Path, relative: &Path) -> Result<crapy::Report, String> {
         let rename = |name: &mut String| *name = name.replace(&*from, &to);
         report.files.iter_mut().for_each(|f| rename(&mut f.path));
         report.findings.iter_mut().for_each(|f| rename(&mut f.file));
+        for hint in &mut report.hints {
+            rename(&mut hint.file);
+        }
         report.errors.iter_mut().for_each(rename);
     }
     Ok(report)
@@ -273,10 +276,10 @@ fn explain_function(root: &Path, args: &Value) -> Result<Value, String> {
     let file = &report.files[0];
     let (function, alternatives) = innermost(file, line)?;
     let ambiguous = is_ambiguous(function, &alternatives);
-    let violations = if ambiguous {
-        Vec::new()
+    let (violations, hint) = if ambiguous {
+        (Vec::new(), None)
     } else {
-        violations_of(&report, function)?
+        (violations_of(&report, function)?, report.hint_for(function))
     };
     let serialized = serde_json::to_value(function).map_err(|e| e.to_string())?;
     let lost = serde_json::to_value(&function.health_points_lost).map_err(|e| e.to_string())?;
@@ -287,6 +290,7 @@ fn explain_function(root: &Path, args: &Value) -> Result<Value, String> {
         "health": serialized["structural_health"],
         "points_lost": lost,
         "violations": violations,
+        "hint": hint,
         "alternatives": alternatives,
         "ambiguous": ambiguous,
     }))

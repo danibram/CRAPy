@@ -210,6 +210,12 @@ pub struct Function {
     scope_evidence: ScopeEvidence,
     #[serde(skip)]
     ambiguous_owner: bool,
+    #[serde(skip)]
+    hint_index: Option<usize>,
+    #[serde(skip)]
+    findings: std::ops::Range<usize>,
+    #[serde(skip)]
+    warnings: std::ops::Range<usize>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -327,6 +333,18 @@ pub struct Report {
 }
 
 impl Report {
+    pub fn hint_for(&self, function: &Function) -> Option<&hints::Hint> {
+        self.hints.get(function.hint_index?)
+    }
+
+    pub fn findings_for(&self, function: &Function) -> &[Finding] {
+        &self.findings[function.findings.clone()]
+    }
+
+    pub fn warnings_for(&self, function: &Function) -> &[Finding] {
+        &self.warnings[function.warnings.clone()]
+    }
+
     pub fn with_context(mut self) -> Self {
         self.modules = graph::analyze(&self.files);
         self.clones = clone_groups(&self.files, &self.policy);
@@ -432,6 +450,7 @@ fn evaluate(report: &mut Report, model: HealthModel) {
             });
         for f in &mut file.functions {
             let before = report.findings.len();
+            let warned = report.warnings.len();
             health::evaluate(
                 f,
                 &report.policy,
@@ -441,7 +460,9 @@ fn evaluate(report: &mut Report, model: HealthModel) {
                 &mut report.warnings,
                 &mut report.errors,
             );
-            flagged += usize::from(report.findings.len() > before);
+            f.findings = before..report.findings.len();
+            f.warnings = warned..report.warnings.len();
+            flagged += usize::from(!f.findings.is_empty());
         }
     }
     report.summary = summarize(&report.files);
@@ -529,7 +550,10 @@ fn scan_sources(
             });
         match scanned {
             Ok((mut file, advice)) => {
-                hints.extend(advice);
+                for hint in advice {
+                    file.functions[hint.function_index].hint_index = Some(hints.len());
+                    hints.push(hint);
+                }
                 if let Err(e) = coverage.apply(&path, &mut file) {
                     errors.push(format!("{display}: {e}"));
                 }
