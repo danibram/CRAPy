@@ -17,6 +17,7 @@ include = [
     "/LICENSE",
     "/docs/crate.md",
     "/docs/releases.md",
+    "/docs/agents.md",
     "/install.sh",
     "/src/**",
     "/profiles/**",

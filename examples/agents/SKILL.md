@@ -10,7 +10,7 @@ Check the edited path against the base before and after your edit. Explain the f
 Run this from the Git root. If `HEAD` might change, use the same `--diff=<sha>` for both checks.
 
 ```sh
-TMPDIR="${TMPDIR:-/tmp}" crapy . --diff=HEAD --ratchet
+crapy . --diff=HEAD --ratchet
 ```
 
 | Exit | Verdict | What to do |

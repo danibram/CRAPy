@@ -9,8 +9,7 @@ as the `crapy` skill. All three use the same instruction.
 > Check the edited path against the base before and after your edit. Explain the first new violation at its evidence line. Fix the behavior, run the relevant tests and compare again. If the check is unverified, report the missing evidence. Do not relax the policy to pass.
 
 With `crapy` on your `PATH`, run the recipe from the Git root before and after editing.
-It needs no MCP server, hooks or configuration changes. If the agent has no `TMPDIR`,
-the recipe supplies `/tmp` for this command so Git can find a temporary directory on macOS.
+It needs no MCP server, hooks or configuration changes.
 
 `--diff=HEAD` compares the working tree with the current commit. `--ratchet` makes the
 exit code follow the [comparison](reference.md#compare-with-a-base-revision).
