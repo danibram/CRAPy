@@ -66,6 +66,7 @@ For an advisory rollout, handle exit 1 as a successful job after saving the find
 base=$(git merge-base origin/main HEAD)
 status=0
 crapy src --diff="$base" --ratchet --json > crapy-change.json || status=$?
+exit "$status"
 ```
 
 Locally, run `crapy src --diff=HEAD --ratchet --json` before you commit. The same two trees give the same verdict, exit code and changes in both places. Exit 0 is `continue`, 1 is `review` and 2 is `unverified`, including an unresolved base. Only the churn hotspots depend on history depth. A fork, a rerun or a truncated PR comment cannot change the result because the comment is never an input.
