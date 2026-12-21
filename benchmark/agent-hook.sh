@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Purpose: Feed CRAPy findings back to Claude Code after Edit and Write.
+# Purpose: Feed CRAPy findings back to Claude Code after Edit, Write, MultiEdit or Bash.
 # Invariants: Only hook JSON reaches stdout. A failed check never fails the edit.
 # Set E1_HOOK_LOG to an absolute path outside the trial repo so scoring ignores it.
 # Verify: python3 -I benchmark/test_agent_hook.py -v

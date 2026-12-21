@@ -9,12 +9,13 @@ import math
 import os
 import shlex
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
 import time
 from collections import Counter
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -130,7 +131,7 @@ def configure(work, mode, crapy, out):
             "env", f"CRAPY={crapy}", f"E1_HOOK_LOG={work / '.e1/hook.jsonl'}", str(HERE / "agent-hook.sh")
         ])
         hook = {"type": "command", "command": command}
-        settings["hooks"] = {"PostToolUse": [{"matcher": "Edit|Write|MultiEdit", "hooks": [hook]}]}
+        settings["hooks"] = {"PostToolUse": [{"matcher": "Edit|Write|MultiEdit|Bash", "hooks": [hook]}]}
     (work / ".claude/settings.json").write_text(json.dumps(settings))
     return dict(trial_env(), PWD=str(work), PATH=os.pathsep.join(paths)), extra
 
@@ -157,15 +158,14 @@ def metrics(result, exit_code, tool_calls):
     return record
 
 
-def events(path):
-    with path.open("rb") as stream:
-        for line in stream:
-            try:
-                event = json.loads(line)
-            except ValueError:
-                continue
-            if isinstance(event, dict):
-                yield event
+def events(lines):
+    for line in lines:
+        try:
+            event = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(event, dict):
+            yield event
 
 
 def tool_names(blocks):
@@ -175,23 +175,65 @@ def tool_names(blocks):
                 yield name
 
 
-def stream_metrics(path, exit_code):
-    result = {}
-    calls = Counter()
-    for event in events(path):
+def live_lines(process, stream, timeout):
+    # Claude writes directly to the archive, including any output during shutdown.
+    deadline = time.monotonic() + timeout
+    pending = bytearray()
+    while process.poll() is None:
+        if time.monotonic() >= deadline:
+            raise subprocess.TimeoutExpired(process.args, timeout)
+        pending.extend(stream.readline())
+        if pending.endswith(b"\n"):
+            yield pending
+            pending = bytearray()
+        else:
+            time.sleep(0.01)
+    if pending:
+        yield pending + stream.readline()
+    yield from stream
+
+
+def stop_group(process):
+    with suppress(ProcessLookupError):
+        os.killpg(process.pid, signal.SIGTERM)
+        deadline = time.monotonic() + 5
+        while time.monotonic() < deadline:
+            process.poll()
+            os.killpg(process.pid, 0)
+            time.sleep(0.05)
+        os.killpg(process.pid, signal.SIGKILL)
+    process.wait()
+
+
+def first_result(lines, calls):
+    for event in events(lines):
         match event:
             case {"type": "result"}:
-                result = event
+                return event
             case {"type": "assistant", "message": {"content": list(blocks)}}:
                 calls.update(tool_names(blocks))
-    return metrics(result, exit_code, calls)
+    return {}
+
+
+def stream_metrics(process, stream, timeout=1200):
+    calls = Counter()
+    try:
+        result = first_result(live_lines(process, stream, timeout), calls)
+        timed_out = False
+    except subprocess.TimeoutExpired:
+        result, timed_out = {}, True
+    finally:
+        finished = time.monotonic()
+        stop_group(process)
+    return metrics(result, 124 if timed_out else process.returncode, calls), finished
 
 
 def hook_metrics(work, mode):
     path = work / ".e1/hook.jsonl"
     durations = []
     if mode == "hook" and path.is_file():
-        durations = [e["seconds"] for e in events(path) if valid_amount(e.get("seconds"))]
+        with path.open("rb") as stream:
+            durations = [e["seconds"] for e in events(stream) if valid_amount(e.get("seconds"))]
     return {"hook_calls": len(durations), "hook_seconds": math.fsum(durations)}
 
 
@@ -202,7 +244,8 @@ def invoke(args, task, work, env, extra):
             shutil.copytree(task["dir"] / overlay, work, dirs_exist_ok=True)
         elif overlay != "idle":
             raise ValueError(f"Unknown E1_FAKE value {overlay!r}")
-        return metrics({"usage": dict.fromkeys(TOKEN_KEYS.values(), 0), "total_cost_usd": 0}, 0, {})
+        result = metrics({"usage": dict.fromkeys(TOKEN_KEYS.values(), 0), "total_cost_usd": 0}, 0, {})
+        return result, time.monotonic()
 
     command = [
         shutil.which("claude") or "claude", "-p", task["prompt"], "--setting-sources", "project",
@@ -211,14 +254,12 @@ def invoke(args, task, work, env, extra):
         "--model", args.model, "--max-budget-usd", args.budget_usd, *extra,
     ]
     path = work / ".e1/agent.jsonl"
-    with path.open("wb") as stream, (work / ".e1/agent.stderr").open("wb") as errors:
-        try:
-            exit_code = subprocess.run(
-                command, cwd=work, env=env, stdin=subprocess.DEVNULL, stdout=stream, stderr=errors, timeout=1200
-            ).returncode
-        except subprocess.TimeoutExpired:
-            exit_code = 124
-    return stream_metrics(path, exit_code)
+    with path.open("wb") as output, path.open("rb") as stream, (work / ".e1/agent.stderr").open("wb") as errors:
+        with subprocess.Popen(
+            command, cwd=work, env=env, stdin=subprocess.DEVNULL, stdout=output, stderr=errors,
+            start_new_session=True,
+        ) as process:
+            return stream_metrics(process, stream)
 
 
 def crapy_report(work, crapy, *args):
@@ -284,11 +325,10 @@ def execute(args, trial, task, crapy, work):
     checkout(work, task)
     env, extra = configure(work, trial["mode"], crapy, args.out)
     ready = time.monotonic()
-    result = invoke(args, task, work, env, extra)
-    elapsed = time.monotonic() - ready
+    result, finished = invoke(args, task, work, env, extra)
     result.update(hook_metrics(work, trial["mode"]))
     return trial | metadata(task) | result | score(work, crapy, task) | {
-        "started_at": started_at, "setup_seconds": ready - start, "elapsed_seconds": elapsed,
+        "started_at": started_at, "setup_seconds": ready - start, "elapsed_seconds": finished - ready,
     }
 
 

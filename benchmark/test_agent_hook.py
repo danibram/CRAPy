@@ -125,6 +125,22 @@ class Hook(unittest.TestCase):
         run = hook(path, path / "README.md")
         self.assertEqual((run.returncode, run.stdout.strip()), (0, ""), run.stderr)
 
+    def test_a_bash_command_that_worsens_code_is_checked_too(self):
+        path = repo()
+        (path / "src" / "cost.ts").write_text(TWIN)
+        event = {"hook_event_name": "PostToolUse", "tool_name": "Bash", "tool_input": {"command": "python3 edit.py"}, "cwd": str(path)}
+        run = subprocess.run(["bash", str(HOOK)], input=json.dumps(event), cwd=path, env=dict(os.environ, CRAPY=CRAPY),
+                             capture_output=True, text=True)
+        self.assertEqual(run.returncode, 0, run.stderr)
+        self.assertIn("identical_branches", json.loads(run.stdout)["hookSpecificOutput"]["additionalContext"])
+
+    def test_a_bash_command_without_code_changes_is_silent(self):
+        path = repo()
+        event = {"hook_event_name": "PostToolUse", "tool_name": "Bash", "tool_input": {"command": "ls"}, "cwd": str(path)}
+        run = subprocess.run(["bash", str(HOOK)], input=json.dumps(event), cwd=path, env=dict(os.environ, CRAPY=CRAPY),
+                             capture_output=True, text=True)
+        self.assertEqual((run.returncode, run.stdout.strip()), (0, ""), run.stderr)
+
     def test_a_missing_crapy_never_fails_the_tool(self):
         path = repo()
         (path / "src" / "cost.ts").write_text(TWIN)
