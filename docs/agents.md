@@ -54,6 +54,7 @@ Result:
 - `alternatives`: other functions (`name`, `line`, `end`) that tie with the chosen one, for example
   two arrow functions declared on the same line.
 - `ambiguous`: `true` when two or more functions share the chosen one's name, first line and last
-  line (they also appear in `alternatives`); `false` otherwise.
+  line (they also appear in `alternatives`); `false` otherwise. When `true`, `violations` is empty:
+  no finding is attributed to any of them.
 
 A line outside every function is a tool error.

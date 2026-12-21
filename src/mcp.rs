@@ -252,8 +252,12 @@ fn explain_function(root: &Path, args: &Value) -> Result<Value, String> {
     let report = scan_file(root, args)?;
     let file = &report.files[0];
     let (function, alternatives) = innermost(file, line)?;
-    let violations = violations_of(&report, function)?;
     let ambiguous = is_ambiguous(function, &alternatives);
+    let violations = if ambiguous {
+        Vec::new()
+    } else {
+        violations_of(&report, function)?
+    };
     let serialized = serde_json::to_value(function).map_err(|e| e.to_string())?;
     let lost = serde_json::to_value(&function.health_points_lost).map_err(|e| e.to_string())?;
     Ok(json!({
@@ -407,7 +411,7 @@ mod tests {
     }
 
     #[test]
-    fn same_named_functions_on_one_line_keep_their_own_findings() {
+    fn ambiguous_same_named_functions_get_no_findings() {
         let bad = "if (b) { return 1; } else { return 1; }";
         let outer_bad = format!(
             "export function f(b: boolean) {{ {bad} function f(c: boolean) {{ return c; }} return f(b); }}\n"
@@ -418,7 +422,8 @@ mod tests {
         let (_dir, root) = temp_source(&outer_bad);
         let out = explain(&root, 1);
         assert_eq!(out["alternatives"].as_array().unwrap().len(), 1);
-        assert_eq!(out["violations"][0]["rule"], "identical_branches");
+        assert_eq!(out["ambiguous"], json!(true));
+        assert_eq!(out["violations"], json!([]));
         let (_dir, root) = temp_source(&inner_bad);
         assert_eq!(explain(&root, 1)["violations"], json!([]));
     }
