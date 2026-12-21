@@ -1,8 +1,15 @@
+//! Purpose: Retry rejected TypeScript, TSX and Rust syntax once.
+//! Invariants: Edits preserve byte offsets and must match the expected nodes in a clean tree.
+//! Verify: cargo test --locked --test type_variance --test cli
+
+mod variance;
+
 use big_code_analysis::{Ast, LANG, Source, tree_sitter::Node};
 
 #[derive(Clone, Copy)]
 enum Change {
     TypeExport,
+    Variance { spaces: &'static str, name: usize },
     Signature,
     MacroToken,
     MacroSpace(usize),
@@ -12,6 +19,7 @@ impl Change {
     fn label(self) -> &'static str {
         match self {
             Self::TypeExport => "typescript_type_export",
+            Self::Variance { .. } => "typescript_variance",
             Self::Signature => "typescript_call_signatures",
             Self::MacroToken => "rust_macro_punctuation",
             Self::MacroSpace(_) => "rust_macro_spacing",
@@ -21,17 +29,22 @@ impl Change {
     fn replacement(self) -> &'static str {
         match self {
             Self::TypeExport => "    ",
+            Self::Variance { spaces, .. } => spaces,
             Self::Signature => ";",
             Self::MacroToken => "@",
             Self::MacroSpace(_) => " ",
         }
     }
 
-    fn valid(self, root: Node, pos: usize) -> bool {
-        let pos = match self {
+    fn target_position(self, pos: usize) -> usize {
+        match self {
             Self::MacroSpace(offset) => pos + offset,
             _ => pos,
-        };
+        }
+    }
+
+    fn valid(self, root: Node, pos: usize) -> bool {
+        let pos = self.target_position(pos);
         let Some(n) = root.descendant_for_byte_range(pos, pos + self.replacement().len()) else {
             return false;
         };
@@ -39,6 +52,7 @@ impl Change {
             Self::TypeExport => {
                 n.kind() == "export_statement" && n.child_by_field_name("source").is_some()
             }
+            Self::Variance { name, .. } => variance::valid(n, pos, name),
             Self::Signature => {
                 n.kind() == ";"
                     && n.parent()
@@ -63,12 +77,31 @@ fn in_macro(n: Node) -> bool {
         .is_some_and(|p| matches!(p.kind(), "token_tree" | "token_tree_pattern"))
 }
 
+fn signatures(root: Node, code: &str, changes: &mut Vec<(usize, Change)>) {
+    let mut start = 0;
+    for line in code.split_inclusive('\n') {
+        let text = line.trim_start_matches([' ', '\t']);
+        let pos = start + line.len() - text.len();
+        if pos > start
+            && text.starts_with('<')
+            && let Some(token) = root.descendant_for_byte_range(pos, pos + 1)
+            && token.kind() == "<"
+        {
+            changes.push((pos - 1, Change::Signature));
+        }
+        start += line.len();
+    }
+}
+
 fn edits(root: Node, code: &str, lang: LANG) -> Vec<(usize, Change)> {
     let typescript = matches!(lang, LANG::Typescript | LANG::Tsx);
     let mut changes = Vec::new();
-    let mut signatures = false;
+    let mut try_signatures = false;
     let mut pending = vec![root];
     while let Some(n) = pending.pop() {
+        if typescript && variance::collect(n, code, &mut changes) {
+            continue;
+        }
         if n.is_error() || n.is_missing() {
             let text = &code[n.byte_range()];
             if typescript
@@ -79,7 +112,7 @@ fn edits(root: Node, code: &str, lang: LANG) -> Vec<(usize, Change)> {
             {
                 changes.push((n.start_byte(), Change::TypeExport));
             } else if typescript {
-                signatures = true;
+                try_signatures = true;
             } else if text == "$"
                 && n.parent().is_some_and(|p| {
                     matches!(p.kind(), "token_repetition" | "token_repetition_pattern")
@@ -101,16 +134,8 @@ fn edits(root: Node, code: &str, lang: LANG) -> Vec<(usize, Change)> {
         }
         pending.extend(n.children(&mut n.walk()).filter(|c| c.has_error()));
     }
-    if signatures {
-        let mut start = 0;
-        for line in code.split_inclusive('\n') {
-            let text = line.trim_start_matches([' ', '\t']);
-            let indent = line.len() - text.len();
-            if indent > 0 && text.starts_with('<') {
-                changes.push((start + indent - 1, Change::Signature));
-            }
-            start += line.len();
-        }
+    if try_signatures {
+        signatures(root, code, &mut changes);
     }
     changes
 }
