@@ -51,8 +51,6 @@ Result:
 - `verdict` and `health`: the function's verdict and structural health.
 - `points_lost`: the `metric` and `points` that lower the health.
 - `violations`: `rule` and `line` for each limit the function exceeds.
-- `ambiguous`: `true` when same-named functions share the same lines, so the public data cannot
-  say which one a finding belongs to; those findings are left out of `violations`.
 - `alternatives`: other functions (`name`, `line`, `end`) that tie with the chosen one, for example
   two arrow functions declared on the same line.
 

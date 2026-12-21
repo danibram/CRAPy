@@ -202,55 +202,22 @@ fn span(f: &crapy::Function) -> usize {
     f.end.saturating_sub(f.line)
 }
 
-/// Functions a finding may belong to: the innermost ones with its name whose lines hold its line.
-/// More than one means the public data cannot tell which of them owns it.
-fn owners<'a>(
-    functions: &'a [crapy::Function],
-    name: &str,
-    line: usize,
-) -> Vec<&'a crapy::Function> {
-    let holding: Vec<_> = functions
+/// Limits `function` exceeds, from the library's own per-function evaluation, so the evidence
+/// belongs to that very function and not to one inferred from a name and lines.
+fn violations_of(report: &crapy::Report, function: &crapy::Function) -> Result<Vec<Value>, String> {
+    let comparison = crapy::compare_function(None, function, &report.policy)?;
+    Ok(comparison
+        .worsenings
         .iter()
-        .filter(|f| f.name == name && f.line <= line && line <= f.end)
-        .collect();
-    let best = holding.iter().map(|f| span(f)).min();
-    holding
-        .into_iter()
-        .filter(|f| Some(span(f)) == best)
-        .collect()
+        .map(|w| json!({"rule": w.metric, "line": w.line}))
+        .collect())
 }
 
-/// Findings that belong to `function`, and whether some could not be attributed to any one function.
-fn violations_of(
-    report: &crapy::Report,
+/// The innermost function holding `line`, plus the other functions tied with it.
+fn innermost(
     file: &crapy::FileReport,
-    function: &crapy::Function,
-) -> (Vec<Value>, bool) {
-    let (mut found, mut ambiguous) = (Vec::new(), false);
-    for f in report.findings.iter().filter(|f| f.file == file.path) {
-        let candidates = owners(&file.functions, &f.function, f.line);
-        if !candidates.iter().any(|o| std::ptr::eq(*o, function)) {
-            continue;
-        }
-        if candidates.len() > 1 {
-            ambiguous = true;
-        } else {
-            found.push(json!({"rule": f.metric, "line": f.line}));
-        }
-    }
-    (found, ambiguous)
-}
-
-fn explain_function(root: &Path, args: &Value) -> Result<Value, String> {
-    let path = path_argument(root, args)?;
-    let line = positive(args, "line")?.ok_or("line must be an integer of at least 1")?;
-    if !root.join(&path).is_file() {
-        return Err("path must be a source file".into());
-    }
-    let report = scan(root, &path)?;
-    let Some(file) = report.files.first() else {
-        return Err(report.errors.join("; "));
-    };
+    line: usize,
+) -> Result<(&crapy::Function, Vec<Value>), String> {
     let inside: Vec<&crapy::Function> = file
         .functions
         .iter()
@@ -261,10 +228,31 @@ fn explain_function(root: &Path, args: &Value) -> Result<Value, String> {
     };
     let mut tied = inside.into_iter().filter(|f| span(f) == best);
     let function = tied.next().expect("a minimum implies a function");
-    let alternatives: Vec<Value> = tied
+    let alternatives = tied
         .map(|f| json!({"name": f.name, "line": f.line, "end": f.end}))
         .collect();
-    let (violations, ambiguous) = violations_of(&report, file, function);
+    Ok((function, alternatives))
+}
+
+/// Scans the single source file named by `path`; the report then holds exactly one file.
+fn scan_file(root: &Path, args: &Value) -> Result<crapy::Report, String> {
+    let path = path_argument(root, args)?;
+    if !root.join(&path).is_file() {
+        return Err("path must be a source file".into());
+    }
+    let report = scan(root, &path)?;
+    if report.files.is_empty() {
+        return Err(report.errors.join("; "));
+    }
+    Ok(report)
+}
+
+fn explain_function(root: &Path, args: &Value) -> Result<Value, String> {
+    let line = positive(args, "line")?.ok_or("line must be an integer of at least 1")?;
+    let report = scan_file(root, args)?;
+    let file = &report.files[0];
+    let (function, alternatives) = innermost(file, line)?;
+    let violations = violations_of(&report, function)?;
     let serialized = serde_json::to_value(function).map_err(|e| e.to_string())?;
     let lost = serde_json::to_value(&function.health_points_lost).map_err(|e| e.to_string())?;
     Ok(json!({
@@ -275,7 +263,6 @@ fn explain_function(root: &Path, args: &Value) -> Result<Value, String> {
         "points_lost": lost,
         "violations": violations,
         "alternatives": alternatives,
-        "ambiguous": ambiguous,
     }))
 }
 
@@ -409,17 +396,23 @@ mod tests {
         let inner = explain(&root, 3);
         assert_eq!(inner["function"]["line"], json!(2));
         assert_eq!(inner["violations"][0]["rule"], "identical_branches");
-        assert_eq!(inner["ambiguous"], json!(false));
     }
 
     #[test]
-    fn same_named_functions_on_one_line_are_ambiguous() {
-        let source = "export function f(a: boolean) { function f(b: boolean) { if (b) { return 1; } else { return 1; } } return f(a); }\n";
-        let (_dir, root) = temp_source(source);
+    fn same_named_functions_on_one_line_keep_their_own_findings() {
+        let bad = "if (b) { return 1; } else { return 1; }";
+        let outer_bad = format!(
+            "export function f(b: boolean) {{ {bad} function f(c: boolean) {{ return c; }} return f(b); }}\n"
+        );
+        let inner_bad = format!(
+            "export function f(b: boolean) {{ function f(b: boolean) {{ {bad} }} return f(b); }}\n"
+        );
+        let (_dir, root) = temp_source(&outer_bad);
         let out = explain(&root, 1);
-        assert_eq!(out["violations"], json!([]));
-        assert_eq!(out["ambiguous"], json!(true));
         assert_eq!(out["alternatives"].as_array().unwrap().len(), 1);
+        assert_eq!(out["violations"][0]["rule"], "identical_branches");
+        let (_dir, root) = temp_source(&inner_bad);
+        assert_eq!(explain(&root, 1)["violations"], json!([]));
     }
 
     fn run(lines: &[&str]) -> Vec<Value> {
