@@ -15,7 +15,7 @@ import sys
 import tempfile
 import time
 from collections import Counter
-from contextlib import contextmanager, suppress
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -194,7 +194,7 @@ def live_lines(process, stream, timeout):
 
 
 def stop_group(process):
-    with suppress(ProcessLookupError):
+    try:
         os.killpg(process.pid, signal.SIGTERM)
         deadline = time.monotonic() + 5
         while time.monotonic() < deadline:
@@ -202,7 +202,11 @@ def stop_group(process):
             os.killpg(process.pid, 0)
             time.sleep(0.05)
         os.killpg(process.pid, signal.SIGKILL)
-    process.wait()
+    except (ProcessLookupError, PermissionError):
+        # macOS returns EPERM when only zombies remain in the group.
+        pass
+    finally:
+        process.wait(timeout=5)
 
 
 def first_result(lines, calls):
@@ -224,8 +228,12 @@ def stream_metrics(process, stream, timeout=1200):
         result, timed_out = {}, True
     finally:
         finished = time.monotonic()
-        stop_group(process)
-    return metrics(result, 124 if timed_out else process.returncode, calls), finished
+        try:
+            stop_group(process)
+        except (OSError, subprocess.SubprocessError) as error:
+            print(f"Could not stop agent group {process.pid}. {error}", file=sys.stderr)
+    exit_code = process.returncode if process.returncode is not None else 1
+    return metrics(result, 124 if timed_out else exit_code, calls), finished
 
 
 def hook_metrics(work, mode):
@@ -255,11 +263,12 @@ def invoke(args, task, work, env, extra):
     ]
     path = work / ".e1/agent.jsonl"
     with path.open("wb") as output, path.open("rb") as stream, (work / ".e1/agent.stderr").open("wb") as errors:
-        with subprocess.Popen(
+        # stream_metrics bounds the wait during shutdown. Popen.__exit__ would wait again without a timeout.
+        process = subprocess.Popen(
             command, cwd=work, env=env, stdin=subprocess.DEVNULL, stdout=output, stderr=errors,
             start_new_session=True,
-        ) as process:
-            return stream_metrics(process, stream)
+        )
+        return stream_metrics(process, stream)
 
 
 def crapy_report(work, crapy, *args):
