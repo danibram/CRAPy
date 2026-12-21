@@ -1,3 +1,6 @@
+# Purpose: Replay CR-021 decisions from the pinned records.
+# Invariants: Check project order and same-language overlap independently of the generator.
+# Verify: python3 -I tests/acceptance/cr021.py
 """Replay CR-021 from repository records using only the standard library."""
 
 import copy
@@ -57,16 +60,11 @@ def dependency_graph(raw):
     return data
 
 
-def replay(report, load=read):
-    check(report["seed"] == 437, "Seed")
-    lock = load("calibration/study/Cargo.lock")
-    check(sha(lock) == report["study_lock_sha256"]
-          and dependency_graph(lock) == dependency_graph(load("Cargo.lock")), "Study lock")
+def check_manifests(report, load):
     names = set()
     archives = set()
     revisions = set()
     relevant = []
-    audit_bodies = defaultdict(set)
     sources = {path: load(path) for path in MANIFESTS + AUDITS}
     check(report["history"] == {path: sha(raw) for path, raw in sources.items()}, "History hashes")
     for path in MANIFESTS:
@@ -78,13 +76,21 @@ def replay(report, load=read):
             if row["language"] in LANGUAGES:
                 relevant.append(row["sha256"])
     check(len(relevant) == len(set(relevant)) == report["prior_archives"] == 144, "Prior archive total")
+    return sources, names, archives, revisions
+
+
+def audit_history(sources, names):
+    audit_bodies = defaultdict(set)
     for path in AUDITS:
         for case in json.loads(sources[path])["cases"]:
             name = case["project"] if "project" in case else "/".join(case["task"].split("__")[1:3])
             names.add(name.casefold())
             if case["body"]:
                 audit_bodies[case["language"]].add(case["body"])
+    return audit_bodies
 
+
+def check_identities(report, names):
     identity = report["identities"]
     check(set(identity) == names and len(names) == 549, "Historical identity coverage")
     check(sha(json.dumps(identity, sort_keys=True, indent=2).encode())
@@ -96,12 +102,97 @@ def replay(report, load=read):
         if item["parent"]:
             names.add(item["parent"]["nameWithOwner"].casefold())
             ids.add(item["parent"]["databaseId"])
+    return ids
 
-    prior = report["prior_index"]
+
+def check_prior_index(prior, audit_bodies):
     check(set(prior) == LANGUAGES, "Prior language coverage")
     for lang, index in prior.items():
         check(index["count"] >= len(audit_bodies[lang])
               and re.fullmatch(r"[a-f0-9]{64}", index["sha256"]), "Prior index summary")
+
+
+def check_provenance(project, row, expected, exclusions):
+    ids, names, archives, revisions = exclusions
+    lang, name, revision, root, _, _ = expected
+    meta = project["provenance"]
+    repo = meta["repository"]
+    archive = meta["sha256"]
+    check(meta["language"] == lang and repo["full_name"].casefold() == name
+          and meta["commit"]["sha"] == revision and project["root"] == root, "Candidate provenance")
+    independent = not repo["fork"] and repo["source_id"] is None and repo["parent_id"] is None
+    check(independent and repo["id"] not in ids and name not in names, "Repository overlap")
+    check(archive not in archives and revision not in revisions, "Archive or revision overlap")
+    ids.add(repo["id"])
+    names.add(name)
+    archives.add(archive)
+    revisions.add(revision)
+    check(row == dict(language=lang, project=repo["full_name"], version=revision, roots=root,
+                      url=f"https://api.github.com/repos/{repo['full_name']}/tarball/{revision}",
+                      sha256=archive), "Pilot TSV provenance")
+
+
+def check_files(project, expected):
+    _, _, _, _, count, file_hash = expected
+    files = project["files"]
+    paths = [file[0] for file in files]
+    check(len(files) == len(set(paths)) == count and paths == sorted(paths), "Frozen eligible paths")
+    pairs = [file[:2] for file in files]
+    check(sha(json.dumps(pairs, separators=(",", ":")).encode())
+          == file_hash == project["eligible_sha256"], "Frozen eligible digest")
+
+
+def file_bodies(files, totals):
+    for _, _, status, adaptations, rows in files:
+        check(status in {"parsed", "utf8", "parser"}, "File status")
+        check(status == "parsed" or not (rows or adaptations), "Rejected file rows")
+        totals[status] += 1
+        totals["adapted"] += bool(adaptations)
+        check(rows == sorted(rows), "Function order")
+        check(len(rows) == len(set(map(tuple, rows))), "Duplicate function row")
+        for start, end, body, lines in rows:
+            check(0 < start <= end and lines >= 0, "Function range")
+            check(body is None or re.fullmatch(r"[a-f0-9]{64}", body), "Body fingerprint")
+            yield body, lines
+
+
+def replay_project(project, lang, audit_bodies, seen, language_novel):
+    files = project["files"]
+    matches = project["matched_prior"]
+    prior_set = set(matches)
+    check(matches == sorted(prior_set), "Duplicate prior matches")
+    used = set()
+    totals = Counter(eligible=len(files))
+    for body, lines in file_bodies(files, totals):
+        if not body or not lines:
+            totals["unfingerprinted"] += 1
+        elif body in prior_set:
+            used.add(body)
+            totals["prior"] += 1
+        else:
+            check(body not in audit_bodies[lang], "Omitted audit overlap")
+            if body in seen[lang]:
+                totals["repeat"] += 1
+            else:
+                totals["novel"] += 1
+                seen[lang].add(body)
+                language_novel[lang].add(body)
+    check(used == prior_set, "Unused prior match")
+    check(dict(totals) == project["totals"] and totals["novel"] > 0, "Project decision totals")
+    return used
+
+
+def replay(report, load=read):
+    check(report["seed"] == 437, "Seed")
+    lock = load("calibration/study/Cargo.lock")
+    check(sha(lock) == report["study_lock_sha256"]
+          and dependency_graph(lock) == dependency_graph(load("Cargo.lock")), "Study lock")
+    sources, names, archives, revisions = check_manifests(report, load)
+    audit_bodies = audit_history(sources, names)
+    ids = check_identities(report, names)
+    exclusions = ids, names, archives, revisions
+    prior = report["prior_index"]
+    check_prior_index(prior, audit_bodies)
     projects = report["projects"]
     manifest = tsv(load("calibration/pilot.tsv"))
     check(len(projects) == len(manifest) == len(EXPECTED), "Five projects required")
@@ -109,60 +200,11 @@ def replay(report, load=read):
     language_matches = defaultdict(set)
     language_novel = defaultdict(set)
     for project, row, expected in zip(projects, manifest, EXPECTED, strict=True):
-        lang, name, revision, root, count, file_hash = expected
-        meta = project["provenance"]
-        repo = meta["repository"]
-        archive = meta["sha256"]
-        check(meta["language"] == lang and repo["full_name"].casefold() == name
-              and meta["commit"]["sha"] == revision and project["root"] == root, "Candidate provenance")
-        check(not repo["fork"] and repo["source_id"] is None and repo["parent_id"] is None
-              and repo["id"] not in ids and name not in names, "Repository overlap")
-        check(archive not in archives and revision not in revisions, "Archive or revision overlap")
-        ids.add(repo["id"])
-        names.add(name)
-        archives.add(archive)
-        revisions.add(revision)
-        check(row == dict(language=lang, project=repo["full_name"], version=revision, roots=root,
-                          url=f"https://api.github.com/repos/{repo['full_name']}/tarball/{revision}",
-                          sha256=archive), "Pilot TSV provenance")
-
-        files = project["files"]
-        paths = [file[0] for file in files]
-        check(len(files) == len(set(paths)) == count and paths == sorted(paths), "Frozen eligible paths")
-        pairs = [file[:2] for file in files]
-        check(sha(json.dumps(pairs, separators=(",", ":")).encode())
-              == file_hash == project["eligible_sha256"], "Frozen eligible digest")
-        matches = project["matched_prior"]
-        prior_set = set(matches)
-        check(matches == sorted(prior_set), "Duplicate prior matches")
-        used = set()
-        totals = Counter(eligible=len(files))
-        for _, _, status, adaptations, rows in files:
-            check(status in {"parsed", "utf8", "parser"}, "File status")
-            check(status == "parsed" or not (rows or adaptations), "Rejected file rows")
-            totals[status] += 1
-            totals["adapted"] += bool(adaptations)
-            check(rows == sorted(rows), "Function order")
-            check(len(rows) == len(set(map(tuple, rows))), "Duplicate function row")
-            for start, end, body, lines in rows:
-                check(0 < start <= end and lines >= 0, "Function range")
-                check(body is None or re.fullmatch(r"[a-f0-9]{64}", body), "Body fingerprint")
-                if not body or not lines:
-                    totals["unfingerprinted"] += 1
-                elif body in prior_set:
-                    used.add(body)
-                    totals["prior"] += 1
-                else:
-                    check(body not in audit_bodies[lang], "Omitted audit overlap")
-                    if body in seen[lang]:
-                        totals["repeat"] += 1
-                    else:
-                        totals["novel"] += 1
-                        seen[lang].add(body)
-                        language_novel[lang].add(body)
-        check(used == prior_set, "Unused prior match")
+        lang = expected[0]
+        check_provenance(project, row, expected, exclusions)
+        check_files(project, expected)
+        used = replay_project(project, lang, audit_bodies, seen, language_novel)
         language_matches[lang].update(used)
-        check(dict(totals) == project["totals"] and totals["novel"] > 0, "Project decision totals")
     for lang in LANGUAGES:
         check(not language_matches[lang] & language_novel[lang]
               and len(language_matches[lang] | audit_bodies[lang]) <= prior[lang]["count"],

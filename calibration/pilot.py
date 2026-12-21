@@ -1,3 +1,6 @@
+# Purpose: Build the CR-021 pilot lock from verified archives.
+# Invariants: Freeze all eligible files before scanning. Count novel bodies in project and file order.
+# Verify: python3 -I tests/acceptance/cr021.py
 """Regenerate the CR-021 input lock from verified offline data."""
 
 import argparse
@@ -45,12 +48,11 @@ def checked(path, expected):
     return path
 
 
-def history():
+def manifest_history():
     names = set()
     archives = []
     archive_ids = set()
     revisions = set()
-    indexes = defaultdict(set)
     for name in MANIFESTS:
         with (BASE / name).open() as stream:
             for row in csv.DictReader(stream, delimiter="\t"):
@@ -61,6 +63,12 @@ def history():
                 revisions.add(row["version"].casefold())
                 if row["language"] in LANGUAGES:
                     archives.append(row)
+    return names, archives, archive_ids, revisions
+
+
+def history():
+    names, archives, archive_ids, revisions = manifest_history()
+    indexes = defaultdict(set)
     for name in AUDITS:
         for case in json.loads((BASE / name).read_text())["cases"]:
             project = case["project"] if "project" in case else "/".join(case["task"].split("__")[1:3])
@@ -124,25 +132,35 @@ def scan(engine, language, path, raw):
     return "parsed", result["syntax_adaptations"], rows
 
 
-def regenerate(inputs, archives_dir, measure):
-    lock = corpus.study_lock()
-    history_hashes = {name: corpus.sha(BASE / name) for name in MANIFESTS + AUDITS}
-    names, archives, indexes, archive_ids, revisions = history()
-    records, ids, aliases = identities(inputs / "identities.json", names)
+def verify_archives(archives_dir, archives):
     prior_archives = []
     for row in archives:
         sha = row["sha256"]
         require(re.fullmatch(r"[a-f0-9]{64}", sha), "Invalid archive digest")
         prior_archives.append(checked(archives_dir / sha, sha))
+    return prior_archives
+
+
+def freeze_files(archive, spec):
+    language, name, revision, root, count, file_hash = spec
+    files = sorted(eligible_files(pilot_archive(archive, name, revision), language, [root]))
+    pairs = [[path, hashlib.sha256(raw).hexdigest()] for path, raw in files]
+    require(len(files) == len({path for path, _ in files}) == count
+            and digest(pairs) == file_hash, f"Eligible file lock: {name}")
+    return files, pairs
+
+
+def freeze_projects(inputs, ids, aliases, archive_ids, revisions):
     projects = []
     frozen = []
-    for language, name, revision, root, count, file_hash in SPECS:
+    for spec in SPECS:
+        language, name, revision, root, _, file_hash = spec
         metadata = json.loads((inputs / f"{revision}.json").read_text())
         repo = metadata["repository"]
         require(metadata["language"] == language and metadata["commit"]["sha"] == revision
                 and repo["full_name"].casefold() == name, f"Candidate provenance: {name}")
-        require(not repo["fork"] and repo["parent_id"] is None and repo["source_id"] is None
-                and name not in aliases and repo["id"] not in ids, f"Candidate identity: {name}")
+        independent = not repo["fork"] and repo["parent_id"] is None and repo["source_id"] is None
+        require(independent and name not in aliases and repo["id"] not in ids, f"Candidate identity: {name}")
         ids.add(repo["id"])
         aliases.add(name)
         sha = metadata["sha256"]
@@ -150,47 +168,62 @@ def regenerate(inputs, archives_dir, measure):
         archive_ids.add(sha)
         revisions.add(revision)
         archive = checked(inputs / revision / "source.tar.gz", sha)
-        files = sorted(eligible_files(pilot_archive(archive, name, revision), language, [root]))
-        pairs = [[path, hashlib.sha256(raw).hexdigest()] for path, raw in files]
-        require(len(files) == len({path for path, _ in files}) == count
-                and digest(pairs) == file_hash, f"Eligible file lock: {name}")
+        files, pairs = freeze_files(archive, spec)
         frozen.append(files)
         projects.append({"root": root, "provenance": metadata, "eligible_sha256": file_hash,
                          "files": pairs})
+    return projects, frozen
+
+
+def index_archives(engine, archives, prior_archives, indexes):
+    for row, archive in zip(archives, prior_archives, strict=True):
+        language = row["language"]
+        for path, raw in eligible_files(corpus.members(archive), language, row["roots"].split(",")):
+            _, _, rows = scan(engine, language, path, raw)
+            indexes[language].update(body for _, _, body, lines in rows if body and lines)
+    return {lang: {"count": len(indexes[lang]), "sha256": digest(sorted(indexes[lang]))}
+            for lang in sorted(LANGUAGES)}
+
+
+def measure_project(engine, project, files, indexes, seen):
+    language = project["provenance"]["language"]
+    matches = set()
+    stats = Counter(eligible=len(files))
+    for file_record, (path, raw) in zip(project["files"], files, strict=True):
+        status, adaptations, rows = scan(engine, language, path, raw)
+        file_record.extend([status, adaptations, rows])
+        stats[status] += 1
+        stats["adapted"] += bool(adaptations)
+        for _, _, body, lines in rows:
+            if not body or not lines:
+                stats["unfingerprinted"] += 1
+            elif body in indexes[language]:
+                matches.add(body)
+                stats["prior"] += 1
+            elif body in seen[language]:
+                stats["repeat"] += 1
+            else:
+                seen[language].add(body)
+                stats["novel"] += 1
+    require(stats["novel"] > 0, "Candidate needs replacement")
+    project.update(matched_prior=sorted(matches), totals=dict(stats))
+
+
+def regenerate(inputs, archives_dir, measure):
+    lock = corpus.study_lock()
+    history_hashes = {name: corpus.sha(BASE / name) for name in MANIFESTS + AUDITS}
+    names, archives, indexes, archive_ids, revisions = history()
+    records, ids, aliases = identities(inputs / "identities.json", names)
+    prior_archives = verify_archives(archives_dir, archives)
+    projects, frozen = freeze_projects(inputs, ids, aliases, archive_ids, revisions)
 
     engine = corpus.Engine()
     engine.command = [measure]
     with engine:
-        for row, archive in zip(archives, prior_archives, strict=True):
-            language = row["language"]
-            for path, raw in eligible_files(corpus.members(archive), language, row["roots"].split(",")):
-                _, _, rows = scan(engine, language, path, raw)
-                indexes[language].update(body for _, _, body, lines in rows if body and lines)
-        prior = {lang: {"count": len(indexes[lang]), "sha256": digest(sorted(indexes[lang]))}
-                 for lang in sorted(LANGUAGES)}
+        prior = index_archives(engine, archives, prior_archives, indexes)
         seen = defaultdict(set)
         for project, files in zip(projects, frozen, strict=True):
-            language = project["provenance"]["language"]
-            matches = set()
-            stats = Counter(eligible=len(files))
-            for file_record, (path, raw) in zip(project["files"], files, strict=True):
-                status, adaptations, rows = scan(engine, language, path, raw)
-                file_record.extend([status, adaptations, rows])
-                stats[status] += 1
-                stats["adapted"] += bool(adaptations)
-                for _, _, body, lines in rows:
-                    if not body or not lines:
-                        stats["unfingerprinted"] += 1
-                    elif body in indexes[language]:
-                        matches.add(body)
-                        stats["prior"] += 1
-                    elif body in seen[language]:
-                        stats["repeat"] += 1
-                    else:
-                        seen[language].add(body)
-                        stats["novel"] += 1
-            require(stats["novel"] > 0, "Candidate needs replacement")
-            project.update(matched_prior=sorted(matches), totals=dict(stats))
+            measure_project(engine, project, files, indexes, seen)
     return {"seed": SEED, "study_lock_sha256": corpus.sha(lock), "history": history_hashes,
             "identities_sha256": IDENTITIES, "identities": records, "prior_index": prior,
             "prior_archives": len(archives), "measure_sha256": corpus.sha(measure),
