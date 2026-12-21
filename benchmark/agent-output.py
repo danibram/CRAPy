@@ -53,17 +53,29 @@ def finding(change):
     return " ".join(line.splitlines())
 
 
+def unverified(error):
+    detail = " ".join(str(error).splitlines()).strip() or "unknown error"
+    return f"CRAPy could not verify the change: {detail}"
+
+
 def feedback(report):
     comparison = report.get("comparison") or report
     if "unverified" in (report.get("verdict"), comparison.get("verdict")):
         errors = report.get("errors") or comparison.get("errors") or ["unknown error"]
-        return f"CRAPy could not verify the change: {errors[0]}"
+        return unverified(errors[0])
 
-    changes = [change for change in comparison.get("changes", []) if change["worsened"]]
+    changes = [change for change in comparison["changes"] if change["worsened"]]
     lines = [finding(change) for change in changes[:MAX_FINDINGS]]
     if len(changes) > MAX_FINDINGS:
         lines.append(f"and {len(changes) - MAX_FINDINGS} more")
     return "\n".join(lines)
+
+
+def read_feedback(data):
+    try:
+        return feedback(json.loads(data))
+    except (ValueError, AttributeError, KeyError, TypeError):
+        return unverified("invalid or incomplete CRAPy report")
 
 
 def git(cwd, *args):
@@ -198,9 +210,9 @@ def run_crapy(root, record):
 def check_repo(root, record):
     try:
         result = run_crapy(root, record)
-        return feedback(json.loads(result.stdout))
-    except (OSError, subprocess.TimeoutExpired, ValueError) as error:
-        return f"CRAPy could not verify the change: {error}"
+    except (OSError, subprocess.TimeoutExpired) as error:
+        return unverified(error)
+    return read_feedback(result.stdout)
 
 
 def append_log(record, started):
@@ -270,6 +282,6 @@ if __name__ == "__main__":
     if sys.argv[1:] == ["--hook"]:
         hook()
     else:
-        message = feedback(json.load(sys.stdin))
+        message = read_feedback(sys.stdin.buffer.read())
         if message:
             print(message)
