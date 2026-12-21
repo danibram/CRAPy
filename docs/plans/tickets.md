@@ -98,34 +98,12 @@ Report actionable evidence without changing default scores or verdicts.
 | CR-034 · E4 validate v0.4 warnings | CR-031 | Repeat blind sampling separately per rule. Verify denominators and counterexamples. Disable noisy candidates and report the decision per rule without promoting a warning to blocking. | study |
 | CR-035 · Check v0.4 release readiness | CR-034, CR-032, CR-033 | Run all default and opt-in cases. Compare 0.3 output with rules disabled. Verify supported-language docs, exclusion decisions and a local package without changing the default model. | `release` |
 
-## v0.5 · Mutation
-
-Preserve classic CRAP while exposing evidence from mutation reports.
+## v0.4 · Feedback
 
 | Ticket | After | Acceptance | Suite |
 | --- | --- | --- | --- |
-| CR-036 · Define the mutation evidence model | CR-035 | Test stable tool, run, ID, path, span and status fields. Reject aggregate-only reports, conflicting duplicates and invalid spans. Count unsupported, skipped, timeout, invalid and uncovered outcomes separately. | `mutation` |
-| CR-037 · Read cargo-mutants reports | CR-036 | Use a pinned Rust report with killed, survived, invalid and timeout outcomes. Check exact normalized locations and counts. Reject unknown schema and incomplete run evidence. | `mutation` |
-| CR-038 · Read Stryker reports | CR-037 | Validate JS and TS zero-based columns, path mapping and uncovered outcomes with versioned fixtures. Reject aggregate and mismatched input. Verify the scanner never launches Stryker. | `mutation` |
-| CR-039 · Evaluate mutmut source attribution | CR-038 | Parse a pinned Python export only when identities and spans are available. If unavailable, reject unsupported versions explicitly and document why. Never spread a suite score over functions. | `mutation` |
-| CR-040 · Assign one mutant to one function | CR-039 | Resolve paths independently of line coverage. Choose the unique innermost scope. Report ambiguous suffixes, unmatched spans and duplicates. Prove no nested mutant contributes twice. | `mutation` |
-| CR-041 · Show adjusted CRAP alongside classic CRAP | CR-040 | At complexity 3 and full line coverage check classic 3, adjusted 6.796875 for one kill in four and 3 for all kills. A zero denominator has no score. Verify optional JSON and the high-line low-kill diagnostic. | `mutation` |
-| CR-042 · Require comparable mutation evidence on demand | CR-041 | Check optional absence, supplied malformed input, missing required input on either revision and mismatched tool settings. Unverified beats review. Confirm max_crap still uses line coverage only. | `mutation` |
-| CR-043 · E3 compare weak assertions with survivors | CR-040 | Verify provenance for 100 human and 100 generated tests in three or four repos. Recompute target-level precision and false positives on human negatives. Apply E3. Reject an uncorrelated detector. | study |
-| CR-044 · Check v0.5 release readiness | CR-042, CR-043 | Replay discount with and without mutation data. Check versioned fixtures, unchanged legacy JSON, no tool execution and a local package. Separate parsing cost from report generation and list unavailable formats. | `release` |
-
-## v0.6 · Scoring
-
-Require new evidence before changing any default.
-
-| Ticket | After | Acceptance | Suite |
-| --- | --- | --- | --- |
-| CR-045 · Inventory v3 coverage and fallbacks | CR-044 | Check 19 language families and TSX separately with manual counts. Verify applied_health_model for global, language-specific and fallback paths. Record unsupported constructs instead of assigning zeros. | `experimental` |
-| CR-046 · Extend one verified collector at a time | CR-045 | Select the first missing grammar from the inventory. Test positive and negative syntax, all 11 counts and parity with manual examples. Keep v2 fallback where evidence is incomplete. Require the same checks for each further grammar. | `experimental` |
-| CR-047 · E6 replay the four human outcomes | CR-045 | Reproduce the published v2 and v3 results before fitting. Freeze candidate weights offline. Require three wins in four and no loss on Java verification. Exclude the unsigned 291-function protocol from human evidence. | study |
-| CR-048 · Review Java objective estimates | CR-047 | Separate file-level outcomes from method measures. Compare held-out estimates with a size baseline. Keep compatible fields or provide a migration proposal. Reject cross-language extrapolation without labels. | study |
-| CR-049 · Decide whether to commission independent validation | CR-047, CR-046 | On E6 failure preserve v2. Otherwise freeze a blinded out-of-project protocol and record real votes or explicitly mark them missing. No study without votes can promote v3. Keep v2 for 0.x. | study |
-| CR-050 · Check v0.6 release readiness | CR-048, CR-049 | Verify v2 remains default, NPath cannot block and v3 stays explanatory without independent evidence. Replay the benchmark, verify fallback and prepare a local package. | `release` |
+| CR-065 · Say what to change | CR-064 | For each flagged function, use the syntax tree with no model to identify the lines that contribute the most complexity. Show which block to extract, how much complexity would remain in the function and how many values enter and leave the block. Say when no extraction helps. Verify that text, JSON and comparison reports agree and that scores and verdicts stay unchanged. | `hints` |
+| CR-066 · Measure whether the feedback improves code | CR-065, CR-028 | Run [E8](validation.md#e8-measure-whether-the-feedback-improves-code) on the same tasks with the same model and budget in three arms: without CRAPy, with CRAPy alone and with CRAPy plus hints. Fix the decision rule before running. Require passing tests and have two models compare final code in pairs, blind to the arm. Publish the outcome even if the hints show no improvement. In that case, make no improvement claim for 1.0. | study |
 
 ## v1.0 · Stable
 
@@ -133,7 +111,7 @@ Freeze compatibility and validate real consumers before a release candidate.
 
 | Ticket | After | Acceptance | Suite |
 | --- | --- | --- | --- |
-| CR-051 · Freeze public CLI and Rust contracts | CR-050, CR-062 | Compile a clean downstream Rust consumer and compare exact JSON examples, option help, errors, model and parser versions. Exercise every exit code, disabled feature and the migration path from 0.2.1. | `compatibility` |
+| CR-051 · Freeze public CLI and Rust contracts | CR-035, CR-062, CR-066 | Compile a clean downstream Rust consumer and compare exact JSON examples, option help, errors, model and parser versions. Exercise every exit code, disabled feature and the migration path from 0.2.1. | `compatibility` |
 | CR-052 · Verify CI and editor compatibility | CR-051 | Replay the six demos, a fork without comment writes, a missing Git checkout, comment reruns and the chosen E1 workflow. Check comparable base and head outcomes and documented permissions. | `compatibility` |
 | CR-053 · E4 confirm on the release candidate | CR-052, CR-034, CR-064 | Recount 100 fresh blind judgments across five to ten independent repos. Require at least 70 actionable and 99% parsed in each language. Fail the launch gate on insufficient evidence, with separate parser and noise counts. | study |
 | CR-054 · Rehearse release and rollback | CR-052, CR-019, CR-020 | Build locked packages and validate platform manifests, checksum rejection, Windows path and downgrade to the prior binary. Check the CI dry-run plan and document irreversible registry actions. Do not tag or publish. | `release` |
@@ -150,3 +128,34 @@ Prepare reproducible public evidence without publishing automatically.
 | CR-058 · Draft the technical announcement | CR-056, CR-057 | Validate links to methods, known limitations, failure cases and the approved recording. Compare every numerical claim with the pinned reports. Leave the Show HN submission unpublished. | study |
 | CR-059 · Verify approved release artifacts | CR-055 | Require explicit release approval before any publication. A read-only verifier checks the approved SHA, signed-off tag, crate, archives and checksums against the candidate. Missing live artifacts block completion. No automated publishing. | study |
 | CR-060 · Verify the approved launch | CR-058, CR-059 | Require separate publication approval. Compare public benchmark and announcement links to the reviewed artifacts, check the installed version and replay a real smoke case. Retain the report or mark launch pending. Never send on behalf of the operator. | study |
+
+## After 1.0
+
+### v0.5 · Mutation
+
+Preserve classic CRAP while exposing evidence from mutation reports.
+
+| Ticket | After | Acceptance | Suite |
+| --- | --- | --- | --- |
+| CR-036 · Define the mutation evidence model | CR-059 | Test stable tool, run, ID, path, span and status fields. Reject aggregate-only reports, conflicting duplicates and invalid spans. Count unsupported, skipped, timeout, invalid and uncovered outcomes separately. | `mutation` |
+| CR-037 · Read cargo-mutants reports | CR-036 | Use a pinned Rust report with killed, survived, invalid and timeout outcomes. Check exact normalized locations and counts. Reject unknown schema and incomplete run evidence. | `mutation` |
+| CR-038 · Read Stryker reports | CR-037 | Validate JS and TS zero-based columns, path mapping and uncovered outcomes with versioned fixtures. Reject aggregate and mismatched input. Verify the scanner never launches Stryker. | `mutation` |
+| CR-039 · Evaluate mutmut source attribution | CR-038 | Parse a pinned Python export only when identities and spans are available. If unavailable, reject unsupported versions explicitly and document why. Never spread a suite score over functions. | `mutation` |
+| CR-040 · Assign one mutant to one function | CR-039 | Resolve paths independently of line coverage. Choose the unique innermost scope. Report ambiguous suffixes, unmatched spans and duplicates. Prove no nested mutant contributes twice. | `mutation` |
+| CR-041 · Show adjusted CRAP alongside classic CRAP | CR-040 | At complexity 3 and full line coverage check classic 3, adjusted 6.796875 for one kill in four and 3 for all kills. A zero denominator has no score. Verify optional JSON and the high-line low-kill diagnostic. | `mutation` |
+| CR-042 · Require comparable mutation evidence on demand | CR-041 | Check optional absence, supplied malformed input, missing required input on either revision and mismatched tool settings. Unverified beats review. Confirm max_crap still uses line coverage only. | `mutation` |
+| CR-043 · E3 compare weak assertions with survivors | CR-040 | Verify provenance for 100 human and 100 generated tests in three or four repos. Recompute target-level precision and false positives on human negatives. Apply E3. Reject an uncorrelated detector. | study |
+| CR-044 · Check v0.5 release readiness | CR-042, CR-043 | Replay discount with and without mutation data. Check versioned fixtures, unchanged legacy JSON, no tool execution and a local package. Separate parsing cost from report generation and list unavailable formats. | `release` |
+
+### v0.6 · Scoring
+
+Require new evidence before changing any default.
+
+| Ticket | After | Acceptance | Suite |
+| --- | --- | --- | --- |
+| CR-045 · Inventory v3 coverage and fallbacks | CR-044 | Check 19 language families and TSX separately with manual counts. Verify applied_health_model for global, language-specific and fallback paths. Record unsupported constructs instead of assigning zeros. | `experimental` |
+| CR-046 · Extend one verified collector at a time | CR-045 | Select the first missing grammar from the inventory. Test positive and negative syntax, all 11 counts and parity with manual examples. Keep v2 fallback where evidence is incomplete. Require the same checks for each further grammar. | `experimental` |
+| CR-047 · E6 replay the four human outcomes | CR-045 | Reproduce the published v2 and v3 results before fitting. Freeze candidate weights offline. Require three wins in four and no loss on Java verification. Exclude the unsigned 291-function protocol from human evidence. | study |
+| CR-048 · Review Java objective estimates | CR-047 | Separate file-level outcomes from method measures. Compare held-out estimates with a size baseline. Keep compatible fields or provide a migration proposal. Reject cross-language extrapolation without labels. | study |
+| CR-049 · Decide whether to commission independent validation | CR-047, CR-046 | On E6 failure preserve v2. Otherwise freeze a blinded out-of-project protocol and record real votes or explicitly mark them missing. No study without votes can promote v3. Keep v2 for 0.x. | study |
+| CR-050 · Check v0.6 release readiness | CR-048, CR-049 | Verify v2 remains default, NPath cannot block and v3 stays explanatory without independent evidence. Replay the benchmark, verify fallback and prepare a local package. | `release` |

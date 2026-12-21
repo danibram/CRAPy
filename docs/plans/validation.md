@@ -39,7 +39,7 @@ Allow two days once independent mutation reports exist. This experiment does not
 
 ## E4. Test defaults on new projects
 
-Allow one to two days per round. Start before freezing v0.4 rules. Repeat with the v0.5 candidate before any public launch. These five repositories cover the four requested languages. On 2026-12-20 their names did not occur in `calibration/*.tsv`.
+Allow one to two days per round. Start before freezing v0.4 rules. Repeat with the v1.0 candidate before any public launch. These five repositories cover the four requested languages. On 2026-12-20 their names did not occur in `calibration/*.tsv`.
 
 The [first E4 round](../../research/e4.md) blocked promotion for all four candidates. Even if all 20 split votes counted as actionable, the total would reach only 60 of 100. CRAPy parsed 305 of 312 TypeScript files. The two AI reviewers agreed on 40 noise labels, so E4 requires recalibration.
 
@@ -80,3 +80,13 @@ Allow half a day to one day after PR-2. Use three repositories with existing deb
 - [ ] Compare Checks alone, PR comments and a trial `--format sarif` with `crapy-baseline.json`. Test one repository without Code Scanning. Record required permissions, setup time, old findings shown and the location of one deliberate new violation. Check whether a local pre-commit or Lefthook invocation agrees with CI.
 - [ ] Bind the trial baseline to the tool version, policy, source revision and scope. Try a stale baseline and require an explicit diagnostic. Do not silently regenerate it from the candidate.
 - [ ] Require setup under five minutes, no old-debt alerts and a correct inline annotation on every supported trial. Record Code Scanning permissions separately from PR write permissions. Where SARIF adds no benefit over Checks, keep Checks and do not require a baseline file.
+
+## E8. Measure whether the feedback improves code
+
+Run CR-066 after CR-065 and [E2](#e2-distinguish-extraction-from-fragmentation). Compare the hints with both ordinary CRAPy output and a run without CRAPy.
+
+- [ ] Before the first run, record the tasks, tests, judging rubric and decision rule. Specify the minimum gain over each comparison arm and how to count test failures, ties and disagreements between judges.
+- [ ] Run each task three times: without CRAPy, with CRAPy but no hints, and with CRAPy and hints. Reset the starting tree and agent session each time. Use the same prompt, agent model version and budget across arms. Rotate the order of the arms.
+- [ ] Run the same tests on each final tree. Record every failure. Only code that passes all tests can win.
+- [ ] For each task, give two models all pairs of passing solutions in random order. Show the task and final code. Hide the arm, tool output and session history. Have each model independently choose the easier code to maintain or record a tie. Use E2 examples to distinguish useful extraction from fragmentation.
+- [ ] Report test results and both judges' blind votes for each pair. Apply the recorded rule and publish the findings even if the hints lose or the result is inconclusive. Claim an improvement for 1.0 only if the hints meet the rule against both alternatives.
