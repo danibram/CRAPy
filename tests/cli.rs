@@ -1400,6 +1400,46 @@ fn cr008_missing_evidence_on_either_side_is_unverified() {
 }
 
 #[test]
+fn cr008_repeated_base_reports_each_contribute_without_candidate_leaks() {
+    let repo = cr008_repo();
+    let root = repo.path();
+    let other = "export function other(a) {\n  if (a) return 1;\n  return 0;\n}\n";
+    fs::write(root.join("other.js"), other).unwrap();
+    cr006_git(root, &["add", "other.js"]);
+    cr006_git(root, &["commit", "-m", "other"]);
+    fs::write(root.join("other.js"), other.replace("return 0;", "return 0 + 0;")).unwrap();
+    let report = |name: &str, hits: &str| {
+        let text = format!("SF:other.js\nDA:2,1\nDA:3,{hits}\nend_of_record\n");
+        fs::write(root.join(name), text).unwrap();
+    };
+    report("base2.info", "1");
+    report("cand2.info", "0");
+    let mut args = cr008_args(&[
+        "--coverage",
+        "cand.info",
+        "--coverage",
+        "cand2.info",
+        "--base-coverage",
+        "base.info",
+        "--base-coverage",
+        "base2.info",
+    ]);
+    args.push("--ratchet");
+    let out = run(root, &args, 1);
+    let changes = out["comparison"]["changes"].as_array().unwrap();
+    let crap = |function: &str| {
+        changes
+            .iter()
+            .find(|c| c["metric"] == "crap" && c["function"] == function)
+            .unwrap_or_else(|| panic!("no crap change for {function}"))
+    };
+    // Both base reports apply; neither candidate report reaches the base.
+    assert_eq!(crap("discount")["before"], 3.0);
+    assert_eq!(crap("other")["before"], 2.0);
+    assert_eq!(crap("other")["after"], 2.5);
+}
+
+#[test]
 fn cr008_rejects_ambiguous_or_misplaced_reports() {
     let repo = cr008_repo();
     let root = repo.path();
