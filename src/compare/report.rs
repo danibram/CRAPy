@@ -1,3 +1,7 @@
+//! Purpose: Compare touched functions in two directory snapshots.
+//! Invariants: Both snapshots must cover the same scope and use the same policy.
+//! Verify: cargo test --locked --test compare
+
 use super::{
     ChangedHunk, ComparisonSide, FunctionLocation, FunctionMatch, TouchedFunctions,
     compare_function, identity::match_function_files, ranges::touched_file_pair,
@@ -759,8 +763,8 @@ mod tests {
         for name in ["a.ts", "z.ts"] {
             std::fs::write(dir.path().join(name), "function cost(a, b, c, d, e) {}").unwrap();
         }
-        let mut base = crate::analyze(dir.path(), crate::Policy::default(), None).unwrap();
-        let mut candidate = crate::analyze(dir.path(), crate::Policy::default(), None).unwrap();
+        let mut base = crate::analyze(dir.path(), crate::Policy::strict(), None).unwrap();
+        let mut candidate = crate::analyze(dir.path(), crate::Policy::strict(), None).unwrap();
         for file in &mut base.files {
             file.path = format!(r"src\{}", file.path);
         }

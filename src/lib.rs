@@ -1,3 +1,7 @@
+//! Purpose: Measure source files and apply the scan policy.
+//! Invariants: Each report records the warning limits used to evaluate its functions.
+//! Verify: cargo test --locked --test defaults --test cli
+
 mod cohesion;
 mod compare;
 pub use compare::{
@@ -45,12 +49,13 @@ pub struct LengthWarning {
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Policy {
-    pub cyclomatic: usize,
+    pub cyclomatic: Option<usize>,
     pub cognitive: usize,
-    pub parameters: usize,
+    pub parameters: Option<usize>,
     pub code_lines: usize,
+    pub code_lines_min_cognitive: usize,
     pub nesting: usize,
-    pub max_boolean_operators: usize,
+    pub max_boolean_operators: Option<usize>,
     pub identical_branches: usize,
     pub exits: Option<usize>,
     pub fan_out: Option<usize>,
@@ -61,8 +66,9 @@ pub struct Policy {
     pub clone_min_tokens: usize,
     pub review_clones: bool,
     pub review_cycles: bool,
-    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
-    pub warn: BTreeMap<String, usize>,
+    /// An explicit table replaces all built-in warning limits, even when empty.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub warn: Option<BTreeMap<String, usize>>,
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub length_warnings: BTreeMap<String, LengthWarning>,
 }
@@ -70,12 +76,13 @@ pub struct Policy {
 impl Default for Policy {
     fn default() -> Self {
         Self {
-            cyclomatic: 10,
-            cognitive: 15,
-            parameters: 5,
-            code_lines: 60,
+            cyclomatic: None,
+            cognitive: 20,
+            parameters: None,
+            code_lines: 80,
+            code_lines_min_cognitive: 6,
             nesting: 4,
-            max_boolean_operators: 3,
+            max_boolean_operators: None,
             identical_branches: 0,
             exits: None,
             fan_out: None,
@@ -86,13 +93,59 @@ impl Default for Policy {
             clone_min_tokens: 40,
             review_clones: false,
             review_cycles: false,
-            warn: BTreeMap::new(),
+            warn: None,
             length_warnings: BTreeMap::new(),
         }
     }
 }
 
 impl Policy {
+    const STRICT_CYCLOMATIC: usize = 10;
+    const STRICT_COGNITIVE: usize = 15;
+    const STRICT_PARAMETERS: usize = 5;
+    const STRICT_BOOLEAN_OPERATORS: usize = 3;
+
+    /// Review all seven structural metrics at their original limits.
+    pub fn strict() -> Self {
+        Self {
+            cyclomatic: Some(Self::STRICT_CYCLOMATIC),
+            cognitive: Self::STRICT_COGNITIVE,
+            parameters: Some(Self::STRICT_PARAMETERS),
+            code_lines: 60,
+            code_lines_min_cognitive: 0,
+            max_boolean_operators: Some(Self::STRICT_BOOLEAN_OPERATORS),
+            ..Self::default()
+        }
+    }
+
+    fn applies(&self, metric: &str, f: &Function) -> bool {
+        metric != "code_lines" || f.cognitive >= self.code_lines_min_cognitive
+    }
+
+    fn with_warnings(mut self) -> Self {
+        if self.warn.is_some() {
+            return self;
+        }
+        let mut warnings = BTreeMap::new();
+        for (metric, warning, review) in [
+            ("cyclomatic", Self::STRICT_CYCLOMATIC, self.cyclomatic),
+            ("cognitive", Self::STRICT_COGNITIVE, Some(self.cognitive)),
+            ("parameters", Self::STRICT_PARAMETERS, self.parameters),
+            (
+                "max_boolean_operators",
+                Self::STRICT_BOOLEAN_OPERATORS,
+                self.max_boolean_operators,
+            ),
+        ] {
+            if matches!(review, Some(limit) if warning >= limit) {
+                continue;
+            }
+            warnings.insert(metric.to_owned(), warning);
+        }
+        self.warn = Some(warnings);
+        self
+    }
+
     fn validate(&self) -> Result<(), String> {
         if self.review_clones || self.review_cycles {
             return Err("Project-wide clone and cycle checks are advisory. Remove review_clones and review_cycles from the policy.".into());
@@ -263,7 +316,6 @@ pub struct Report {
     pub policy: Policy,
     pub summary: Summary,
     pub findings: Vec<Finding>,
-    #[serde(skip_serializing_if = "Vec::is_empty")]
     pub warnings: Vec<Finding>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub clones: Vec<Vec<String>>,
@@ -511,7 +563,7 @@ pub fn analyze_with_coverages(
         health_model: model.id(),
         version: env!("CARGO_PKG_VERSION"),
         verdict: "unverified",
-        policy,
+        policy: policy.with_warnings(),
         summary: Summary::default(),
         findings: vec![],
         warnings: vec![],

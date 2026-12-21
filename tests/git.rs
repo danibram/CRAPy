@@ -134,8 +134,8 @@ fn cr005_dirty_subdirectory_compares_immutable_base() {
             .iter()
             .any(|e| e.old_path == Some("deleted.ts") && e.new_path.is_none())
     );
-    let base = analyze(snapshots.base_path(), Policy::default(), None).unwrap();
-    let candidate = analyze(snapshots.candidate_path(), Policy::default(), None).unwrap();
+    let base = analyze(snapshots.base_path(), Policy::strict(), None).unwrap();
+    let candidate = analyze(snapshots.candidate_path(), Policy::strict(), None).unwrap();
     let report = compare_changes(
         Scan {
             revision: snapshots.base_sha(),
@@ -216,11 +216,11 @@ fn cr005_candidate_matches_discovery_when_git_ignores_sources() {
         );
 
         let before = tree_bytes(root);
-        let full = analyze(&source, Policy::default(), None).unwrap();
+        let full = analyze(&source, Policy::strict(), None).unwrap();
         assert_eq!(full.verdict, "review", "{ignore:?} {scope}");
         let snapshots = read_snapshots(root, None, Path::new(scope)).unwrap();
-        let base = analyze(snapshots.base_path(), Policy::default(), None).unwrap();
-        let candidate = analyze(snapshots.candidate_path(), Policy::default(), None).unwrap();
+        let base = analyze(snapshots.base_path(), Policy::strict(), None).unwrap();
+        let candidate = analyze(snapshots.candidate_path(), Policy::strict(), None).unwrap();
         assert_eq!(
             serde_json::to_value(&candidate).unwrap(),
             serde_json::to_value(&full).unwrap(),
@@ -278,13 +278,13 @@ fn cr005_hidden_sources_keep_selection_rules() {
         }
         git(root, &["add", "."]);
         git(root, &["commit", "-m", "base"]);
-        let direct_base = analyze(&source, Policy::default(), None).unwrap();
+        let direct_base = analyze(&source, Policy::strict(), None).unwrap();
         fs::write(&cost, "function cost(a,b,c,d,e,f) { return a; }\n").unwrap();
         fs::create_dir(source.join(".ignored")).unwrap();
         fs::write(source.join(".ignored/a.ts"), "function ignored() {}").unwrap();
 
         let before = tree_bytes(root);
-        let direct = analyze(&source, Policy::default(), None).unwrap();
+        let direct = analyze(&source, Policy::strict(), None).unwrap();
         assert_eq!(direct.verdict, "review", "{rule_path} {name}");
         let snapshots = read_snapshots(root, None, Path::new(scope)).unwrap();
         assert!(!snapshots.candidate_path().join(".ignored").exists());
@@ -292,8 +292,8 @@ fn cr005_hidden_sources_keep_selection_rules() {
             fs::read_to_string(snapshots.candidate_path().join(rule_path)).unwrap(),
             rule
         );
-        let base = analyze(snapshots.base_path(), Policy::default(), None).unwrap();
-        let candidate = analyze(snapshots.candidate_path(), Policy::default(), None).unwrap();
+        let base = analyze(snapshots.base_path(), Policy::strict(), None).unwrap();
+        let candidate = analyze(snapshots.candidate_path(), Policy::strict(), None).unwrap();
         assert_eq!(
             serde_json::to_value(&base).unwrap(),
             serde_json::to_value(&direct_base).unwrap()
@@ -396,8 +396,8 @@ fn cr005_native_filename_punctuation() {
             .candidate_exclusions()
             .contains(&"junk:notes.txt".into())
     );
-    let base = analyze(snapshots.base_path(), Policy::default(), None).unwrap();
-    let candidate = analyze(snapshots.candidate_path(), Policy::default(), None).unwrap();
+    let base = analyze(snapshots.base_path(), Policy::strict(), None).unwrap();
+    let candidate = analyze(snapshots.candidate_path(), Policy::strict(), None).unwrap();
     let report = compare_changes(
         Scan {
             revision: snapshots.base_sha(),
@@ -480,8 +480,8 @@ fn cr005_rule_links_use_each_snapshot() {
                 (Some("nested/.cost.ts"), Some("nested/.cost.ts"))
             );
             assert_eq!(edits[0].hunks.len(), 1);
-            let base = analyze(snapshots.base_path(), Policy::default(), None).unwrap();
-            let candidate = analyze(snapshots.candidate_path(), Policy::default(), None).unwrap();
+            let base = analyze(snapshots.base_path(), Policy::strict(), None).unwrap();
+            let candidate = analyze(snapshots.candidate_path(), Policy::strict(), None).unwrap();
             let report = compare_changes(
                 Scan {
                     revision: snapshots.base_sha(),
@@ -952,8 +952,8 @@ fn cr005_candidate_canonical_rule_does_not_activate_committed_variant() {
                 .contains(&"nested/.cost.ts".into()),
             sensitive
         );
-        let base = analyze(snapshots.base_path(), Policy::default(), None).unwrap();
-        let candidate = analyze(snapshots.candidate_path(), Policy::default(), None).unwrap();
+        let base = analyze(snapshots.base_path(), Policy::strict(), None).unwrap();
+        let candidate = analyze(snapshots.candidate_path(), Policy::strict(), None).unwrap();
         let report = compare_changes(
             Scan {
                 revision: snapshots.base_sha(),
@@ -982,10 +982,12 @@ fn commit_file(root: &Path, name: &str, body: &str) {
     git(root, &["commit", "-m", name]);
 }
 
+const STRICT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/examples/strict.toml");
+
 fn crapy(root: &Path, args: &[&str]) -> (serde_json::Value, i32) {
     let output = Command::new(env!("CARGO_BIN_EXE_crapy"))
         .current_dir(root)
-        .arg("--json")
+        .args(["--json", "--config", STRICT])
         .args(args)
         .output()
         .unwrap();
@@ -1463,7 +1465,7 @@ fn cr010_comment_state_never_decides_the_check() {
 
     // The report the Action publishes comes from the plain full scan.
     let report = gate.file("report.json");
-    let plain = crapy_raw(root, &["--json", "."]);
+    let plain = crapy_raw(root, &["--json", ".", "--config", STRICT]);
     assert_eq!(plain.status.code(), Some(1));
     fs::write(&report, &plain.stdout).unwrap();
 

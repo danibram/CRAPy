@@ -8,6 +8,8 @@ use std::path::Path;
 use std::process::Command;
 use tempfile::tempdir;
 
+const STRICT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/examples/strict.toml");
+
 fn run(root: &Path, args: &[&str], exit: i32) -> Value {
     let output = Command::new(env!("CARGO_BIN_EXE_crapy"))
         .current_dir(root)
@@ -317,7 +319,11 @@ function outer(){ return () => true && true && false && true && true; }
 "#,
     )
     .unwrap();
-    let r = run(root, &["checks.ts", "--health-model", "v1"], 1);
+    let r = run(
+        root,
+        &["checks.ts", "--health-model", "v1", "--config", STRICT],
+        1,
+    );
     let fs = &r["files"][0]["functions"];
     assert_eq!(r["health_model"], "crapy-structural-v1");
     assert_eq!(fs[0]["max_boolean_operators"], 1);
@@ -345,7 +351,7 @@ fn health_survives_relocation_git_metadata_duplicate_files_and_unrelated_violati
     let b = tempdir().unwrap();
     let code = "export function fixed(x: boolean){return x && x && x && x && x;}";
     fs::write(a.path().join("fixed.ts"), code).unwrap();
-    let original = run(a.path(), &["fixed.ts"], 1);
+    let original = run(a.path(), &["fixed.ts", "--config", STRICT], 1);
     let root = b.path();
     fs::create_dir(root.join(".git")).unwrap();
     fs::write(root.join(".git/HEAD"), "invalid").unwrap();
@@ -356,7 +362,11 @@ fn health_survives_relocation_git_metadata_duplicate_files_and_unrelated_violati
         "function other(a,b,c,d,e,f,g,h,i,j){return 0;}",
     )
     .unwrap();
-    fs::write(root.join("p.toml"), "clone_min_tokens=5").unwrap();
+    fs::write(
+        root.join("p.toml"),
+        "clone_min_tokens=5\nmax_boolean_operators=3\nparameters=5",
+    )
+    .unwrap();
     let changed = run(root, &[".", "--config", "p.toml"], 1);
     assert!(changed["summary"]["duplicate_functions"].is_null());
     assert!(changed.get("clones").is_none());
@@ -434,7 +444,7 @@ fn branches_preserve_indentation_and_report_the_actual_condition_line() {
     fs::write(dir.path().join("nested.py"),"def check(x):\n    if x:\n        if x:\n            first()\n        second()\n    else:\n        if x:\n            first()\n            second()\n").unwrap();
     run(dir.path(), &["."], 0);
     fs::write(dir.path().join("branches.ts"),"function equal(x:boolean) {\n  if (x && x && x && x && x) {\n    return 3;\n  } else { return 3; }\n}").unwrap();
-    let r = run(dir.path(), &["branches.ts"], 1);
+    let r = run(dir.path(), &["branches.ts", "--config", STRICT], 1);
     assert_eq!(r["findings"].as_array().unwrap().len(), 2);
     assert_eq!(r["findings"][0]["line"], 2);
     assert_eq!(r["findings"][1]["line"], 2);
@@ -1017,7 +1027,10 @@ fn advisory_limits_leave_verdict_findings_and_scores_unchanged() {
     )
     .unwrap();
     for model in ["v1", "v2", "v3", "v3-language"] {
-        let baseline = run(root, &["a.js", "--health-model", model], 0);
+        let mut baseline = run(root, &["a.js", "--health-model", model], 0);
+        assert_eq!(baseline["warnings"], serde_json::json!([]));
+        baseline.as_object_mut().unwrap().remove("warnings");
+        baseline["policy"].as_object_mut().unwrap().remove("warn");
         let mut report = run(
             root,
             &["a.js", "--health-model", model, "--config", "warn.toml"],
@@ -1057,13 +1070,13 @@ fn advisory_limits_only_report_passing_functions() {
     for config in ["parameters = 3", "exits = 0"] {
         fs::write(&policy, format!("{config}\n[warn]\nparameters = 2")).unwrap();
         let report = run(root, &args, 1);
-        assert!(report.get("warnings").is_none());
+        assert_eq!(report["warnings"], serde_json::json!([]));
         assert_eq!(report["summary"]["flagged_functions"], 1);
     }
     fs::write(&policy, "max_crap = 20\n[warn]\nparameters = 2").unwrap();
-    assert!(run(root, &args, 2).get("warnings").is_none());
+    assert_eq!(run(root, &args, 2)["warnings"], serde_json::json!([]));
     for bad in ["parameters = 5", "parameters = 6", "typo = 1", "exits = 1"] {
-        fs::write(&policy, format!("[warn]\n{bad}")).unwrap();
+        fs::write(&policy, format!("parameters = 5\n[warn]\n{bad}")).unwrap();
         let report = run(root, &args, 2);
         assert!(report["errors"][0].as_str().unwrap().contains("warn"));
     }
@@ -1113,10 +1126,9 @@ fn language_length_warnings_override_only_length_and_include_tsx() {
             "[warn]\ncode_lines = 0\n[length_warnings]\njavascript = {{code_lines = 1, {key} = 3}}"
         );
         fs::write(&policy, config).unwrap();
-        assert!(
-            run(root, &["f.js", "--config", "rules.toml"], 0)
-                .get("warnings")
-                .is_none()
+        assert_eq!(
+            run(root, &["f.js", "--config", "rules.toml"], 0)["warnings"],
+            serde_json::json!([])
         );
     }
 }
@@ -1134,7 +1146,7 @@ fn language_length_rules_reject_typos_and_impossible_thresholds() {
     ] {
         fs::write(
             root.join("config.toml"),
-            format!("[length_warnings]\n{invalid}"),
+            format!("code_lines = 60\ncognitive = 15\n[length_warnings]\n{invalid}"),
         )
         .unwrap();
         run(root, &["a.py", "--config", "config.toml"], 2);
@@ -1171,16 +1183,16 @@ fn cr006_repo() -> tempfile::TempDir {
 fn cr006_diff_reports_candidate_and_comparison_and_keeps_unchanged_debt_at_one() {
     let repo = cr006_repo();
     let root = repo.path();
-    let plain = run(root, &["."], 1);
+    let plain = run(root, &[".", "--config", STRICT], 1);
     assert!(plain.get("mode").is_none() && plain.get("comparison").is_none());
-    for args in [&[".", "--diff"][..], &[".", "--diff=HEAD"][..]] {
-        let diff = run(root, args, 1);
+    for flag in ["--diff", "--diff=HEAD"] {
+        let diff = run(root, &[".", flag, "--config", STRICT], 1);
         assert_eq!(diff["mode"], "diff");
         assert_eq!(diff["candidate"], plain);
         assert_eq!(diff["comparison"]["candidate_verdict"], "review");
         assert_eq!(diff["comparison"]["verdict"], "continue");
     }
-    assert_eq!(run(root, &["."], 1), plain);
+    assert_eq!(run(root, &[".", "--config", STRICT], 1), plain);
     let status = Command::new("git")
         .current_dir(root)
         .args(["status", "--porcelain"])
@@ -1273,9 +1285,13 @@ fn cr007_repo() -> tempfile::TempDir {
 
 fn cr007_exits(root: &Path, ratchet_exit: i32) -> [Value; 3] {
     [
-        run(root, &["."], 1),
-        run(root, &[".", "--diff"], 1),
-        run(root, &[".", "--diff=HEAD", "--ratchet"], ratchet_exit),
+        run(root, &[".", "--config", STRICT], 1),
+        run(root, &[".", "--config", STRICT, "--diff"], 1),
+        run(
+            root,
+            &[".", "--config", STRICT, "--diff=HEAD", "--ratchet"],
+            ratchet_exit,
+        ),
     ]
 }
 
@@ -1485,4 +1501,61 @@ fn cr008_rejects_ambiguous_or_misplaced_reports() {
         .unwrap();
     assert_eq!(output.status.code(), Some(2));
     assert!(String::from_utf8_lossy(&output.stderr).contains("--diff"));
+}
+
+#[test]
+fn cr064_v1_scores_use_configured_limits_and_fall_back_to_strict() {
+    let dir = tempdir().unwrap();
+    let root = dir.path();
+    fs::write(root.join("a.js"), "function f(a,b,c,d,e,f) { return a; }").unwrap();
+    let default = run(root, &["a.js", "--health-model", "v1"], 0);
+    assert_eq!(default["files"][0]["functions"][0]["structural_health"], 97);
+    assert_eq!(default["warnings"][0]["metric"], "parameters");
+
+    fs::write(
+        root.join("limits.toml"),
+        "parameters = 7\ncognitive = 14\ncyclomatic = 10\nmax_boolean_operators = 2",
+    )
+    .unwrap();
+    let custom = run(
+        root,
+        &["a.js", "--health-model", "v1", "--config", "limits.toml"],
+        0,
+    );
+    assert_eq!(custom["files"][0]["functions"][0]["structural_health"], 100);
+    assert_eq!(
+        custom["policy"]["warn"],
+        serde_json::json!({"parameters": 5})
+    );
+    assert_eq!(custom["warnings"], default["warnings"]);
+}
+
+#[test]
+fn cr064_ratchet_preserves_both_line_counts_when_the_exemption_ends() {
+    let repo = tempdir().unwrap();
+    let root = repo.path();
+    cr006_git(root, &["init", "--template="]);
+    let path = root.join("a.js");
+    let calls = "  b();\n".repeat(75);
+    let branches = "  if (a) b();\n".repeat(5);
+    let prefix = format!("function f(a) {{\n{calls}{branches}");
+    fs::write(&path, format!("{prefix}  b();\n  b();\n}}\n")).unwrap();
+    cr006_git(root, &["add", "a.js"]);
+    cr006_git(root, &["commit", "-m", "Record the exempt function"]);
+    fs::write(path, format!("{prefix}  if (a) b();\n}}\n")).unwrap();
+    let report = run(root, &[".", "--diff=HEAD", "--ratchet"], 1);
+    let comparison = &report["comparison"];
+    assert_eq!(comparison["base_verdict"], "continue");
+    assert_eq!(comparison["candidate_verdict"], "review");
+    assert_eq!(report["candidate"]["findings"][0]["metric"], "code_lines");
+    let mut worsened = Vec::new();
+    for change in comparison["changes"].as_array().unwrap() {
+        if change["worsened"] == true {
+            worsened.push(change);
+        }
+    }
+    assert_eq!(worsened.len(), 1);
+    assert_eq!(worsened[0]["metric"], "code_lines");
+    assert_eq!(worsened[0]["before"], 84);
+    assert_eq!(worsened[0]["after"], 83);
 }
