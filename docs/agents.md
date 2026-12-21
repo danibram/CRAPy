@@ -1,15 +1,15 @@
 # crapy for agents: `crapy mcp`
 
-`crapy mcp` is a read-only [MCP](https://modelcontextprotocol.io) server over stdio. It never runs
-project commands and never writes files; it reads files on every request, so edits made during a
-session show up on the next call.
+`crapy mcp` is a read-only [MCP](https://modelcontextprotocol.io) server over stdio. It reads files
+on every request, so edits show up on the next call. Comparisons use Git and temporary
+snapshots outside the working tree. The server leaves the checkout unchanged.
 
-The **root** is the folder where `crapy mcp` starts. Every `path` is relative to it. A path that
+The **root** is the folder where `crapy mcp` starts. All input paths must be relative to it. A path that
 leaves the root (also through a symbolic link) or does not exist is a tool error (`isError: true`),
 not a protocol error. An unknown tool is JSON-RPC error `-32602`.
 
 Each `tools/call` result has `content` (one text item with the JSON) and `structuredContent` (the
-same object). Both tools give the evidence of `crapy <path> --json --explain` with the default
+same object). `analyze_path` and `explain_function` give the evidence of `crapy <path> --json --explain` with the default
 policy and health model.
 
 ## `analyze_path`
@@ -58,3 +58,26 @@ Result:
   no finding is attributed to any of them.
 
 A line outside every function is a tool error.
+
+## `compare_changes`
+
+Compares the working tree with a Git revision. The result is the full JSON document from
+`crapy <path> --diff=<base> --json` with the same policy and coverage reports.
+
+| Argument | Type | Notes |
+| --- | --- | --- |
+| `path` | string | Git working tree root. Use `.` if the server started there. |
+| `base` | string, optional | Git revision. Defaults to `HEAD`. |
+| `coverage` | array of strings, optional | Working tree report paths, one per `--coverage`. |
+| `base_coverage` | array of strings, optional | Separate base report paths, one per `--base-coverage`. |
+| `config` | string, optional | TOML policy for both revisions, as with `--config`. |
+
+Read `comparison.verdict` to decide whether the edit made a limit worse. Unchanged debt
+can leave `comparison.candidate_verdict` at `review` while the comparison returns `continue`.
+Check `comparison.base_verdict` for the previous scan and `comparison.changes` for each
+metric's `before`, `after` and `worsened` values.
+
+An unresolved match appears in `errors`. A missing Git revision or an existing folder
+that is not a working tree root also yields `unverified`. In those cases the document
+can contain only `mode`, `verdict` and `errors`. The tool returns the document with
+`isError: false`.

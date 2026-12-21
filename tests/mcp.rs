@@ -1,8 +1,9 @@
-//! Purpose: Proof of CR-011 and CR-012, written from the tickets before the code: `crapy mcp` speaks MCP
+//! Purpose: Proof of CR-011 to CR-013, written from the tickets before the code: `crapy mcp` speaks MCP
 //!   over stdio and its read-only tools give the same evidence as the CLI.
 //! Invariants: Each case drives the real binary through stdin and stdout and checks its exit status.
 //!   Every stdout line must be a JSON-RPC 2.0 message; diagnostics may only go to stderr. Tool results
-//!   are compared with `crapy <path> --json --explain` run in the same folder.
+//!   are compared with `crapy <path> --json --explain`, or `crapy <path> --diff=<base> --json` for
+//!   compare_changes, run in the same folder.
 //! Verify: cargo test --locked --test mcp
 
 use serde_json::{Value, json};
@@ -242,9 +243,9 @@ fn cr012_both_tools_are_listed_with_an_input_schema() {
     let dir = tempfile::tempdir().unwrap();
     let out = session(crapy(dir.path(), &["mcp"]), &lines(&[INIT, INITIALIZED, LIST]));
     let tools = answer(&messages(&out), json!(2))["result"]["tools"].clone();
-    let mut listed = names(&tools);
-    listed.sort();
-    assert_eq!(listed, ["analyze_path", "explain_function"]);
+    let listed = names(&tools);
+    assert!(listed.iter().any(|n| n == "analyze_path"), "{tools}");
+    assert!(listed.iter().any(|n| n == "explain_function"), "{tools}");
     for tool in tools.as_array().unwrap() {
         assert_eq!(tool["inputSchema"]["type"], "object", "{tool}");
     }
@@ -388,5 +389,184 @@ fn cr012_paths_outside_the_root_are_rejected_as_tool_errors() {
     assert_eq!(unknown["error"]["code"], -32602, "{unknown}");
     // Negative control: the same file inside the root is analyzed.
     assert_eq!(live.result("analyze_path", json!({"path": "shipping.ts"}))["verdict"], "review");
+    live.end();
+}
+
+// CR-013 · compare_changes
+
+const COST: &str = "export function cost(a: number): number {\n  return a + 1;\n}\n";
+const COST_BROKEN: &str = "export function cost(a: number, b: boolean): number {\n  if (b) {\n    return a + 1;\n  } else {\n    return a + 1;\n  }\n}\n";
+const COST_REPAIRED: &str = "export function cost(a: number, b: boolean): number {\n  return b ? a + 1 : a;\n}\n";
+const DISCOUNT: &str = "export function discount(total, member) {\n  if (total >= 100) return 20;\n  return 0;\n}\n";
+const DISCOUNT_EDIT: &str = "export function discount(total, member) {\n  if (total >= 100) return 20;\n  if (member) return 10;\n  if (member && total > 5) return 7;\n  return 0;\n}\n";
+
+fn git(dir: &Path, args: &[&str]) {
+    let out = Command::new("git")
+        .current_dir(dir)
+        .args(["-c", "user.name=proof", "-c", "user.email=proof@example.com", "-c", "commit.gpgsign=false"])
+        .args(args)
+        .output()
+        .unwrap();
+    assert!(out.status.success(), "git {args:?}: {out:?}");
+}
+
+/// A Git repo whose base commit holds shipping.ts, as unchanged debt, and cost.ts.
+fn repo() -> tempfile::TempDir {
+    let dir = tempfile::tempdir().unwrap();
+    git(dir.path(), &["init", "-q", "-b", "main"]);
+    fs::write(dir.path().join("shipping.ts"), SHIPPING).unwrap();
+    fs::write(dir.path().join("cost.ts"), COST).unwrap();
+    git(dir.path(), &["add", "."]);
+    git(dir.path(), &["commit", "-qm", "base"]);
+    dir
+}
+
+/// `crapy <args> --json` from the same folder: the CLI's evidence for a comparison.
+fn cli_diff(dir: &Path, args: &[&str]) -> Value {
+    let mut full = args.to_vec();
+    full.push("--json");
+    let out = session(crapy(dir, &full), "");
+    serde_json::from_slice(&out.stdout).unwrap_or_else(|e| panic!("{e}: {out:?}"))
+}
+
+fn worsened(result: &Value) -> Vec<String> {
+    result["comparison"]["changes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|c| c["worsened"] == true)
+        .map(|c| format!("{} {}", c["function"].as_str().unwrap(), c["metric"].as_str().unwrap()))
+        .collect()
+}
+
+#[test]
+fn cr013_compare_changes_is_listed_with_its_inputs() {
+    let dir = tempfile::tempdir().unwrap();
+    let out = session(crapy(dir.path(), &["mcp"]), &lines(&[INIT, INITIALIZED, LIST]));
+    let tools = answer(&messages(&out), json!(2))["result"]["tools"].clone();
+    let mut listed = names(&tools);
+    listed.sort();
+    assert_eq!(listed, ["analyze_path", "compare_changes", "explain_function"]);
+    let compare = tools.as_array().unwrap().iter().find(|t| t["name"] == "compare_changes").unwrap();
+    let properties = &compare["inputSchema"]["properties"];
+    for input in ["path", "base", "coverage", "base_coverage", "config"] {
+        assert!(properties[input].is_object(), "compare_changes needs an input {input}: {compare}");
+    }
+}
+
+#[test]
+fn cr013_a_failing_edit_and_its_repair_match_the_cli_in_one_session() {
+    let dir = repo();
+    let mut live = Live::start(dir.path());
+    let clean = live.result("compare_changes", json!({"path": "."}));
+    assert_eq!(clean, cli_diff(dir.path(), &[".", "--diff"]));
+    assert_eq!(clean["comparison"]["verdict"], "continue", "{clean}");
+
+    fs::write(dir.path().join("cost.ts"), COST_BROKEN).unwrap();
+    let broken = live.result("compare_changes", json!({"path": ".", "base": "HEAD"}));
+    assert_eq!(broken, cli_diff(dir.path(), &[".", "--diff=HEAD"]));
+    assert_eq!(broken["comparison"]["verdict"], "review", "{broken}");
+    assert_eq!(worsened(&broken), ["cost identical_branches"]);
+    // Unchanged debt in shipping.ts is not a regression.
+    assert_eq!(broken["comparison"]["base_verdict"], "review");
+
+    fs::write(dir.path().join("cost.ts"), COST_REPAIRED).unwrap();
+    let repaired = live.result("compare_changes", json!({"path": "."}));
+    assert_eq!(repaired, cli_diff(dir.path(), &[".", "--diff"]));
+    assert_eq!(repaired["comparison"]["verdict"], "continue", "{repaired}");
+    assert_eq!(worsened(&repaired), Vec::<String>::new());
+    live.end();
+}
+
+#[test]
+fn cr013_an_older_base_ref_is_compared_like_the_cli() {
+    let dir = repo();
+    fs::write(dir.path().join("cost.ts"), COST_BROKEN).unwrap();
+    git(dir.path(), &["commit", "-qam", "break cost"]);
+    let mut live = Live::start(dir.path());
+    let result = live.result("compare_changes", json!({"path": ".", "base": "HEAD~1"}));
+    assert_eq!(result, cli_diff(dir.path(), &[".", "--diff=HEAD~1"]));
+    assert_eq!(worsened(&result), ["cost identical_branches"]);
+    // Negative control: against HEAD the committed edit is no change.
+    let same = live.result("compare_changes", json!({"path": "."}));
+    assert_eq!(worsened(&same), Vec::<String>::new());
+    live.end();
+}
+
+#[test]
+fn cr013_a_missing_ref_or_a_folder_that_is_not_the_repo_root_is_unverified_not_an_error() {
+    let dir = repo();
+    fs::create_dir(dir.path().join("sub")).unwrap();
+    let mut live = Live::start(dir.path());
+    for (arguments, cli) in [
+        (json!({"path": ".", "base": "no-such-ref"}), vec![".", "--diff=no-such-ref"]),
+        (json!({"path": "sub"}), vec!["sub", "--diff"]),
+    ] {
+        let response = live.call("compare_changes", arguments.clone());
+        assert!(response["error"].is_null(), "{arguments} must not be a protocol error: {response}");
+        assert_ne!(response["result"]["isError"], true, "{arguments} is a domain result: {response}");
+        let result = &response["result"]["structuredContent"];
+        assert_eq!(result["verdict"], "unverified", "{response}");
+        assert!(!result["errors"].as_array().unwrap().is_empty(), "{response}");
+        assert_eq!(*result, cli_diff(dir.path(), &cli));
+    }
+    live.end();
+}
+
+#[test]
+fn cr013_coverage_for_each_revision_is_passed_like_the_cli() {
+    let dir = tempfile::tempdir().unwrap();
+    git(dir.path(), &["init", "-q", "-b", "main"]);
+    fs::write(dir.path().join("discount.js"), DISCOUNT).unwrap();
+    fs::write(dir.path().join("policy.toml"), "max_crap = 3\n").unwrap();
+    git(dir.path(), &["add", "."]);
+    git(dir.path(), &["commit", "-qm", "base"]);
+    fs::write(dir.path().join("discount.js"), DISCOUNT_EDIT).unwrap();
+    fs::create_dir(dir.path().join("coverage")).unwrap();
+    fs::write(dir.path().join("coverage/after.info"), "SF:discount.js\nDA:2,3\nDA:3,0\nDA:4,0\nDA:5,1\nend_of_record\n").unwrap();
+    fs::write(dir.path().join("coverage/before.info"), "SF:discount.js\nDA:2,1\nDA:3,1\nend_of_record\n").unwrap();
+    let mut live = Live::start(dir.path());
+
+    let candidate_only = live.result("compare_changes", json!({"path": ".", "config": "policy.toml", "coverage": ["coverage/after.info"]}));
+    assert_eq!(candidate_only, cli_diff(dir.path(), &[".", "--diff", "--config", "policy.toml", "--coverage", "coverage/after.info"]));
+    assert_eq!(candidate_only["comparison"]["verdict"], "unverified", "the base has no coverage: {candidate_only}");
+
+    let both = live.result(
+        "compare_changes",
+        json!({"path": ".", "config": "policy.toml", "coverage": ["coverage/after.info"], "base_coverage": ["coverage/before.info"]}),
+    );
+    let cli = cli_diff(
+        dir.path(),
+        &[".", "--diff", "--config", "policy.toml", "--coverage", "coverage/after.info", "--base-coverage", "coverage/before.info"],
+    );
+    assert_eq!(both, cli);
+    let crap = both["comparison"]["changes"].as_array().unwrap().iter().find(|c| c["metric"] == "crap").unwrap().clone();
+    assert!(crap["before"].is_number() && crap["after"].is_number(), "both revisions measured: {both}");
+    // Negative control: the candidate's report never stands in for the base.
+    assert_ne!(both["comparison"], candidate_only["comparison"]);
+    live.end();
+}
+
+#[test]
+fn cr013_inputs_outside_the_root_are_tool_errors() {
+    let outside = tempfile::tempdir().unwrap();
+    fs::write(outside.path().join("after.info"), "SF:cost.ts\nDA:1,1\nend_of_record\n").unwrap();
+    let dir = repo();
+    std::os::unix::fs::symlink(outside.path(), dir.path().join("escape")).unwrap();
+    let mut live = Live::start(dir.path());
+    let parent = format!("../{}", outside.path().file_name().unwrap().to_str().unwrap());
+    for arguments in [
+        json!({"path": parent}),
+        json!({"path": "escape"}),
+        json!({"path": ".", "coverage": ["escape/after.info"]}),
+        json!({"path": ".", "base_coverage": [outside.path().join("after.info").to_str().unwrap()]}),
+        json!({"path": ".", "config": "escape/after.info"}),
+        json!({"path": ".", "base": 7}),
+    ] {
+        let response = live.call("compare_changes", arguments.clone());
+        assert_eq!(response["result"]["isError"], true, "{arguments} must be refused: {response}");
+    }
+    // Negative control: the same request inside the root is compared.
+    assert_eq!(live.result("compare_changes", json!({"path": "."}))["comparison"]["verdict"], "continue");
     live.end();
 }
