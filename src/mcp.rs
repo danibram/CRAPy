@@ -133,13 +133,24 @@ fn path_argument(root: &Path, args: &Value) -> Result<PathBuf, String> {
     resolve(root, requested)
 }
 
-fn scan(path: &Path) -> Result<crapy::Report, String> {
-    crapy::analyze_with_coverages(
-        path,
+/// Scans `relative` under `root` without changing the working directory; names stay as the CLI
+/// would print them from the root.
+fn scan(root: &Path, relative: &Path) -> Result<crapy::Report, String> {
+    let target = root.join(relative);
+    let mut report = crapy::analyze_with_coverages(
+        &target,
         crapy::Policy::default(),
         &[],
         crapy::HealthModel::default(),
-    )
+    )?;
+    if target.is_file() {
+        let (from, to) = (target.to_string_lossy(), relative.to_string_lossy());
+        let rename = |name: &mut String| *name = name.replace(&*from, &to);
+        report.files.iter_mut().for_each(|f| rename(&mut f.path));
+        report.findings.iter_mut().for_each(|f| rename(&mut f.file));
+        report.errors.iter_mut().for_each(rename);
+    }
+    Ok(report)
 }
 
 fn positive(args: &Value, key: &str) -> Result<Option<usize>, String> {
@@ -163,7 +174,7 @@ fn analyze_path(root: &Path, args: &Value) -> Result<Value, String> {
             .and_then(|c| c.parse::<usize>().ok())
             .ok_or("cursor is not one returned by this tool")?,
     };
-    let report = scan(&path)?;
+    let report = scan(root, &path)?;
     let all = &report.findings;
     let from = start.min(all.len());
     let to = from.saturating_add(limit).min(all.len());
@@ -187,17 +198,47 @@ fn analyze_path(root: &Path, args: &Value) -> Result<Value, String> {
     }))
 }
 
-/// The function a finding belongs to: the innermost one with that name whose lines hold the
-/// finding's line, so a same-named nested function does not lend its findings to the outer one.
-fn owner<'a>(
+fn span(f: &crapy::Function) -> usize {
+    f.end.saturating_sub(f.line)
+}
+
+/// Functions a finding may belong to: the innermost ones with its name whose lines hold its line.
+/// More than one means the public data cannot tell which of them owns it.
+fn owners<'a>(
     functions: &'a [crapy::Function],
     name: &str,
     line: usize,
-) -> Option<&'a crapy::Function> {
-    functions
+) -> Vec<&'a crapy::Function> {
+    let holding: Vec<_> = functions
         .iter()
         .filter(|f| f.name == name && f.line <= line && line <= f.end)
-        .min_by_key(|f| f.end.saturating_sub(f.line))
+        .collect();
+    let best = holding.iter().map(|f| span(f)).min();
+    holding
+        .into_iter()
+        .filter(|f| Some(span(f)) == best)
+        .collect()
+}
+
+/// Findings that belong to `function`, and whether some could not be attributed to any one function.
+fn violations_of(
+    report: &crapy::Report,
+    file: &crapy::FileReport,
+    function: &crapy::Function,
+) -> (Vec<Value>, bool) {
+    let (mut found, mut ambiguous) = (Vec::new(), false);
+    for f in report.findings.iter().filter(|f| f.file == file.path) {
+        let candidates = owners(&file.functions, &f.function, f.line);
+        if !candidates.iter().any(|o| std::ptr::eq(*o, function)) {
+            continue;
+        }
+        if candidates.len() > 1 {
+            ambiguous = true;
+        } else {
+            found.push(json!({"rule": f.metric, "line": f.line}));
+        }
+    }
+    (found, ambiguous)
 }
 
 fn explain_function(root: &Path, args: &Value) -> Result<Value, String> {
@@ -206,11 +247,10 @@ fn explain_function(root: &Path, args: &Value) -> Result<Value, String> {
     if !root.join(&path).is_file() {
         return Err("path must be a source file".into());
     }
-    let report = scan(&path)?;
+    let report = scan(root, &path)?;
     let Some(file) = report.files.first() else {
         return Err(report.errors.join("; "));
     };
-    let span = |f: &crapy::Function| f.end.saturating_sub(f.line);
     let inside: Vec<&crapy::Function> = file
         .functions
         .iter()
@@ -224,15 +264,7 @@ fn explain_function(root: &Path, args: &Value) -> Result<Value, String> {
     let alternatives: Vec<Value> = tied
         .map(|f| json!({"name": f.name, "line": f.line, "end": f.end}))
         .collect();
-    let violations: Vec<Value> = report
-        .findings
-        .iter()
-        .filter(|f| f.file == file.path)
-        .filter(|f| {
-            owner(&file.functions, &f.function, f.line).is_some_and(|o| std::ptr::eq(o, function))
-        })
-        .map(|f| json!({"rule": f.metric, "line": f.line}))
-        .collect();
+    let (violations, ambiguous) = violations_of(&report, file, function);
     let serialized = serde_json::to_value(function).map_err(|e| e.to_string())?;
     let lost = serde_json::to_value(&function.health_points_lost).map_err(|e| e.to_string())?;
     Ok(json!({
@@ -243,6 +275,7 @@ fn explain_function(root: &Path, args: &Value) -> Result<Value, String> {
         "points_lost": lost,
         "violations": violations,
         "alternatives": alternatives,
+        "ambiguous": ambiguous,
     }))
 }
 
@@ -355,24 +388,38 @@ pub fn serve() -> ExitCode {
 mod tests {
     use super::*;
 
-    #[test]
-    fn same_named_nested_function_keeps_its_findings() {
+    fn explain(root: &Path, line: u64) -> Value {
+        explain_function(root, &json!({"path": "f.ts", "line": line})).unwrap()
+    }
+
+    fn temp_source(source: &str) -> (tempfile::TempDir, PathBuf) {
         let dir = tempfile::tempdir().unwrap();
-        let source = "export function f(a: number): number {\n  function f(b: boolean): number {\n    if (b) { return 1; } else { return 1; }\n  }\n  return f(true) + a;\n}\n";
         std::fs::write(dir.path().join("f.ts"), source).unwrap();
         let root = dir.path().canonicalize().unwrap();
-        let rules = |line: u64| {
-            let args = json!({"path": "f.ts", "line": line});
-            let out = std::env::set_current_dir(&root)
-                .map_err(|e| e.to_string())
-                .and_then(|()| explain_function(&root, &args))
-                .unwrap();
-            (out["function"]["line"].clone(), out["violations"].clone())
-        };
-        assert_eq!(rules(5), (json!(1), json!([])));
-        let (line, violations) = rules(3);
-        assert_eq!(line, json!(2));
-        assert_eq!(violations[0]["rule"], "identical_branches");
+        (dir, root)
+    }
+
+    #[test]
+    fn same_named_nested_function_keeps_its_findings() {
+        let source = "export function f(a: number): number {\n  function f(b: boolean): number {\n    if (b) { return 1; } else { return 1; }\n  }\n  return f(true) + a;\n}\n";
+        let (_dir, root) = temp_source(source);
+        let outer = explain(&root, 5);
+        assert_eq!(outer["function"]["line"], json!(1));
+        assert_eq!(outer["violations"], json!([]));
+        let inner = explain(&root, 3);
+        assert_eq!(inner["function"]["line"], json!(2));
+        assert_eq!(inner["violations"][0]["rule"], "identical_branches");
+        assert_eq!(inner["ambiguous"], json!(false));
+    }
+
+    #[test]
+    fn same_named_functions_on_one_line_are_ambiguous() {
+        let source = "export function f(a: boolean) { function f(b: boolean) { if (b) { return 1; } else { return 1; } } return f(a); }\n";
+        let (_dir, root) = temp_source(source);
+        let out = explain(&root, 1);
+        assert_eq!(out["violations"], json!([]));
+        assert_eq!(out["ambiguous"], json!(true));
+        assert_eq!(out["alternatives"].as_array().unwrap().len(), 1);
     }
 
     fn run(lines: &[&str]) -> Vec<Value> {
