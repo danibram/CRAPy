@@ -56,6 +56,8 @@ The [first E4 round](../../research/e4.md) blocked promotion for all four candid
 - [ ] Sample 100 distinct findings across languages, projects and rules with a recorded seed. Hide which version raised each one. Label each as actionable, noise or parser error. Record a concrete fix or reason and adjudicate disagreements. Report per-rule counts so one noisy rule cannot hide in an average.
 - [ ] Require at least 70 actionable findings out of 100 and at least 99% parse success in **each** language. More than 35% noise requires recalibration before launch. Missing either target blocks promotion even if noise stays below 35%.
 
+The [CR-064 recalibration](../../research/recalibration.md) counted functions because several findings can lead to one edit. The first confirmation failed with 60 actionable functions out of 100. After we raised the cognitive complexity limit from 15 to 20, a fresh sample passed with 76 actionable functions, 24 noise labels and at least 99% of files parsed in each language.
+
 ## E5. Test near-duplicate detection
 
 Allow one day. Keep the prototype outside the default path.
