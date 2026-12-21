@@ -1,0 +1,96 @@
+{
+  "ticket": "CR-019",
+  "release": "v0.2.1",
+  "assets": [
+    {
+      "name": "crapy-v0.2.1-aarch64-apple-darwin.tar.gz",
+      "sha256": "36c35b017103415fb7ec2a3f3e34df32b19c6cd0362e19ee1040250ea11d9628"
+    },
+    {
+      "name": "crapy-v0.2.1-aarch64-unknown-linux-gnu.tar.gz",
+      "sha256": "496820cba1f662e676e0762a7afaad9bba4ef5f98667d5adcefd8695120fb5e6"
+    },
+    {
+      "name": "crapy-v0.2.1-x86_64-apple-darwin.tar.gz",
+      "sha256": "d5590048e02171d71a18c2a1194088024c8578c892f13437c646dccd11a3ed52"
+    },
+    {
+      "name": "crapy-v0.2.1-x86_64-unknown-linux-gnu.tar.gz",
+      "sha256": "e993ecc79fa33794b82392ed6bf89514c3a2fcbd0b1b87d589f864adc073fa61"
+    },
+    {
+      "name": "crapy-v0.2.1-x86_64-pc-windows-msvc.zip",
+      "sha256": "80d6b93df97aa2a7658f1c1ff16717db30ae93097401c15d1d478951bbf401c4"
+    }
+  ],
+  "formula": {
+    "path": "packaging/homebrew/crapy.rb",
+    "sha256": "099e01bc13ee2f6c22eba495e6fc0c35288e8fbb79eb4e0ececbda3ee576bc35"
+  },
+  "capture": {
+    "steps": {
+      "clean": {
+        "exit": 1,
+        "log": "Error: No such keg: /opt/homebrew/Cellar/crapy\n",
+        "log_sha256": "c65dcf9454e210ebaa9ea0be6a0b04973eca48a49b26b191a65e564229b05c43"
+      },
+      "tap": {
+        "exit": 0,
+        "log": "==> Created wuwei-local/crapy-check\n/opt/homebrew/Library/Taps/wuwei-local/homebrew-crapy-check\n\nWhen a cask-only pull request passes CI, you can merge it directly.\nFor formula changes, you can publish the built bottles once CI passes.\nTo do so, run `brew pr-pull` locally or run the `brew pr-pull`\nworkflow with the pull request number and, optionally, the pull\nrequest's expected head commit SHA.\n",
+        "log_sha256": "8e3572cfde72a7fe99a782e12743f51fb7c102ef18869b0ed6e009fbcba94f31"
+      },
+      "mismatch": {
+        "exit": 1,
+        "log": "==> Trusted formula wuwei-local/crapy-check/crapy\nWarning: The following taps are not trusted:\n  bramstein/webfonttools\n  hashicorp/tap\n  mongodb/brew\n\nHomebrew is currently ignoring formulae, casks and commands\nfrom these taps because tap trust is required.\nPrefer trusting only the specific formulae, casks or commands you need.\nTrust installed formulae from these taps with:\n  brew trust --formula bramstein/webfonttools/sfnt2woff-zopfli\n  brew trust --formula hashicorp/tap/terraform\n  brew trust --formula mongodb/brew/mongodb-database-tools\nTrust other specific casks and commands with:\n  brew trust --cask <user>/<tap>/<cask>\n  brew trust --command <user>/<tap>/<command>\nWhole-tap trust is broader and includes all current and future formulae,\ncasks and commands from the listed taps. Trust whole taps with:\n  brew trust bramstein/webfonttools hashicorp/tap mongodb/brew\nUntap them with:\n  brew untap bramstein/webfonttools hashicorp/tap mongodb/brew\nFor more information, see:\n  https://docs.brew.sh/Tap-Trust\n\n==> Fetching downloads for: crapy\n✘ Formula crapy (0.2.1)\nError: Formula crapy (0.2.1) reports different checksum: 0000000000000000000000000000000000000000000000000000000000000000\n       SHA-256 checksum of downloaded file:              36c35b017103415fb7ec2a3f3e34df32b19c6cd0362e19ee1040250ea11d9628\n",
+        "log_sha256": "534db1a9a965aa757eed1234caa1064a75ab36b59da751ee6074c5c1627f51ab"
+      },
+      "install": {
+        "exit": 0,
+        "log": "Warning: The following taps are not trusted:\n  bramstein/webfonttools\n  hashicorp/tap\n  mongodb/brew\n\nHomebrew is currently ignoring formulae, casks and commands\nfrom these taps because tap trust is required.\nPrefer trusting only the specific formulae, casks or commands you need.\nTrust installed formulae from these taps with:\n  brew trust --formula bramstein/webfonttools/sfnt2woff-zopfli\n  brew trust --formula hashicorp/tap/terraform\n  brew trust --formula mongodb/brew/mongodb-database-tools\nTrust other specific casks and commands with:\n  brew trust --cask <user>/<tap>/<cask>\n  brew trust --command <user>/<tap>/<command>\nWhole-tap trust is broader and includes all current and future formulae,\ncasks and commands from the listed taps. Trust whole taps with:\n  brew trust bramstein/webfonttools hashicorp/tap mongodb/brew\nUntap them with:\n  brew untap bramstein/webfonttools hashicorp/tap mongodb/brew\nFor more information, see:\n  https://docs.brew.sh/Tap-Trust\n\n==> Fetching downloads for: crapy\n✔︎ Formula crapy (0.2.1)\n==> Installing crapy from wuwei-local/crapy-check\n🍺  /opt/homebrew/Cellar/crapy/0.2.1: 6 files, 46MB, built in 2 seconds\n",
+        "log_sha256": "502fa89b3d10db7e59eb5b8cc04ad95ba1401778324496048d71a9684aaaf67d"
+      },
+      "version": {
+        "exit": 0,
+        "log": "CRAPy 0.2.1\n",
+        "log_sha256": "01b6795fece2fa23a1da383249534f204598772404df61303a353d6e9a690ca9"
+      },
+      "cargo-version": {
+        "exit": 0,
+        "log": "CRAPy 0.2.1\n",
+        "log_sha256": "01b6795fece2fa23a1da383249534f204598772404df61303a353d6e9a690ca9"
+      },
+      "test": {
+        "exit": 0,
+        "log": "==> Testing wuwei-local/crapy-check/crapy\n\u001b[34m==>\u001b[0m \u001b[1m/opt/homebrew/Cellar/crapy/0.2.1/bin/crapy --version\u001b[0m\r\n",
+        "log_sha256": "84e952317d9e9dac7a7d937691fb49612349a0849a52db9eeef446649dee31ef"
+      },
+      "shipping": {
+        "exit": 1,
+        "log": "CRAPy  REVIEW   1 files   1 functions   1 flagged\nbig-code-analysis 2.6.0   crapy-structural-v2\nMetric                    Count        Min       Mean        P95        Max\ncalls                         1       0.00       0.00       0.00       0.00\ncode_lines                    1       7.00       7.00       7.00       7.00\ncognitive                     1       6.00       6.00       6.00       6.00\ncyclomatic                    1       4.00       4.00       4.00       4.00\ncyclomatic_modified           1       4.00       4.00       4.00       4.00\nexits                         1       2.00       2.00       2.00       2.00\nfan_out                       1       0.00       0.00       0.00       0.00\nhalstead_difficulty           1      13.00      13.00      13.00      13.00\nhalstead_effort               1    2043.25    2043.25    2043.25    2043.25\nhalstead_volume               1     157.17     157.17     157.17     157.17\nidentical_branches            1       1.00       1.00       1.00       1.00\nmaintainability               1      65.65      65.65      65.65      65.65\nmax_boolean_operators         1       0.00       0.00       0.00       0.00\nnesting                       1       2.00       2.00       2.00       2.00\nparameters                    1       2.00       2.00       2.00       2.00\nstructural_health             1      64.68      64.68      64.68      64.68\ntokens                        1      29.00      29.00      29.00      29.00\n./examples/review/shipping.ts:2 shippingCost  identical_branches 1.00 (max 0)\n",
+        "log_sha256": "be070c97a9a29edb4f8650346744548a28144554b3d0e6c57d297cc013b74d36"
+      },
+      "shipping-fixed": {
+        "exit": 0,
+        "log": "CRAPy  CONTINUE   1 files   1 functions   0 flagged\nbig-code-analysis 2.6.0   crapy-structural-v2\nMetric                    Count        Min       Mean        P95        Max\ncalls                         1       0.00       0.00       0.00       0.00\ncode_lines                    1       6.00       6.00       6.00       6.00\ncognitive                     1       2.00       2.00       2.00       2.00\ncyclomatic                    1       3.00       3.00       3.00       3.00\ncyclomatic_modified           1       3.00       3.00       3.00       3.00\nexits                         1       2.00       2.00       2.00       2.00\nfan_out                       1       0.00       0.00       0.00       0.00\nhalstead_difficulty           1       7.71       7.71       7.71       7.71\nhalstead_effort               1     950.32     950.32     950.32     950.32\nhalstead_volume               1     123.19     123.19     123.19     123.19\nidentical_branches            1       0.00       0.00       0.00       0.00\nmaintainability               1      67.98      67.98      67.98      67.98\nmax_boolean_operators         1       0.00       0.00       0.00       0.00\nnesting                       1       1.00       1.00       1.00       1.00\nparameters                    1       2.00       2.00       2.00       2.00\nstructural_health             1      76.13      76.13      76.13      76.13\ntokens                        1      20.00      20.00      20.00      20.00\n",
+        "log_sha256": "1601a397292a7d8541cf2b8c14af8327c749200ed3988346e368d594bcd3e740"
+      },
+      "uninstall": {
+        "exit": 0,
+        "log": "Uninstalling /opt/homebrew/Cellar/crapy/0.2.1... (6 files, 46MB)\n",
+        "log_sha256": "089bfe51548eb3d2926dc2e5d344ce9a89268ac5513c3b58de8692f81c21905a"
+      },
+      "leftover": {
+        "exit": 1,
+        "log": "",
+        "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      }
+    },
+    "archive": {
+      "name": "crapy-v0.2.1-aarch64-apple-darwin.tar.gz",
+      "sha256": "36c35b017103415fb7ec2a3f3e34df32b19c6cd0362e19ee1040250ea11d9628"
+    },
+    "environment": "Homebrew 7.0.21\nProductName:\t\tmacOS\nProductVersion:\t\t27.2.1\nBuildVersion:\t\t26B131\narm64\n2026-12-21T17:04:34Z\n"
+  },
+  "decision": "ready",
+  "failed": []
+}
