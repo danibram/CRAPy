@@ -102,6 +102,7 @@ class FakeRuns(unittest.TestCase):
                     (entry,) = hooks["PostToolUse"]
                     self.assertIn("Edit", entry["matcher"])
                     self.assertIn("Write", entry["matcher"])
+                    self.assertIn("Bash", entry["matcher"])
                     self.assertIn("agent-hook.sh", entry["hooks"][0]["command"])
 
     def test_the_mode_files_are_not_counted_as_changes(self):
