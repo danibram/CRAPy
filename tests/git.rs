@@ -1,3 +1,7 @@
+//! Purpose: Test Git snapshots, change comparisons and pull request comments.
+//! Invariants: Tests use temporary repositories and a stand-in for the GitHub CLI.
+//! Verify: cargo test --locked --test git
+
 use crapy::git::read_snapshots;
 use crapy::{Measurement, Policy, Scan, analyze, compare_changes};
 use std::fs;
@@ -1153,6 +1157,12 @@ fn cr009_unavailable_history_is_null_and_keeps_the_verdict() {
         .join(&parent[..2])
         .join(&parent[2..]);
     let mut mode = fs::metadata(&object).unwrap().permissions();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        mode.set_mode(mode.mode() | 0o200);
+    }
+    #[cfg(not(unix))]
     mode.set_readonly(false);
     fs::set_permissions(&object, mode).unwrap();
     fs::remove_file(object).unwrap();
@@ -1491,16 +1501,9 @@ fn cr010_comment_state_never_decides_the_check() {
     assert_eq!(fixed["verdict"], "continue");
 }
 
-#[test]
-fn cr010_action_release_is_unchanged_and_demos_run_without_flags() {
-    let manifest = Path::new(env!("CARGO_MANIFEST_DIR"));
-    let action = fs::read_to_string(manifest.join("action.yml")).unwrap();
-    for word in ["--diff", "--ratchet", "--base-coverage"] {
-        assert!(!action.contains(word), "action.yml must not use {word}");
-    }
-
+fn demo_scenarios() -> [(&'static str, Vec<String>, i32, &'static str); 6] {
     let pr = "examples/pull-requests";
-    let scenarios: [(&str, Vec<String>, i32, &str); 6] = [
+    [
         (
             "typescript",
             vec!["examples/review/shipping.ts".into()],
@@ -1548,8 +1551,18 @@ fn cr010_action_release_is_unchanged_and_demos_run_without_flags() {
             0,
             "continue",
         ),
-    ];
-    for (name, args, code, verdict) in scenarios {
+    ]
+}
+
+#[test]
+fn cr010_action_release_is_unchanged_and_demos_run_without_flags() {
+    let manifest = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let action = fs::read_to_string(manifest.join("action.yml")).unwrap();
+    for word in ["--diff", "--ratchet", "--base-coverage"] {
+        assert!(!action.contains(word), "action.yml must not use {word}");
+    }
+
+    for (name, args, code, verdict) in demo_scenarios() {
         for arg in args.iter().filter(|a| a.contains('/')) {
             assert!(manifest.join(arg).exists(), "{name}: missing fixture {arg}");
         }

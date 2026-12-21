@@ -502,7 +502,8 @@ mod tests {
 
     #[test]
     fn ambiguous_only_when_same_name_and_same_lines() {
-        let same = "export function f(b: boolean) { function f(c: boolean) { return c; } return f(b); }\n";
+        let same =
+            "export function f(b: boolean) { function f(c: boolean) { return c; } return f(b); }\n";
         let (_dir, root) = temp_source(same);
         assert_eq!(explain(&root, 1)["ambiguous"], json!(true));
         let other = "export function f(b: boolean) { const g = (c: boolean) => c; return g(b); }\n";

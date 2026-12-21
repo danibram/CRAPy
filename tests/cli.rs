@@ -1,3 +1,7 @@
+//! Purpose: Test the CRAPy command line.
+//! Invariants: Tests run the compiled binary and check its output and exit status.
+//! Verify: cargo test --locked --test cli
+
 use serde_json::Value;
 use std::fs;
 use std::path::Path;
@@ -1407,7 +1411,11 @@ fn cr008_repeated_base_reports_each_contribute_without_candidate_leaks() {
     fs::write(root.join("other.js"), other).unwrap();
     cr006_git(root, &["add", "other.js"]);
     cr006_git(root, &["commit", "-m", "other"]);
-    fs::write(root.join("other.js"), other.replace("return 0;", "return 0 + 0;")).unwrap();
+    fs::write(
+        root.join("other.js"),
+        other.replace("return 0;", "return 0 + 0;"),
+    )
+    .unwrap();
     let report = |name: &str, hits: &str| {
         let text = format!("SF:other.js\nDA:2,1\nDA:3,{hits}\nend_of_record\n");
         fs::write(root.join(name), text).unwrap();
@@ -1449,8 +1457,16 @@ fn cr008_rejects_ambiguous_or_misplaced_reports() {
         2,
     );
     assert!(both["errors"][0].as_str().unwrap().contains("both"));
-    fs::write(root.join("dup.info"), "SF:discount.js\nDA:2,1\nend_of_record\n").unwrap();
-    fs::write(root.join("other.info"), "SF:other.js\nDA:2,1\nend_of_record\n").unwrap();
+    fs::write(
+        root.join("dup.info"),
+        "SF:discount.js\nDA:2,1\nend_of_record\n",
+    )
+    .unwrap();
+    fs::write(
+        root.join("other.info"),
+        "SF:other.js\nDA:2,1\nend_of_record\n",
+    )
+    .unwrap();
     for bad in ["dup.info", "other.info"] {
         let args = cr008_args(&[
             "--coverage",
