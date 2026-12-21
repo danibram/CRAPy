@@ -37,7 +37,7 @@ The seven structural rules still apply. The CRAP cap requires coverage for every
 | `--complexity cognitive` | Both complexity measures appear in the report. Set the `cognitive` limit separately. |
 | Coverage for multiple packages | Repeat `--coverage` for disjoint source files. Merge overlapping coverage upstream. |
 | Workspaces and path overrides | Run once per source root with its own policy. Revisit inline suppressions and generated paths. |
-| Baselines, move detection, Git churn and `--fail-regression` | CRAPy reads no Git history and has no built-in diff mode. Keep a separate comparison step if needed. |
+| Baselines, move detection, Git churn and `--fail-regression` | Use `--diff` and `--ratchet` for the comparison and the churn hotspots. See [Check the same change locally and in CI](#check-the-same-change-locally-and-in-ci). |
 | SARIF, PR comments and generated workflows | CRAPy emits text or JSON. Any integration that publishes results needs its own adapter. |
 
 ## Run in CI
@@ -57,5 +57,17 @@ exit "$status"
 ```
 
 For an advisory rollout, handle exit 1 as a successful job after saving the findings. Keep exit 2 visible. Treating every nonzero exit as a warning hides missing reports and parse failures.
+
+## Check the same change locally and in CI
+
+`action-v1.1.0` is unchanged and does not run these options. Add a separate CLI step. Check out the PR head, fetch enough history and pass the merge-base commit explicitly. CRAPy never guesses `origin/main`, fetches or reads the last comment.
+
+```sh
+base=$(git merge-base origin/main HEAD)
+status=0
+crapy src --diff="$base" --ratchet --json > crapy-change.json || status=$?
+```
+
+Locally, run `crapy src --diff=HEAD --ratchet --json` before you commit. The same two trees give the same verdict, exit code and changes in both places. Exit 0 is `continue`, 1 is `review` and 2 is `unverified`, including an unresolved base. Only the churn hotspots depend on history depth. A fork, a rerun or a truncated PR comment cannot change the result because the comment is never an input.
 
 Before retiring your old check, compare file lists, coverage and a few individual functions. Look at [the JSON fields](reference.md#read-the-report) and confirm that the new job covers the source paths you intend to enforce.

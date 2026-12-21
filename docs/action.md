@@ -18,7 +18,9 @@ The second report links to the previous commit and shows changes in either direc
 
 The action compares CRAP, line coverage, cyclomatic complexity, parameter count and identical branches. It also compares warning counts and, when both scans include context, import cycle counts. Missing measurements appear as `n/a`. The current policy determines the verdict independently of these changes.
 
-The bot reads the last report it posted on the same PR for the same source path and comment mode. A hidden section of the comment stores measurements and hashed file and function identifiers for up to 100 functions, prioritizing those that need review or lack data. A rerun keeps the original comparison. The first run after upgrading from `action-v1.0.0` establishes a baseline.
+The bot reads the last report it posted on the same PR for the same source path and comment mode. A hidden section of the comment stores measurements and hashed file and function identifiers for up to 100 functions, prioritizing those that need review or lack data. A rerun keeps the original comparison. A truncated or missing hidden section only drops the comparison. It never changes the verdict or the exit code.
+
+The comment comparison is separate from the CLI change review. `action-v1.1.0` does not run `--diff` or `--ratchet`. For a check that does not depend on comment history, add a CLI step as described in [the migration guide](migration.md#check-the-same-change-locally-and-in-ci). The first run after upgrading from `action-v1.0.0` establishes a baseline.
 
 CRAPy matches functions by file and name. Moving a function within its file preserves the comparison. Renames, moves between files and ambiguous names skip it. The comment shows up to ten changed rows. Use the JSON report for a complete scan of the current revision.
 

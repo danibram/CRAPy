@@ -1210,3 +1210,307 @@ fn cr009_follows_first_parent_and_stops_at_the_explicit_base() {
     assert_eq!(later["churn"]["inspected"], 5);
     assert_eq!(hotspots(&later), pairs(&[("a.ts", 4), ("other.ts", 1)]));
 }
+
+// CR-010: local and CI checks agree, and comment state never decides.
+
+fn crapy_raw(dir: &Path, args: &[&str]) -> std::process::Output {
+    Command::new(env!("CARGO_BIN_EXE_crapy"))
+        .current_dir(dir)
+        .args(args)
+        .output()
+        .unwrap()
+}
+
+fn comparable(json: &serde_json::Value) -> serde_json::Value {
+    serde_json::json!({
+        "mode": json["mode"],
+        "verdict": json["verdict"],
+        "errors": json["errors"],
+        "changes": json["comparison"]["changes"],
+        "comparison": json["comparison"]["verdict"],
+    })
+}
+
+fn fresh_checkout(origin: &Path, parent: &Path, branch: &str) -> std::path::PathBuf {
+    let clone = parent.join("ci");
+    let url = format!("file://{}", origin.display());
+    git(
+        parent,
+        &["clone", "--no-local", &url, clone.to_str().unwrap()],
+    );
+    git(&clone, &["checkout", branch]);
+    clone
+}
+
+#[test]
+fn cr010_fresh_checkout_with_explicit_merge_base_matches_local() {
+    let repo = fixture();
+    let root = repo.path();
+    commit_file(root, "a.ts", FIVE);
+    let main = git(root, &["rev-parse", "--abbrev-ref", "HEAD"]);
+    git(root, &["checkout", "-b", "feature"]);
+
+    // Local: the edit is still uncommitted.
+    fs::write(root.join("a.ts"), SIX).unwrap();
+    let (local, local_code) = crapy(root, &["--diff=HEAD", "--ratchet"]);
+    assert_eq!(local_code, 1);
+    assert_eq!(local["verdict"], "review");
+
+    // CI: the same tree arrives as a committed PR head and the base moved on.
+    git(root, &["add", "a.ts"]);
+    git(root, &["commit", "-m", "edit"]);
+    git(root, &["checkout", &main]);
+    commit_file(root, "unrelated.ts", FIVE);
+    let merge_base = git(root, &["merge-base", &main, "feature"]);
+    let parent = tempfile::tempdir().unwrap();
+    let ci = fresh_checkout(root, parent.path(), "feature");
+    let before = tree_bytes(&ci);
+    let base_arg = format!("--diff={merge_base}");
+    let (remote, remote_code) = crapy(&ci, &[&base_arg, "--ratchet"]);
+    assert_eq!(remote_code, local_code);
+    assert_eq!(remote["comparison"]["base"], merge_base.as_str());
+    assert_eq!(remote["verdict"], local["verdict"]);
+    assert_eq!(
+        remote["comparison"]["changes"],
+        local["comparison"]["changes"]
+    );
+    assert_eq!(before, tree_bytes(&ci));
+
+    // Negative control: restoring five parameters clears both checks.
+    git(root, &["checkout", "feature"]);
+    fs::write(root.join("a.ts"), FIVE).unwrap();
+    let (fixed_local, fixed_local_code) = crapy(root, &["--diff=HEAD", "--ratchet"]);
+    git(root, &["add", "a.ts"]);
+    git(root, &["commit", "-m", "restore"]);
+    let parent = tempfile::tempdir().unwrap();
+    let ci = fresh_checkout(root, parent.path(), "feature");
+    let (fixed_remote, fixed_remote_code) = crapy(&ci, &[&base_arg, "--ratchet"]);
+    assert_eq!((fixed_local_code, fixed_remote_code), (0, 0));
+    assert_eq!(fixed_local["verdict"], "continue");
+    assert_eq!(fixed_remote["verdict"], "continue");
+
+    // A base that cannot be resolved never falls back to a passing scan.
+    let missing = format!("--diff={}", "0".repeat(40));
+    let (lost, lost_code) = crapy(&ci, &[&missing, "--ratchet"]);
+    assert_eq!(lost_code, 2);
+    assert_eq!(lost["verdict"], "unverified");
+}
+
+const FAKE_GH: &str = r#"#!/bin/sh
+echo "$*" >> "$GH_LOG"
+case "$*" in
+  *--input*) cat > "$GH_BODY" ;;
+  *--paginate*) [ -f "$GH_COMMENTS" ] && cat "$GH_COMMENTS" ;;
+esac
+exit 0
+"#;
+
+struct Comment {
+    dir: tempfile::TempDir,
+}
+
+impl Comment {
+    fn new() -> Self {
+        let dir = tempfile::tempdir().unwrap();
+        let gh = dir.path().join("gh");
+        fs::write(&gh, FAKE_GH).unwrap();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            fs::set_permissions(&gh, fs::Permissions::from_mode(0o755)).unwrap();
+        }
+        let event = serde_json::json!({"pull_request": {"number": 7, "head": {"sha": "abc1234"}}});
+        fs::write(dir.path().join("event.json"), event.to_string()).unwrap();
+        Comment { dir }
+    }
+
+    fn file(&self, name: &str) -> std::path::PathBuf {
+        self.dir.path().join(name)
+    }
+
+    /// Runs the real comment script against a stand-in `gh` and returns the
+    /// body it wrote, if any.
+    fn run(&self, checkout: &Path, report: &Path, existing: Option<&str>) -> Option<String> {
+        let _ = fs::remove_file(self.file("body"));
+        match existing {
+            Some(body) => {
+                let line = serde_json::json!([1, body]).to_string();
+                fs::write(self.file("comments"), line + "\n").unwrap();
+            }
+            None => {
+                let _ = fs::remove_file(self.file("comments"));
+            }
+        }
+        let script = Path::new(env!("CARGO_MANIFEST_DIR")).join(".github/scripts/comment.py");
+        let path = format!(
+            "{}:{}",
+            self.dir.path().display(),
+            std::env::var("PATH").unwrap()
+        );
+        let output = Command::new("python3")
+            .current_dir(checkout)
+            .env_clear()
+            .env("PATH", path)
+            .env("GITHUB_REPOSITORY", "owner/repo")
+            .env("GITHUB_SERVER_URL", "https://github.example")
+            .env("GITHUB_RUN_ID", "9")
+            .env("GITHUB_EVENT_PATH", self.file("event.json"))
+            .env("INPUT_PATH", ".")
+            .env("INPUT_COMMENT", "per-commit")
+            .env("REPORT", report)
+            .env("GH_LOG", self.file("log"))
+            .env("GH_BODY", self.file("body"))
+            .env("GH_COMMENTS", self.file("comments"))
+            .args(["-I", script.to_str().unwrap()])
+            .output()
+            .unwrap();
+        assert!(output.status.success(), "{output:?}");
+        let raw = fs::read_to_string(self.file("body")).ok()?;
+        let json: serde_json::Value = serde_json::from_str(&raw).unwrap();
+        Some(json["body"].as_str().unwrap().to_string())
+    }
+
+    fn log(&self) -> String {
+        fs::read_to_string(self.file("log")).unwrap_or_default()
+    }
+}
+
+#[test]
+fn cr010_comment_state_never_decides_the_check() {
+    let repo = fixture();
+    let root = repo.path();
+    commit_file(root, "a.ts", FIVE);
+    fs::write(root.join("a.ts"), SIX).unwrap();
+    let (first, first_code) = crapy(root, &["--diff", "--ratchet"]);
+    assert_eq!(first_code, 1);
+
+    // Fork: the Action never comments on a fork, so the check runs with no
+    // comment write at all and still returns the local decision.
+    let action =
+        fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("action.yml")).unwrap();
+    assert!(action.contains("github.event.pull_request.head.repo.full_name == github.repository"));
+    let gate = Comment::new();
+    let (fork, fork_code) = crapy(root, &["--diff", "--ratchet"]);
+    assert_eq!(fork_code, first_code);
+    assert_eq!(comparable(&fork), comparable(&first));
+    assert_eq!(gate.log(), "");
+
+    // The report the Action publishes comes from the plain full scan.
+    let report = gate.file("report.json");
+    let plain = crapy_raw(root, &["--json", "."]);
+    assert_eq!(plain.status.code(), Some(1));
+    fs::write(&report, &plain.stdout).unwrap();
+
+    // First run writes, a rerun updates the same comment.
+    let posted = gate
+        .run(root, &report, None)
+        .expect("first run posts a comment");
+    assert!(gate.log().contains("--method POST"));
+    let again = gate
+        .run(root, &report, Some(&posted))
+        .expect("rerun updates the comment");
+    assert!(gate.log().contains("--method PATCH"));
+    assert!(again.contains("<!-- crapy-metrics-v1 "));
+    let (rerun, rerun_code) = crapy(root, &["--diff", "--ratchet"]);
+    assert_eq!(rerun_code, first_code);
+    assert_eq!(comparable(&rerun), comparable(&first));
+
+    // Truncated comment: the hidden state is cut off. The comment is rewritten
+    // with complete state and the check does not change.
+    let head = posted.rsplit_once('\n').unwrap().0;
+    let cut = format!("{head}\n<!-- crapy-metrics-v1 [{{\"sha\":\"ab");
+    let healed = gate
+        .run(root, &report, Some(&cut))
+        .expect("truncated comment is rewritten");
+    assert!(healed.trim_end().ends_with(" -->"));
+    assert!(!healed.contains("\"sha\":\"ab\n"));
+    let (after, after_code) = crapy(root, &["--diff", "--ratchet"]);
+    assert_eq!(after_code, first_code);
+    assert_eq!(comparable(&after), comparable(&first));
+
+    // Negative control: a source fix changes the decision, a comment cannot.
+    fs::write(root.join("a.ts"), FIVE).unwrap();
+    let (fixed, fixed_code) = crapy(root, &["--diff", "--ratchet"]);
+    assert_eq!(fixed_code, 0);
+    assert_eq!(fixed["verdict"], "continue");
+}
+
+#[test]
+fn cr010_action_release_is_unchanged_and_demos_run_without_flags() {
+    let manifest = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let action = fs::read_to_string(manifest.join("action.yml")).unwrap();
+    for word in ["--diff", "--ratchet", "--base-coverage"] {
+        assert!(!action.contains(word), "action.yml must not use {word}");
+    }
+
+    let pr = "examples/pull-requests";
+    let scenarios: [(&str, Vec<String>, i32, &str); 6] = [
+        (
+            "typescript",
+            vec!["examples/review/shipping.ts".into()],
+            1,
+            "review",
+        ),
+        (
+            "javascript",
+            vec![
+                format!("{pr}/discount.js"),
+                "--coverage".into(),
+                format!("{pr}/discount.info"),
+                "--config".into(),
+                format!("{pr}/risk.toml"),
+            ],
+            0,
+            "continue",
+        ),
+        (
+            "go",
+            vec![
+                format!("{pr}/shipping.go"),
+                "--config".into(),
+                "examples/advisory.toml".into(),
+            ],
+            0,
+            "continue",
+        ),
+        ("python", vec![format!("{pr}/invoice.py")], 0, "continue"),
+        (
+            "rust",
+            vec![
+                format!("{pr}/stock.rs"),
+                "--coverage".into(),
+                format!("{pr}/stock.info"),
+                "--config".into(),
+                format!("{pr}/risk.toml"),
+            ],
+            0,
+            "continue",
+        ),
+        (
+            "cycle",
+            vec![format!("{pr}/modules"), "--context".into()],
+            0,
+            "continue",
+        ),
+    ];
+    for (name, args, code, verdict) in scenarios {
+        for arg in args.iter().filter(|a| a.contains('/')) {
+            assert!(manifest.join(arg).exists(), "{name}: missing fixture {arg}");
+        }
+        let mut full = vec!["--json"];
+        full.extend(args.iter().map(String::as_str));
+        let output = crapy_raw(manifest, &full);
+        let json: serde_json::Value =
+            serde_json::from_slice(&output.stdout).unwrap_or_else(|_| panic!("{name}: {output:?}"));
+        assert_eq!(json["verdict"], verdict, "{name}");
+        assert_eq!(output.status.code(), Some(code), "{name}");
+        assert!(
+            json.get("mode").is_none() && json.get("comparison").is_none(),
+            "{name}"
+        );
+    }
+
+    // Negative control: a missing fixture is an error, never a pass.
+    let output = crapy_raw(manifest, &["--json", "examples/pull-requests/absent.js"]);
+    assert_ne!(output.status.code(), Some(0));
+}
