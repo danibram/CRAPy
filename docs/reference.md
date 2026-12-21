@@ -230,6 +230,8 @@ CRAPy matches absolute paths or unique relative suffixes. It rejects ambiguous m
 cargo fmt --check
 cargo clippy --locked --all-targets -- -D warnings
 cargo test --locked
+cargo clippy --locked --all-targets --features mcp -- -D warnings
+cargo test --locked --features mcp --test mcp
 ```
 
 The [five-language checks](../research/quality-audit.md#verification-record) replay the frozen AI decisions and compare the release CLI with and without warnings.

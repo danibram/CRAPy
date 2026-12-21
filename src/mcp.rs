@@ -1,9 +1,10 @@
 //! Purpose: Read-only MCP server over stdio for `crapy mcp`, with the `analyze_path`, `explain_function` and `compare_changes` tools.
+//!   Build it with `cargo build --locked --features mcp`.
 //! Invariants: stdout carries only JSON-RPC messages, one per line; diagnostics go to stderr.
 //!   A bad line gets an error response and the session continues; EOF on stdin ends it with 0.
 //!   Tools only read files, on every request, under the root where the server started; a path that
 //!   leaves the root (links included) or is missing is a tool error, an unknown tool is -32602.
-//! Verify: cargo test --locked --test mcp
+//! Verify: cargo test --locked --features mcp --test mcp
 
 use serde_json::{Value, json};
 use std::io::{self, BufRead, Write};

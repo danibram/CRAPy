@@ -26,6 +26,9 @@ include = [
     "/calibration/measure.rs",
 ]
 
+[features]
+mcp = []
+
 [dependencies]
 big-code-analysis = "=2.6.0"
 big-code-analysis-ast = "=2.6.0"
