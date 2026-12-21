@@ -13,6 +13,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -58,18 +59,29 @@ def trial_env():
     return {k: v for k, v in os.environ.items() if not k.startswith("GIT_") and k != "CRAPY"}
 
 
-def checkout(out, trial, task):
-    work = out / "work" / "{order:02d}-{task}-{mode}".format(**trial)
-    if work.exists():
-        interrupted = tempfile.mkdtemp(prefix="interrupted-", dir=work.parent)
-        work.rename(Path(interrupted) / work.name)
+@contextmanager
+def trial_repo(out, trial):
+    archive = out / "work" / "{order:02d}-{task}-{mode}".format(**trial)
+    archive.parent.mkdir(parents=True, exist_ok=True)
+    if archive.exists():
+        interrupted = tempfile.mkdtemp(prefix="interrupted-", dir=archive.parent)
+        archive.rename(Path(interrupted) / archive.name)
+    with tempfile.TemporaryDirectory(prefix="e1-") as parent:
+        work = Path(parent).resolve() / "repo"
+        try:
+            yield work
+        finally:
+            if work.exists():
+                shutil.move(work, archive)
+
+
+def checkout(work, task):
     shutil.copytree(task["dir"] / "repo", work)
     git(work, "init", "-q", "-b", "main")
     git(work, "add", "-f", ".")
     git(work, "commit", "-qm", "base")
     with (work / ".git/info/exclude").open("a") as exclude:
         exclude.write("\n.e1/\n.claude/\n")
-    return work
 
 
 def agent_paths(work):
@@ -88,8 +100,15 @@ def agent_paths(work):
     return paths
 
 
-def configure(work, mode, crapy):
-    settings = {"sandbox": {"enabled": True, "autoAllowBashIfSandboxed": True, "allowUnsandboxedCommands": False}}
+def configure(work, mode, crapy, out):
+    hidden = [str(out / "work"), str(HERE / "agent-tasks")]
+    settings = {
+        "sandbox": {
+            "enabled": True, "autoAllowBashIfSandboxed": True, "allowUnsandboxedCommands": False,
+            "filesystem": {"denyRead": hidden},
+        },
+        "permissions": {"deny": [f"Read(/{path}/**)" for path in hidden]},
+    }
     (work / ".claude").mkdir()
     (work / ".e1").mkdir()
     paths = agent_paths(work)
@@ -98,7 +117,7 @@ def configure(work, mode, crapy):
         config = work / ".e1/mcp.json"
         server = {"command": crapy, "args": ["mcp"]}
         config.write_text(json.dumps({"mcpServers": {"crapy": server}}))
-        extra = ["--mcp-config", str(config)]
+        extra = ["--mcp-config", str(config), "--allowedTools", "mcp__crapy"]
     elif mode == "skill":
         skill = work / ".claude/skills/crapy"
         skill.mkdir(parents=True)
@@ -106,23 +125,34 @@ def configure(work, mode, crapy):
         (work / ".e1/crapy").symlink_to(crapy)
         paths.insert(0, str(work / ".e1"))
     else:
-        hook = {"type": "command", "command": shlex.quote(str(HERE / "agent-hook.sh"))}
-        settings["env"] = {"CRAPY": crapy}
+        command = shlex.join(["env", f"CRAPY={crapy}", str(HERE / "agent-hook.sh")])
+        hook = {"type": "command", "command": command}
         settings["hooks"] = {"PostToolUse": [{"matcher": "Edit|Write|MultiEdit", "hooks": [hook]}]}
     (work / ".claude/settings.json").write_text(json.dumps(settings))
-    return dict(trial_env(), PATH=os.pathsep.join(paths)), extra
+    return dict(trial_env(), PWD=str(work), PATH=os.pathsep.join(paths)), extra
+
+
+def missing_usage(record):
+    return record["usd"] is None or None in record["tokens"].values()
 
 
 def metrics(result, exit_code):
-    usage = result.get("usage", {})
-    return {
-        "tokens": {key: usage.get(field, 0) for key, field in TOKEN_KEYS.items()},
-        "usd": result.get("total_cost_usd", 0),
+    if not isinstance(result, dict):
+        result = {}
+    usage = result.get("usage")
+    if not isinstance(usage, dict):
+        usage = {}
+    record = {
+        "tokens": {key: usage.get(field) for key, field in TOKEN_KEYS.items()},
+        "usd": result.get("total_cost_usd"),
         "turns": result.get("num_turns", 0),
         "exit_code": exit_code,
         "is_error": result.get("is_error", exit_code != 0),
-        "permission_denials": len(result.get("permission_denials", [])),
+        "permission_denials": len(result.get("permission_denials") or []),
     }
+    if missing_usage(record):
+        record.update(usage_unknown=True, is_error=True)
+    return record
 
 
 def invoke(args, task, work, env, extra):
@@ -132,7 +162,7 @@ def invoke(args, task, work, env, extra):
             shutil.copytree(task["dir"] / overlay, work, dirs_exist_ok=True)
         elif overlay != "idle":
             raise ValueError(f"Unknown E1_FAKE value {overlay!r}")
-        return metrics({}, 0)
+        return metrics({"usage": dict.fromkeys(TOKEN_KEYS.values(), 0), "total_cost_usd": 0}, 0)
 
     command = [
         shutil.which("claude") or "claude", "-p", task["prompt"], "--setting-sources", "project",
@@ -147,7 +177,7 @@ def invoke(args, task, work, env, extra):
     try:
         result = json.loads(run.stdout)
     except ValueError:
-        result = {"is_error": True}
+        result = {}
     return metrics(result, run.returncode)
 
 
@@ -208,11 +238,11 @@ def score(work, crapy, task):
     }
 
 
-def execute(args, trial, task, crapy):
+def execute(args, trial, task, crapy, work):
     started_at = datetime.now(timezone.utc).isoformat()
     start = time.monotonic()
-    work = checkout(args.out, trial, task)
-    env, extra = configure(work, trial["mode"], crapy)
+    checkout(work, task)
+    env, extra = configure(work, trial["mode"], crapy, args.out)
     ready = time.monotonic()
     result = invoke(args, task, work, env, extra)
     elapsed = time.monotonic() - ready
@@ -229,15 +259,27 @@ def valid_amount(value):
     return type(value) in (int, float) and math.isfinite(value) and value >= 0
 
 
+def valid_usage(record):
+    tokens = record["tokens"]
+    usd = record["usd"]
+    missing = missing_usage(record)
+    if record.get("usage_unknown", False) is not missing:
+        return False
+    if missing and (record["agent"] != "claude" or not record["is_error"]):
+        return False
+    return (usd is None or valid_amount(usd)) and all(n is None or valid_count(n) for n in tokens.values())
+
+
 def valid_measurements(record):
+    datetime.fromisoformat(record["started_at"])
     tokens = record["tokens"]
     if not isinstance(tokens, dict) or tokens.keys() != TOKEN_KEYS.keys():
         return False
-    datetime.fromisoformat(record["started_at"])
-    counts = [*tokens.values(), record["permission_denials"], record["turns"]]
+    if not valid_usage(record):
+        return False
     return (
-        all(valid_amount(record[k]) for k in ("setup_seconds", "elapsed_seconds", "usd"))
-        and all(valid_count(n) for n in counts)
+        all(valid_amount(record[k]) for k in ("setup_seconds", "elapsed_seconds"))
+        and all(valid_count(record[k]) for k in ("permission_denials", "turns"))
         and type(record["exit_code"]) is int and type(record["is_error"]) is bool
     )
 
@@ -306,7 +348,8 @@ def run_study(args, tasks, trials, path, study):
     with path.open("a") as records:
         for trial in trials:
             task = tasks[trial["task"]]
-            record = info | execute(args, trial, task, crapy)
+            with trial_repo(args.out, trial) as work:
+                record = info | execute(args, trial, task, crapy, work)
             validate(record, trial | metadata(task))
             print(separator + json.dumps(record), file=records, flush=True)
             separator = ""
