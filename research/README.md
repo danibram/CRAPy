@@ -7,6 +7,7 @@
 The CLI and Rust library use Big Code Analysis and default to `crapy-structural-v2`. V2 scores each function on seven continuous scales. A policy sets the limits for review. You can change those limits without moving the score. Java files and C# methods also receive experimental estimates trained on human assessments.
 
 - JavaScript, TypeScript, Go, Python and Rust pass the [quality audit](quality-audit.md) under the current limits. The parser cleared 99% per language in each of three samples. The review decision met the weighted targets against [strict AI consensus](ai-strict.md) on 573 of 600 functions. TypeScript sensitivity reached 60.13% against a 60% minimum. The [291-function human study](confirmation.md) is a future cross-check.
+- The [external pilot input lock](pilot-inputs.md) covers five other projects. The 0.2.1 CLI parsed 305 of 312 TypeScript files, below the 99% target. The pilot has no human labels yet.
 - [Optional warnings](advisories.md) let teams try stricter limits without changing the verdict. We [calibrated length warnings](warning-calibration.md) on 46 more projects. In the validation samples, the language profile removed 7 of 99 warnings on functions the AI reviewers accepted and kept 54 of 55 on functions they wanted changed.
 
 ## Review decisions
