@@ -47,6 +47,7 @@ The [compatibility pass](../src/engine/compat.rs) runs only after a failed TypeS
 | --- | --- | --- |
 | `typescript_type_export` | The grammar rejects `type` between `export` and `*` | Four spaces inside a re-export with a source |
 | `typescript_variance` | `in`, `out` or `in out` before a type parameter of a class, interface or type alias | Spaces replace each modifier. The parameter name must start at its original byte offset. |
+| `typescript_using_name` | TypeScript or TSX uses `using` as a name | A five-byte identifier absent from the file replaces the name. The retry leaves declarations such as `using x = open()` intact. CRAPy restores the original text before measuring the tree. |
 | `typescript_call_signatures` | Adjacent generic overloads in a type or interface | A semicolon replaces one indentation byte immediately before a call signature |
 | `rust_macro_punctuation` | The grammar rejects a tilde or a trailing dollar sign inside a macro token tree | An at sign as a single punctuation token |
 | `rust_macro_spacing` | The grammar rejects a dollar sign separated from an identifier by spaces or tabs in a macro repetition | Move the dollar sign next to the identifier within the same byte range and require a metavariable in a binding or repetition |

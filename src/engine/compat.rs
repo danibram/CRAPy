@@ -2,6 +2,7 @@
 //! Invariants: Edits preserve byte offsets and must match the expected nodes in a clean tree.
 //! Verify: cargo test --locked --test type_variance --test cli
 
+mod using_name;
 mod variance;
 
 use big_code_analysis::{Ast, LANG, Source, tree_sitter::Node};
@@ -10,6 +11,7 @@ use big_code_analysis::{Ast, LANG, Source, tree_sitter::Node};
 enum Change {
     TypeExport,
     Variance { spaces: &'static str, name: usize },
+    UsingName([u8; 5]),
     Signature,
     MacroToken,
     MacroSpace(usize),
@@ -20,16 +22,18 @@ impl Change {
         match self {
             Self::TypeExport => "typescript_type_export",
             Self::Variance { .. } => "typescript_variance",
+            Self::UsingName(_) => "typescript_using_name",
             Self::Signature => "typescript_call_signatures",
             Self::MacroToken => "rust_macro_punctuation",
             Self::MacroSpace(_) => "rust_macro_spacing",
         }
     }
 
-    fn replacement(self) -> &'static str {
+    fn replacement(&self) -> &str {
         match self {
             Self::TypeExport => "    ",
             Self::Variance { spaces, .. } => spaces,
+            Self::UsingName(name) => str::from_utf8(name).expect("ASCII identifier"),
             Self::Signature => ";",
             Self::MacroToken => "@",
             Self::MacroSpace(_) => " ",
@@ -49,10 +53,9 @@ impl Change {
             return false;
         };
         match self {
-            Self::TypeExport => {
-                n.kind() == "export_statement" && n.child_by_field_name("source").is_some()
-            }
+            Self::TypeExport => valid_type_export(n),
             Self::Variance { name, .. } => variance::valid(n, pos, name),
+            Self::UsingName(_) => using_name::valid(n, pos),
             Self::Signature => {
                 n.kind() == ";"
                     && n.parent()
@@ -72,9 +75,21 @@ impl Change {
     }
 }
 
+fn valid_type_export(n: Node) -> bool {
+    n.kind() == "export_statement" && n.child_by_field_name("source").is_some()
+}
+
 fn in_macro(n: Node) -> bool {
     n.parent()
         .is_some_and(|p| matches!(p.kind(), "token_tree" | "token_tree_pattern"))
+}
+
+fn signature_start(token: Node) -> bool {
+    token.kind() == "<"
+        && !matches!(
+            token.parent().as_ref().map(Node::kind),
+            Some("jsx_opening_element" | "jsx_self_closing_element")
+        )
 }
 
 fn signatures(root: Node, code: &str, changes: &mut Vec<(usize, Change)>) {
@@ -85,7 +100,7 @@ fn signatures(root: Node, code: &str, changes: &mut Vec<(usize, Change)>) {
         if pos > start
             && text.starts_with('<')
             && let Some(token) = root.descendant_for_byte_range(pos, pos + 1)
-            && token.kind() == "<"
+            && signature_start(token)
         {
             changes.push((pos - 1, Change::Signature));
         }
@@ -96,7 +111,7 @@ fn signatures(root: Node, code: &str, changes: &mut Vec<(usize, Change)>) {
 fn edits(root: Node, code: &str, lang: LANG) -> Vec<(usize, Change)> {
     let typescript = matches!(lang, LANG::Typescript | LANG::Tsx);
     let mut changes = Vec::new();
-    let mut try_signatures = false;
+    let mut unresolved_typescript_error = false;
     let mut pending = vec![root];
     while let Some(n) = pending.pop() {
         if typescript && variance::collect(n, code, &mut changes) {
@@ -112,7 +127,7 @@ fn edits(root: Node, code: &str, lang: LANG) -> Vec<(usize, Change)> {
             {
                 changes.push((n.start_byte(), Change::TypeExport));
             } else if typescript {
-                try_signatures = true;
+                unresolved_typescript_error = true;
             } else if text == "$"
                 && n.parent().is_some_and(|p| {
                     matches!(p.kind(), "token_repetition" | "token_repetition_pattern")
@@ -134,10 +149,27 @@ fn edits(root: Node, code: &str, lang: LANG) -> Vec<(usize, Change)> {
         }
         pending.extend(n.children(&mut n.walk()).filter(|c| c.has_error()));
     }
-    if try_signatures {
+    if unresolved_typescript_error {
         signatures(root, code, &mut changes);
+        using_name::collect(root, code, &mut changes);
     }
     changes
+}
+
+fn apply(code: &str, changes: &[(usize, Change)]) -> (String, Vec<&'static str>) {
+    let mut adjusted = code.to_owned();
+    let mut labels = Vec::new();
+    for &(pos, change) in changes {
+        let text = change.replacement();
+        adjusted.replace_range(pos..pos + text.len(), text);
+        if let Change::MacroSpace(offset) = change {
+            adjusted.replace_range(pos + offset..pos + offset + 1, "$");
+        }
+        if !labels.contains(&change.label()) {
+            labels.push(change.label());
+        }
+    }
+    (adjusted, labels)
 }
 
 pub(super) fn parse(
@@ -156,22 +188,12 @@ pub(super) fn parse(
     if changes.is_empty() {
         return Ok((original, Vec::new()));
     }
-    let mut adjusted = code.to_owned();
-    let mut labels = Vec::new();
-    for &(pos, change) in &changes {
-        let text = change.replacement();
-        adjusted.replace_range(pos..pos + text.len(), text);
-        if let Change::MacroSpace(offset) = change {
-            adjusted.replace_range(pos + offset..pos + offset + 1, "$");
-        }
-        if !labels.contains(&change.label()) {
-            labels.push(change.label());
-        }
-    }
+    let (adjusted, labels) = apply(code, &changes);
     if let Ok(retry) = parse(&adjusted) {
         let tree = retry.as_tree_sitter().root_node();
         if !tree.has_error() && changes.iter().all(|&(pos, change)| change.valid(tree, pos)) {
-            return Ok((retry, labels));
+            let ast = using_name::restore(retry, code, &changes)?;
+            return Ok((ast, labels));
         }
     }
     Ok((original, Vec::new()))
