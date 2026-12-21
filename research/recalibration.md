@@ -34,6 +34,22 @@ Astra asked for changes much more often than Opus. Sonnet sided with a request f
 
 CRAPy parsed 473 of 474 eligible TypeScript files in round 1 and 1,235 of 1,237 in round 2. It parsed every eligible Go, JavaScript, Python and Rust file in both confirmations.
 
+## What the 76 is made of
+
+| Language | Actionable | Sampled in round 2 |
+| --- | ---: | ---: |
+| Go | 8 | 12 |
+| JavaScript | 26 | 30 |
+| Python | 9 | 18 |
+| Rust | 10 | 10 |
+| TypeScript | 23 | 30 |
+
+JavaScript and TypeScript accounted for 60 of the [100 functions](recalibration-confirm-2.json) because Go, Python and Rust each ran out of flagged functions before reaching 20. Raising the quota to 30 per language gave us 101 functions. We took the first 100 after shuffling, leaving out one Rust function.
+
+Giving each language equal weight also yields 76%. In Python, only half the functions were actionable. These groups are small. One file in htmx, `src/htmx.js`, supplied 15 of the 30 JavaScript functions. Reviewers called 14 of those 15 actionable.
+
+When only `cognitive` triggered review, 42 of 65 functions were actionable. Length alone flagged three functions, two actionable. Nesting alone flagged one, also actionable. Reviewers called every function that exceeded two or more limits actionable in both confirmations, 31 of 31 in round 2 and 26 of 26 in round 1.
+
 ## Cognitive complexity
 
 Round 1 combines tuning and the first confirmation. Round 2 includes a [separate draw](recalibration-mild-votes.json) of 37 functions with scores of 16 to 20 that the final limits left unflagged. Reviewers called 16 of those actionable. None of the 37 counted toward confirmation.
