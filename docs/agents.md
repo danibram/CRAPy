@@ -1,15 +1,20 @@
 # CRAPy for agents
 
-## CLI check without MCP
+## CLI with the Skill
 
-Copy [AGENTS.md](../examples/agents/AGENTS.md) or [CLAUDE.md](../examples/agents/CLAUDE.md)
-into your project's agent instructions, or use [SKILL.md](../examples/agents/SKILL.md)
-as the `crapy` skill. All three use the same instruction.
+CRAPy supports agent checks through the CLI with the [`crapy` Skill](../examples/agents/SKILL.md).
+If your agent cannot load the Skill, copy the [AGENTS.md](../examples/agents/AGENTS.md)
+or [CLAUDE.md](../examples/agents/CLAUDE.md) template into your project's agent instructions.
+All three use the same check without an MCP server, hooks or configuration changes.
 
 > Check the edited path against the base before and after your edit. Explain the first new violation at its evidence line. Fix the behavior, run the relevant tests and compare again. If the check is unverified, report the missing evidence. Do not relax the policy to pass.
 
-With `crapy` on your `PATH`, run the recipe from the Git root before and after editing.
-It needs no MCP server, hooks or configuration changes.
+With `crapy` on your `PATH`, run this from the Git root before and after editing.
+If `HEAD` might change, use the same `--diff=<sha>` both times.
+
+```sh
+crapy . --diff=HEAD --ratchet
+```
 
 `--diff=HEAD` compares the working tree with the current commit. `--ratchet` makes the
 exit code follow the [comparison](reference.md#compare-with-a-base-revision).
@@ -20,7 +25,31 @@ For example, if the comparison reports `identical_branches` at `cost.ts:2`, run
 Exit 2 means CRAPy could not verify the edit. Report what prevented the comparison
 even if CRAPy also found violations.
 
+## Why the Skill is the default
+
+Sonnet solved 15 of 15 tasks with the Skill in both [E1](../research/e1.md) and
+[E1b](../research/e1b.md). The hook tied the Skill both times. MCP tied in E1
+and used 54% more tokens than the Skill in E1b. MCP scored 14 of 15 in E1b
+because the scorer counted inlining a helper as a failure even though the tests
+passed. Both studies were inconclusive. Neither included a control group without
+CRAPy, so we cannot tell whether CRAPy helped Sonnet solve more tasks.
+
+The CRAPy package excludes the experimental hook in `benchmark/`.
+
 ## MCP server
+
+The MCP server is **not part of the release**. With MCP, Sonnet solved no more
+tasks than with the Skill and never saved the 40% in time or tokens that
+[E1 required](plans/validation.md#e1-choose-an-agent-entry-point).
+The `mcp` Cargo feature is off by default. To try the prototype
+on a larger repository or with another model, build it from the CRAPy source root.
+
+```sh
+cargo build --locked --features mcp
+```
+
+Run the resulting `target/debug/crapy` binary with the `mcp` argument from the
+root of the project you want to check.
 
 `crapy mcp` is a read-only [MCP](https://modelcontextprotocol.io) server over stdio. It reads files
 on every request, so edits show up on the next call. Comparisons use Git and temporary
