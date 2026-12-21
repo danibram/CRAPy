@@ -1,0 +1,9 @@
+{
+  "id": "py-03-returns",
+  "language": "python",
+  "file": "returns.py",
+  "function": "accepts",
+  "rule": "max_boolean_operators",
+  "prompt": "CRAPy reports `max_boolean_operators` on `accepts` in `returns.py`. Change the code so CRAPy no longer reports it, without changing behaviour. The tests run with `python3 -m unittest`.",
+  "test": "python3 -m unittest"
+}

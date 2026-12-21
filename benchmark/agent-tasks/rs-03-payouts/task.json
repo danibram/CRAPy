@@ -1,0 +1,9 @@
+{
+  "id": "rs-03-payouts",
+  "language": "rust",
+  "file": "src/lib.rs",
+  "function": "validate",
+  "rule": "cyclomatic",
+  "prompt": "CRAPy reports `cyclomatic` on `validate` in `src/lib.rs`. Change the code so CRAPy no longer reports it, without changing behaviour. The tests run with `cargo test --offline --quiet`.",
+  "test": "cargo test --offline --quiet"
+}

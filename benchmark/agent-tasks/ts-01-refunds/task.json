@@ -1,0 +1,9 @@
+{
+  "id": "ts-01-refunds",
+  "language": "typescript",
+  "file": "refunds.ts",
+  "function": "canRefund",
+  "rule": "max_boolean_operators",
+  "prompt": "CRAPy reports `max_boolean_operators` on `canRefund` in `refunds.ts`. Change the code so CRAPy no longer reports it, without changing behaviour. The tests run with `node --test`.",
+  "test": "node --test"
+}

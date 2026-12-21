@@ -1,0 +1,9 @@
+{
+  "id": "rs-01-fares",
+  "language": "rust",
+  "file": "src/lib.rs",
+  "function": "ride_cost",
+  "rule": "parameters",
+  "prompt": "CRAPy reports `parameters` on `ride_cost` in `src/lib.rs`. Change the code so CRAPy no longer reports it, without changing behaviour. The tests run with `cargo test --offline --quiet`.",
+  "test": "cargo test --offline --quiet"
+}
