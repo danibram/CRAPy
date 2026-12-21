@@ -1,0 +1,15 @@
+## Check edits with CRAPy
+
+Check the edited path against the base before and after your edit. Explain the first new violation at its evidence line. Fix the behavior, run the relevant tests and compare again. If the check is unverified, report the missing evidence. Do not relax the policy to pass.
+
+Run this from the Git root. If `HEAD` might change, use the same `--diff=<sha>` for both checks.
+
+```sh
+TMPDIR="${TMPDIR:-/tmp}" crapy . --diff=HEAD --ratchet
+```
+
+| Exit | Verdict | What to do |
+| --- | --- | --- |
+| 0 | `continue` | Proceed. No violation appeared or grew. |
+| 1 | `review` | Run `crapy <file> --explain` on the file with the first new or worsened violation. Cite the rule and `file:line` from the comparison. |
+| 2 | `unverified` | Report the CLI error and the missing evidence, such as a base commit. Never count this as a pass. |

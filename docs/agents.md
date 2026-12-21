@@ -1,4 +1,27 @@
-# crapy for agents: `crapy mcp`
+# CRAPy for agents
+
+## CLI check without MCP
+
+Copy [AGENTS.md](../examples/agents/AGENTS.md) or [CLAUDE.md](../examples/agents/CLAUDE.md)
+into your project's agent instructions, or use [SKILL.md](../examples/agents/SKILL.md)
+as the `crapy` skill. All three use the same instruction.
+
+> Check the edited path against the base before and after your edit. Explain the first new violation at its evidence line. Fix the behavior, run the relevant tests and compare again. If the check is unverified, report the missing evidence. Do not relax the policy to pass.
+
+With `crapy` on your `PATH`, run the recipe from the Git root before and after editing.
+It needs no MCP server, hooks or configuration changes. If the agent has no `TMPDIR`,
+the recipe supplies `/tmp` for this command so Git can find a temporary directory on macOS.
+
+`--diff=HEAD` compares the working tree with the current commit. `--ratchet` makes the
+exit code follow the [comparison](reference.md#compare-with-a-base-revision).
+Unchanged violations can leave the full scan at `review` while the comparison returns 0.
+Exit 1 means a violation appeared or grew.
+For example, if the comparison reports `identical_branches` at `cost.ts:2`, run
+`crapy cost.ts --explain` and explain why both branches produce the same result.
+Exit 2 means CRAPy could not verify the edit. Report what prevented the comparison
+even if CRAPy also found violations.
+
+## MCP server
 
 `crapy mcp` is a read-only [MCP](https://modelcontextprotocol.io) server over stdio. It reads files
 on every request, so edits show up on the next call. Comparisons use Git and temporary
@@ -12,7 +35,7 @@ Each `tools/call` result has `content` (one text item with the JSON) and `struct
 same object). `analyze_path` and `explain_function` give the evidence of `crapy <path> --json --explain` with the default
 policy and health model.
 
-## `analyze_path`
+### `analyze_path`
 
 Analyzes a file or a folder.
 
@@ -35,7 +58,7 @@ Result:
 `verdict`, `counts` and `errors` describe the whole scan on every page; the cursor only moves the
 window over `findings`.
 
-## `explain_function`
+### `explain_function`
 
 Explains the innermost function that contains a line of a source file.
 
@@ -59,7 +82,7 @@ Result:
 
 A line outside every function is a tool error.
 
-## `compare_changes`
+### `compare_changes`
 
 Compares the working tree with a Git revision. The result is the full JSON document from
 `crapy <path> --diff=<base> --json` with the same policy and coverage reports.
