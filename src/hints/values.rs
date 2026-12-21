@@ -222,6 +222,33 @@ fn assignment(n: Node, parent: Node) -> bool {
     }
 }
 
+fn python_alias_end(mut target: Node, root: Node) -> Option<usize> {
+    while matches!(
+        target.kind(),
+        "tuple" | "list" | "list_splat" | "parenthesized_expression"
+    ) {
+        target = target.parent()?;
+    }
+    if target.kind() != "as_pattern_target" {
+        return None;
+    }
+    let owner = target.parent()?.parent()?;
+    match owner.kind() {
+        "with_item" => Some(root.end_byte()),
+        "except_clause" => Some(owner.end_byte()),
+        _ => None,
+    }
+}
+
+fn python_binding_end(n: Node, parent: Node, root: Node) -> Option<usize> {
+    match parent.kind() {
+        "assignment" if field(n, "left") => Some(root.end_byte()),
+        "named_expression" if field(n, "name") => Some(root.end_byte()),
+        "except_clause" if field(n, "alias") => Some(parent.end_byte()),
+        _ => python_alias_end(parent, root),
+    }
+}
+
 fn scope_end(n: Node, root: Node) -> usize {
     let mut child = n;
     while let Some(node) = child.parent() {
@@ -282,12 +309,21 @@ impl<'a> Locals<'a> {
             self.define(name, Some(pos), scope_end(node, root));
             return;
         }
-        let i = match self.resolve(name, pos) {
-            Some(i) => i,
-            None if python && parent.kind() == "assignment" && field(target, "left") => {
-                self.define(name, Some(pos), root.end_byte());
-                return;
+        let current = self.resolve(name, pos);
+        if python && let Some(end) = python_binding_end(target, parent, root) {
+            if let Some(i) = current
+                && self.bindings[i].end <= end
+            {
+                let binding = &mut self.bindings[i];
+                binding.declaration.get_or_insert(pos);
+                binding.writes.push(pos);
+            } else {
+                self.define(name, Some(pos), end);
             }
+            return;
+        }
+        let i = match current {
+            Some(i) => i,
             None => self.define(name, None, root.end_byte()),
         };
         self.bindings[i].record(target, parent, pos);

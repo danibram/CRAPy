@@ -119,6 +119,9 @@ fn label<'a>(node: Node, code: &'a str) -> Option<&'a str> {
 }
 
 fn jump_target(jump: Node, owner: Node, code: &str) -> bool {
+    if jump.kind() == "try_expression" {
+        return owner.kind() == "try_block";
+    }
     if jump.kind() == "yield_statement" {
         return owner.kind() == "switch_expression";
     }
@@ -164,6 +167,14 @@ fn escapes(node: Node, block: Node, code: &str) -> bool {
     }
 }
 
+fn early_return(node: Node, block: Node, code: &str) -> bool {
+    match node.kind() {
+        "return_statement" | "return_expression" => true,
+        "try_expression" => !stays_inside(node, block, code),
+        _ => false,
+    }
+}
+
 pub(super) fn returns(block: Node, code: &str, index: &Index) -> Option<bool> {
     let mut returns = false;
     let mut jumps = BTreeSet::new();
@@ -174,7 +185,7 @@ pub(super) fn returns(block: Node, code: &str, index: &Index) -> Option<bool> {
             continue;
         }
         match node.kind() {
-            "return_statement" | "return_expression" => returns = true,
+            "async_block" | "gen_block" => continue,
             "labeled_statement" => {
                 labels.insert(label(node, code)?);
             }
@@ -182,7 +193,7 @@ pub(super) fn returns(block: Node, code: &str, index: &Index) -> Option<bool> {
                 jumps.insert(label(node, code)?);
             }
             _ if escapes(node, block, code) => return None,
-            _ => {}
+            _ => returns |= early_return(node, block, code),
         }
         stack.extend(node.named_children(&mut node.walk()));
     }

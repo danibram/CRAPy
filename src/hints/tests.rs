@@ -28,6 +28,81 @@ fn review_nested(body: &str) -> Option<Extract> {
     javascript(body, &policy).extract
 }
 
+fn nested_extract(path: &str, code: &str) -> Extract {
+    let policy = Policy {
+        cognitive: 5,
+        ..Policy::default()
+    };
+    hints(path, code, &policy).remove(0).extract.unwrap()
+}
+
+#[test]
+fn python_inputs_include_aliases_and_named_expressions() {
+    for header in [
+        "try:\n        read(path)\n    except OSError as value:",
+        "with open(path) as value:",
+        "with pair(path) as (value, other):",
+        "if (value := read(path)):",
+    ] {
+        let code = format!(
+            "def f(path):
+    {header}
+        if ready():
+            if value:
+                if valid(value):
+                    save(value)
+"
+        );
+        let block = nested_extract("f.py", &code);
+        assert_eq!(block.inputs, ["value".to_owned()].into(), "{header}");
+    }
+}
+
+#[test]
+fn python_exception_alias_expires_but_other_bindings_survive() {
+    let code = "def f(path):
+    with open(path) as stream:
+        line = stream.readline()
+    try:
+        read(path)
+    except OSError as error:
+        log(error)
+    if (value := parse(line)):
+        if ready():
+            error = validate(value)
+            if error:
+                log(stream.name, error)
+";
+    let block = nested_extract("f.py", code);
+    assert_eq!(
+        block.inputs,
+        ["stream".to_owned(), "value".to_owned()].into()
+    );
+}
+
+#[test]
+fn rust_question_mark_can_return_from_the_function() {
+    let code = "fn f(a: bool) -> Option<()> {
+    if a {
+        if ready() {
+            if valid() { save()?; }
+        }
+    }
+    Some(())
+}";
+    let block = nested_extract("f.rs", code);
+    assert_eq!(block.line, 3);
+    assert!(block.returns);
+    for local in [
+        "let _ = || { save()?; Some(()) };",
+        "let _ = async { save()?; Some(()) };",
+        "let _: Option<()> = try { save()?; };",
+    ] {
+        let nested = nested_extract("f.rs", &code.replace("save()?;", local));
+        assert!(!nested.returns, "{local}");
+    }
+}
+
 #[test]
 fn carries_an_update_to_the_next_iteration() {
     let block = review_nested(
