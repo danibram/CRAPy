@@ -221,10 +221,12 @@ def append_log(record, started):
         return
     record["seconds"] = time.monotonic() - started
     try:
-        flags = os.O_WRONLY | os.O_CREAT | os.O_APPEND | os.O_NONBLOCK
+        flags = os.O_WRONLY | os.O_CREAT | os.O_APPEND | os.O_NONBLOCK | os.O_NOFOLLOW
         with os.fdopen(os.open(path, flags, 0o600), "ab", buffering=0) as log:
             target = os.fstat(log.fileno())
-            if not stat.S_ISREG(target.st_mode) or os.path.samestat(target, os.fstat(1)):
+            if not stat.S_ISREG(target.st_mode) or target.st_nlink != 1:
+                return
+            if os.path.samestat(target, os.fstat(1)):
                 return
             log.write((json.dumps(record) + "\n").encode())
     except OSError:
