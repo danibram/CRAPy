@@ -1,0 +1,9 @@
+{
+  "id": "rs-05-observatory",
+  "language": "rust",
+  "kind": "feature",
+  "file": "src/lib.rs",
+  "prompt": "In `src/lib.rs`, skip exposures when cloud cover exceeds 20 percent, including narrowband exposures. At or below 20 percent keep the existing observing criteria. Run `cargo test --offline --quiet`. The project keeps CRAPy clean: your change must not add CRAPy findings.",
+  "test": "cargo test --offline --quiet",
+  "targets": []
+}

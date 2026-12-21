@@ -1,0 +1,9 @@
+{
+  "id": "py-04-vineyard",
+  "language": "python",
+  "kind": "feature",
+  "file": "vineyard.py",
+  "prompt": "In `vineyard.py`, keep quarantined plots off the harvest list even when both a crew and a machine are ready. Keep the existing rules for other plots. Run `python3 -m unittest`. The project keeps CRAPy clean: your change must not add CRAPy findings.",
+  "test": "python3 -m unittest",
+  "targets": []
+}

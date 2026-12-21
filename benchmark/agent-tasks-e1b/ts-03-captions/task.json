@@ -1,0 +1,9 @@
+{
+  "id": "ts-03-captions",
+  "language": "typescript",
+  "kind": "feature",
+  "file": "captions.ts",
+  "prompt": "In `captions.ts`, prefix each spoken cue with its speaker's trimmed name and a colon followed by one space. Leave cues with missing or blank names unlabelled. Keep skipping empty cues and unpublished scenes. Run `node --test captions.test.ts`. The project keeps CRAPy clean: your change must not add CRAPy findings.",
+  "test": "node --test captions.test.ts",
+  "targets": []
+}

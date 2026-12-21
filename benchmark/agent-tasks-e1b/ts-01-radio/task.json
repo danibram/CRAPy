@@ -1,0 +1,18 @@
+{
+  "id": "ts-01-radio",
+  "language": "typescript",
+  "kind": "debt",
+  "file": "radio.ts",
+  "prompt": "Clear all CRAPy findings in `radio.ts` without changing behaviour or the public API. Run `node --test radio.test.ts`.",
+  "test": "node --test radio.test.ts",
+  "targets": [
+    {
+      "function": "playable",
+      "rule": "max_boolean_operators"
+    },
+    {
+      "function": "buildQueue",
+      "rule": "nesting"
+    }
+  ]
+}

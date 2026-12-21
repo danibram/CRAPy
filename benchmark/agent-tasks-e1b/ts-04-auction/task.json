@@ -1,0 +1,9 @@
+{
+  "id": "ts-04-auction",
+  "language": "typescript",
+  "kind": "feature",
+  "file": "auction.ts",
+  "prompt": "In `auction.ts`, reject bids from the current leader, even if they raise the price. Lots without a leader should still accept a first bid under the existing rules. Run `node --test auction.test.ts`. The project keeps CRAPy clean: your change must not add CRAPy findings.",
+  "test": "node --test auction.test.ts",
+  "targets": []
+}
