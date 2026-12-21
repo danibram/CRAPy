@@ -63,6 +63,8 @@ for entry in (case.base, case.trivial, case.genuine):
 PY
 ```
 
+The [E2 study](../research/fragmentation.md) compares the frozen candidate with v2 task loss and worst health. From the CRAPy root, run `python3 benchmark/fragmentation_score.py` to regenerate the [measurements](../research/fragmentation.json) with the release CLI. Run `python3 -m unittest discover -s benchmark -p 'test_fragmentation*.py'` to check the oracles and replay the recorded decision without rewriting the file.
+
 ## Agent studies
 
 E1 and E1b use [the original limits](../examples/strict.toml) for task checks, the edit hook, the CLI skill and scoring. The tasks depend on specific findings. For example, [the rentals task](agent-tasks/py-02-rentals/task.json) asks the agent to fix a `parameters` finding in `_stay_total`. With the current defaults, CRAPy returns `continue` for the untouched file and lets some naive E1b feature implementations pass the ratchet.

@@ -1,0 +1,538 @@
+{
+  "triples": [
+    {
+      "name": "parking",
+      "base": {
+        "entry": "parking",
+        "functions": {
+          "parking": {
+            "cognitive": 12,
+            "parameters": 4
+          }
+        },
+        "candidate": 7.2,
+        "v2_task_loss": 35.013931,
+        "v2_worst_health": 64.986069
+      },
+      "trivial": {
+        "entry": "parking",
+        "functions": {
+          "parking": {
+            "cognitive": 12,
+            "parameters": 4
+          },
+          "check_hours": {
+            "cognitive": 0,
+            "parameters": 1
+          }
+        },
+        "candidate": 8.2,
+        "v2_task_loss": 40.809857,
+        "v2_worst_health": 64.986069
+      },
+      "genuine": {
+        "entry": "parking",
+        "functions": {
+          "parking": {
+            "cognitive": 6,
+            "parameters": 4
+          },
+          "metered_charge": {
+            "cognitive": 6,
+            "parameters": 2
+          }
+        },
+        "candidate": 4.6,
+        "v2_task_loss": 61.272731,
+        "v2_worst_health": 67.866596
+      }
+    },
+    {
+      "name": "access",
+      "base": {
+        "entry": "access",
+        "functions": {
+          "access": {
+            "cognitive": 14,
+            "parameters": 4
+          }
+        },
+        "candidate": 9.8,
+        "v2_task_loss": 39.391706,
+        "v2_worst_health": 60.608294
+      },
+      "trivial": {
+        "entry": "access",
+        "functions": {
+          "access": {
+            "cognitive": 0,
+            "parameters": 4
+          },
+          "dispatch": {
+            "cognitive": 0,
+            "parameters": 4
+          },
+          "handle": {
+            "cognitive": 14,
+            "parameters": 4
+          }
+        },
+        "candidate": 15.8,
+        "v2_task_loss": 64.391706,
+        "v2_worst_health": 60.608294
+      },
+      "genuine": {
+        "entry": "access",
+        "functions": {
+          "access": {
+            "cognitive": 8,
+            "parameters": 4
+          },
+          "role_grant": {
+            "cognitive": 6,
+            "parameters": 2
+          }
+        },
+        "candidate": 6.0,
+        "v2_task_loss": 65.791515,
+        "v2_worst_health": 67.07344
+      }
+    },
+    {
+      "name": "validate_codes",
+      "base": {
+        "entry": "validate_codes",
+        "functions": {
+          "validate_codes": {
+            "cognitive": 12,
+            "parameters": 1
+          }
+        },
+        "candidate": 7.2,
+        "v2_task_loss": 35.383496,
+        "v2_worst_health": 64.616504
+      },
+      "trivial": {
+        "entry": "validate_codes",
+        "functions": {
+          "validate_codes": {
+            "cognitive": 12,
+            "parameters": 1
+          },
+          "check_code": {
+            "cognitive": 0,
+            "parameters": 1
+          }
+        },
+        "candidate": 8.2,
+        "v2_task_loss": 41.179422,
+        "v2_worst_health": 64.616504
+      },
+      "genuine": {
+        "entry": "validate_codes",
+        "functions": {
+          "validate_codes": {
+            "cognitive": 6,
+            "parameters": 1
+          },
+          "code_error": {
+            "cognitive": 5,
+            "parameters": 1
+          }
+        },
+        "candidate": 4.05,
+        "v2_task_loss": 58.005394,
+        "v2_worst_health": 69.758642
+      }
+    },
+    {
+      "name": "appointment",
+      "base": {
+        "entry": "appointment",
+        "functions": {
+          "appointment": {
+            "cognitive": 15,
+            "parameters": 4
+          }
+        },
+        "candidate": 11.25,
+        "v2_task_loss": 36.650137,
+        "v2_worst_health": 63.349863
+      },
+      "trivial": {
+        "entry": "appointment",
+        "functions": {
+          "appointment": {
+            "cognitive": 0,
+            "parameters": 4
+          },
+          "dispatch": {
+            "cognitive": 0,
+            "parameters": 4
+          },
+          "handle": {
+            "cognitive": 15,
+            "parameters": 4
+          }
+        },
+        "candidate": 17.25,
+        "v2_task_loss": 61.650137,
+        "v2_worst_health": 63.349863
+      },
+      "genuine": {
+        "entry": "appointment",
+        "functions": {
+          "appointment": {
+            "cognitive": 10,
+            "parameters": 4
+          },
+          "interval_free": {
+            "cognitive": 3,
+            "parameters": 3
+          }
+        },
+        "candidate": 7.45,
+        "v2_task_loss": 62.027724,
+        "v2_worst_health": 65.874825
+      }
+    },
+    {
+      "name": "checkout",
+      "base": {
+        "entry": "checkout",
+        "functions": {
+          "checkout": {
+            "cognitive": 13,
+            "parameters": 4
+          }
+        },
+        "candidate": 8.45,
+        "v2_task_loss": 38.934203,
+        "v2_worst_health": 61.065797
+      },
+      "trivial": {
+        "entry": "checkout",
+        "functions": {
+          "checkout": {
+            "cognitive": 2,
+            "parameters": 4
+          },
+          "finish": {
+            "cognitive": 11,
+            "parameters": 5
+          }
+        },
+        "candidate": 10.25,
+        "v2_task_loss": 64.899945,
+        "v2_worst_health": 61.508984
+      },
+      "genuine": {
+        "entry": "checkout",
+        "functions": {
+          "checkout": {
+            "cognitive": 7,
+            "parameters": 4
+          },
+          "standard_freight": {
+            "cognitive": 6,
+            "parameters": 3
+          }
+        },
+        "candidate": 6.25,
+        "v2_task_loss": 67.357641,
+        "v2_worst_health": 63.851062
+      }
+    },
+    {
+      "name": "refund",
+      "base": {
+        "entry": "refund",
+        "functions": {
+          "refund": {
+            "cognitive": 12,
+            "parameters": 4
+          }
+        },
+        "candidate": 7.2,
+        "v2_task_loss": 39.232353,
+        "v2_worst_health": 60.767647
+      },
+      "trivial": {
+        "entry": "refund",
+        "functions": {
+          "refund": {
+            "cognitive": 4,
+            "parameters": 4
+          },
+          "finish": {
+            "cognitive": 8,
+            "parameters": 4
+          }
+        },
+        "candidate": 7.0,
+        "v2_task_loss": 66.706891,
+        "v2_worst_health": 62.89384
+      },
+      "genuine": {
+        "entry": "refund",
+        "functions": {
+          "refund": {
+            "cognitive": 5,
+            "parameters": 4
+          },
+          "refund_rate": {
+            "cognitive": 7,
+            "parameters": 2
+          }
+        },
+        "candidate": 4.7,
+        "v2_task_loss": 66.890673,
+        "v2_worst_health": 64.946074
+      }
+    },
+    {
+      "name": "import_row",
+      "base": {
+        "entry": "import_row",
+        "functions": {
+          "import_row": {
+            "cognitive": 12,
+            "parameters": 2
+          }
+        },
+        "candidate": 7.2,
+        "v2_task_loss": 37.334038,
+        "v2_worst_health": 62.665962
+      },
+      "trivial": {
+        "entry": "import_row",
+        "functions": {
+          "import_row": {
+            "cognitive": 12,
+            "parameters": 2
+          },
+          "branch_0": {
+            "cognitive": 0,
+            "parameters": 0
+          },
+          "branch_1": {
+            "cognitive": 0,
+            "parameters": 0
+          },
+          "branch_2": {
+            "cognitive": 0,
+            "parameters": 0
+          },
+          "branch_3": {
+            "cognitive": 0,
+            "parameters": 0
+          },
+          "branch_4": {
+            "cognitive": 0,
+            "parameters": 0
+          },
+          "branch_5": {
+            "cognitive": 0,
+            "parameters": 0
+          },
+          "branch_6": {
+            "cognitive": 0,
+            "parameters": 0
+          },
+          "branch_7": {
+            "cognitive": 0,
+            "parameters": 0
+          }
+        },
+        "candidate": 15.2,
+        "v2_task_loss": 37.334038,
+        "v2_worst_health": 62.665962
+      },
+      "genuine": {
+        "entry": "import_row",
+        "functions": {
+          "import_row": {
+            "cognitive": 0,
+            "parameters": 2
+          },
+          "order_status": {
+            "cognitive": 12,
+            "parameters": 2
+          }
+        },
+        "candidate": 8.2,
+        "v2_task_loss": 48.958212,
+        "v2_worst_health": 62.729897
+      }
+    },
+    {
+      "name": "count_alerts",
+      "base": {
+        "entry": "count_alerts",
+        "functions": {
+          "count_alerts": {
+            "cognitive": 12,
+            "parameters": 1
+          }
+        },
+        "candidate": 7.2,
+        "v2_task_loss": 31.387455,
+        "v2_worst_health": 68.612545
+      },
+      "trivial": {
+        "entry": "count_alerts",
+        "functions": {
+          "count_alerts": {
+            "cognitive": 12,
+            "parameters": 1
+          },
+          "branch_0": {
+            "cognitive": 0,
+            "parameters": 0
+          },
+          "branch_1": {
+            "cognitive": 0,
+            "parameters": 0
+          },
+          "branch_2": {
+            "cognitive": 0,
+            "parameters": 0
+          }
+        },
+        "candidate": 10.2,
+        "v2_task_loss": 31.387455,
+        "v2_worst_health": 68.612545
+      },
+      "genuine": {
+        "entry": "count_alerts",
+        "functions": {
+          "count_alerts": {
+            "cognitive": 8,
+            "parameters": 1
+          },
+          "severity": {
+            "cognitive": 3,
+            "parameters": 1
+          }
+        },
+        "candidate": 4.65,
+        "v2_task_loss": 52.264673,
+        "v2_worst_health": 70.478518
+      }
+    },
+    {
+      "name": "response_hours",
+      "base": {
+        "entry": "response_hours",
+        "functions": {
+          "response_hours": {
+            "cognitive": 15,
+            "parameters": 4
+          }
+        },
+        "candidate": 11.25,
+        "v2_task_loss": 39.324666,
+        "v2_worst_health": 60.675334
+      },
+      "trivial": {
+        "entry": "response_hours",
+        "functions": {
+          "response_hours": {
+            "cognitive": 15,
+            "parameters": 4
+          },
+          "select": {
+            "cognitive": 1,
+            "parameters": 1
+          }
+        },
+        "candidate": 12.3,
+        "v2_task_loss": 54.912961,
+        "v2_worst_health": 60.675334
+      },
+      "genuine": {
+        "entry": "response_hours",
+        "functions": {
+          "response_hours": {
+            "cognitive": 5,
+            "parameters": 4
+          },
+          "service_window": {
+            "cognitive": 10,
+            "parameters": 2
+          }
+        },
+        "candidate": 7.25,
+        "v2_task_loss": 66.738764,
+        "v2_worst_health": 65.020377
+      }
+    },
+    {
+      "name": "baggage",
+      "base": {
+        "entry": "baggage",
+        "functions": {
+          "baggage": {
+            "cognitive": 15,
+            "parameters": 4
+          }
+        },
+        "candidate": 11.25,
+        "v2_task_loss": 36.425778,
+        "v2_worst_health": 63.574222
+      },
+      "trivial": {
+        "entry": "baggage",
+        "functions": {
+          "baggage": {
+            "cognitive": 15,
+            "parameters": 4
+          },
+          "select": {
+            "cognitive": 1,
+            "parameters": 1
+          }
+        },
+        "candidate": 12.3,
+        "v2_task_loss": 52.014074,
+        "v2_worst_health": 63.574222
+      },
+      "genuine": {
+        "entry": "baggage",
+        "functions": {
+          "baggage": {
+            "cognitive": 9,
+            "parameters": 4
+          },
+          "baggage_allowance": {
+            "cognitive": 6,
+            "parameters": 2
+          }
+        },
+        "candidate": 6.85,
+        "v2_task_loss": 63.250035,
+        "v2_worst_health": 66.056645
+      }
+    }
+  ],
+  "results": {
+    "candidate": {
+      "trivial_penalized": 9,
+      "genuine_improved": 9,
+      "genuine_penalized": 1,
+      "passes": true
+    },
+    "v2_task_loss": {
+      "trivial_penalized": 8,
+      "genuine_improved": 0,
+      "genuine_penalized": 10,
+      "passes": false
+    },
+    "v2_worst_health": {
+      "trivial_penalized": 0,
+      "genuine_improved": 10,
+      "genuine_penalized": 0,
+      "passes": false
+    }
+  }
+}
