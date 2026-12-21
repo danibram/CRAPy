@@ -23,11 +23,11 @@ The [E1b follow-up](../../research/e1b.md) omitted rule names and repeated the c
 
 ## E2. Distinguish extraction from fragmentation
 
-Allow four to six hours before promoting any wrapper warning.
+The [E2 candidate](../../research/fragmentation.md) passed on ten Python tasks. It penalized nine trivial splits, rewarded nine genuine extractions and penalized one genuine extraction. The candidate stays outside the binary.
 
-- [ ] Add 8 to 10 paired examples to [benchmark/fixtures.py](../../benchmark/fixtures.py). Give each trivial split and genuine extraction the same behavioral oracle. Include an adapter whose signature is required by a caller.
-- [ ] Follow the [benchmark protocol](../../benchmark/README.md). Run `python3 -m unittest discover -s benchmark -v` and `python3 benchmark/run.py --check` after regenerating the candidate results. Report both worst-function health and total loss. Freeze total loss as the primary comparison so splitting alone cannot win.
-- [ ] Require the candidate to penalize at least 80% of trivial splits and improve at least 80% of genuine refactors. Reject it if it penalizes more than 15% of legitimate extractions. Keep the candidate score offline.
+- [x] Check the base, trivial split and genuine extraction against one oracle per [task](../../benchmark/fragmentation.py). Include the CSV adapter whose caller requires its signature.
+- [x] Follow the [benchmark protocol](../../benchmark/README.md#fragmentation-study). Record [all 30 variants](../../research/fragmentation.json) with v2 task loss as the primary comparison and v2 worst health as the secondary comparison.
+- [x] Apply the frozen rule. Require at least eight penalties for trivial splits, at least eight improvements for genuine extractions and at most one penalty for a genuine extraction.
 
 ## E3. Test whether weak assertions predict surviving mutants
 

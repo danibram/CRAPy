@@ -18,6 +18,7 @@ The CLI and Rust library use Big Code Analysis and default to `crapy-structural-
 
 ## Scoring and structure
 
+- The [E2 fragmentation study](fragmentation.md) tested ten Python tasks. The offline candidate penalized nine trivial splits and rewarded nine genuine extractions. It missed a split in the refund calculation and penalized a required CSV adapter.
 - [Language-specific scoring](../docs/scoring-v3.md#language-specific-references) uses fixed references for JavaScript, TypeScript, Go, Python and Rust. Try `--health-model v3-language` on a mixed tree. The [holdout study](language-profiles.md) compares 38,539 functions across 15 projects.
 - [External validation](external-validation.md) compares all three continuous models with human responses in those five languages. The evidence varies by task. Only six Go samples and three TypeScript pairs qualified.
 - [Weights by review question](objectives.md) compares seven human judgments on held-out projects. Try the [Java file estimates](../docs/scoring-v3.md#java-file-estimates) to inspect maintenance difficulty, perceived difficulty and the case for splitting a class.
