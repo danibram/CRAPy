@@ -28,6 +28,7 @@ fn cargo_subcommand_matches_the_cli_outside_a_rust_project() {
         (vec!["crapy", "--functions"], 0),
         (vec!["crapy", "--config", "limits.toml", "--json"], 1),
         (vec!["missing", "--json"], 2),
+        (vec!["crapy", "--ratchet", "--json"], 2),
     ] {
         let direct = Command::new(env!("CARGO_BIN_EXE_crapy"))
             .current_dir(root.path())

@@ -1241,3 +1241,83 @@ fn cr006_diff_invalid_base_never_contacts_a_remote() {
         assert!(!calls.contains(word), "network git call {word}: {calls}");
     }
 }
+
+fn cr007_cost(params: usize) -> String {
+    let names = ["a", "b", "c", "d", "e", "f"];
+    let list: Vec<String> = names[..params]
+        .iter()
+        .map(|n| format!("{n}: number"))
+        .collect();
+    format!(
+        "export function cost({}) {{\n  return {};\n}}\n",
+        list.join(", "),
+        names[..params].join(" + ")
+    )
+}
+
+fn cr007_repo() -> tempfile::TempDir {
+    let repo = tempdir().unwrap();
+    let root = repo.path();
+    cr006_git(root, &["init", "--template="]);
+    let shipping = Path::new(env!("CARGO_MANIFEST_DIR")).join("examples/review/shipping.ts");
+    fs::copy(&shipping, root.join("shipping.ts")).unwrap();
+    fs::write(root.join("cost.ts"), cr007_cost(5)).unwrap();
+    cr006_git(root, &["add", "."]);
+    cr006_git(root, &["commit", "-m", "base"]);
+    repo
+}
+
+fn cr007_exits(root: &Path, ratchet_exit: i32) -> [Value; 3] {
+    [
+        run(root, &["."], 1),
+        run(root, &[".", "--diff"], 1),
+        run(root, &[".", "--diff=HEAD", "--ratchet"], ratchet_exit),
+    ]
+}
+
+#[test]
+fn cr007_ratchet_exits_one_for_a_new_breach_and_zero_after_the_revert() {
+    let repo = cr007_repo();
+    let root = repo.path();
+    fs::write(root.join("cost.ts"), cr007_cost(6)).unwrap();
+    let [plain, diff, ratchet] = cr007_exits(root, 1);
+    assert!(plain.get("mode").is_none());
+    assert_eq!(diff["mode"], "diff");
+    assert_eq!(ratchet["mode"], "ratchet");
+    assert_eq!(ratchet["verdict"], "review");
+    assert_eq!(ratchet["candidate"]["verdict"], "review");
+    fs::write(root.join("cost.ts"), cr007_cost(5)).unwrap();
+    let [_, diff, ratchet] = cr007_exits(root, 0);
+    assert_eq!(diff["verdict"], "review");
+    assert_eq!(ratchet["verdict"], "continue");
+    assert_eq!(ratchet["candidate"]["verdict"], "review");
+    assert_eq!(ratchet["comparison"]["verdict"], "continue");
+}
+
+#[test]
+fn cr007_ratchet_without_diff_is_a_usage_error() {
+    let repo = cr007_repo();
+    let output = Command::new(env!("CARGO_BIN_EXE_crapy"))
+        .current_dir(repo.path())
+        .args([".", "--ratchet", "--json"])
+        .output()
+        .unwrap();
+    assert_eq!(output.status.code(), Some(2));
+    assert!(String::from_utf8_lossy(&output.stderr).contains("--diff"));
+}
+
+#[test]
+fn cr007_ratchet_with_incomplete_inputs_is_unverified() {
+    let repo = cr007_repo();
+    let root = repo.path();
+    run(root, &[".", "--diff=no-such-ref", "--ratchet"], 2);
+    fs::write(root.join("broken.ts"), "export function (((\n").unwrap();
+    let broken = run(root, &[".", "--diff", "--ratchet"], 2);
+    assert_eq!(broken["mode"], "ratchet");
+    let plain = Command::new(env!("CARGO_BIN_EXE_crapy"))
+        .current_dir(tempdir().unwrap().path())
+        .args([".", "--diff", "--ratchet"])
+        .output()
+        .unwrap();
+    assert_eq!(plain.status.code(), Some(2));
+}

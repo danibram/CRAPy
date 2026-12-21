@@ -40,9 +40,12 @@ struct Cli {
     #[arg(long)]
     context: bool,
     /// Compare the working tree with HEAD, or with `--diff=<ref>`, without changing the checkout.
-    /// Informational: the exit code follows the candidate scan.
+    /// The exit code follows the candidate scan unless `--ratchet` is also given.
     #[arg(long, value_name = "REF", num_args = 0..=1, require_equals = true, default_missing_value = "HEAD")]
     diff: Option<String>,
+    /// With `--diff`, exit 1 only when the edit makes a limit worse; unchanged debt continues.
+    #[arg(long, requires = "diff")]
+    ratchet: bool,
 }
 
 fn print_terms(terms: &[Contribution], sign: char, digits: usize) {
@@ -285,8 +288,10 @@ fn run_diff(cli: &Cli, reference: &str) -> Result<(serde_json::Value, u8), Strin
         })
         .collect();
     let errors: Vec<String> = change.errors.iter().map(|e| format!("{e:?}")).collect();
-    let verdict = if change.verdict == "unverified" {
+    let verdict = if change.verdict == "unverified" || candidate.verdict == "unverified" {
         "unverified"
+    } else if cli.ratchet {
+        change.verdict
     } else {
         candidate.verdict
     };
@@ -296,7 +301,7 @@ fn run_diff(cli: &Cli, reference: &str) -> Result<(serde_json::Value, u8), Strin
         _ => 2,
     };
     let envelope = serde_json::json!({
-        "mode": "diff",
+        "mode": if cli.ratchet { "ratchet" } else { "diff" },
         "verdict": verdict,
         "errors": errors,
         "candidate": serde_json::to_value(&candidate).map_err(|e| e.to_string())?,
