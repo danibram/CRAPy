@@ -17,7 +17,7 @@ The [collector](../src/experimental/mod.rs) uses the existing syntax tree and fu
 | JSON field | Definition |
 | --- | --- |
 | `cognitive_density` | Native cognitive complexity divided by measured body lines. Null when there are no such lines. |
-| `nesting_area` | Sum of control depths over nonempty leaf tokens. A token two levels deep adds two. This includes tokens in control headers and delimiters. |
+| `nesting_area` | Sum of [control depths](reference.md#metrics-and-scope) over nonempty leaf tokens, including headers and delimiters. A token two levels deep adds two. An `else if` shares the depth of its `if`. |
 | `boolean_operators` | Total recognized short-circuit operator nodes across expressions. The v2 score uses the separate maximum within one expression. |
 | `max_expression_operators` | Largest connected group of arithmetic, comparison, logical, unary, update or conditional operators. Parentheses connect groups without adding operators. Calls and argument lists separate groups. |
 | `simple_statements` | Count of recognized statement nodes for expressions, returns, throws, assignments and declarations. A compound control structure adds no statement of its own. |

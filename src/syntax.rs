@@ -1,9 +1,56 @@
+//! Purpose: Validate syntax trees and measure function bodies.
+//! Invariants: Else-if branches share a depth. Python docstrings retain their tokens and fingerprints.
+//! Verify: cargo test --locked --test measurement
+
 use crate::{FileReport, Function, engine::Index};
 use big_code_analysis::tree_sitter::Node;
 use std::collections::BTreeSet;
 
 pub(crate) fn is_control(n: Node) -> bool {
     n.is_named() && (flow(n.kind()) || matches!(n.kind(), "if" | "while" | "for"))
+}
+
+fn adds_nesting(n: Node) -> bool {
+    match n.kind() {
+        "elsif" => false,
+        "if_statement" | "if_expression" => !continues_if(n),
+        _ => is_control(n),
+    }
+}
+
+fn continues_if(n: Node) -> bool {
+    let Some(parent) = n.parent() else {
+        return false;
+    };
+    match parent.kind() {
+        "if_statement" => parent.child_by_field_name("alternative") == Some(n),
+        // Bash also uses else_clause for a list of statements with its own nested ifs.
+        "else_clause" => is_if_alternative(parent),
+        "if_expression" => previous_kind(n) == Some("else"),
+        "control_structure_body" => previous_kind(parent) == Some("else"),
+        _ => false,
+    }
+}
+
+fn is_if_alternative(clause: Node) -> bool {
+    let Some(owner) = clause.parent() else {
+        return false;
+    };
+    // PHP can have several elseif alternatives before the final else.
+    owner
+        .children_by_field_name("alternative", &mut owner.walk())
+        .last()
+        == Some(clause)
+}
+
+fn previous_kind(mut n: Node) -> Option<&'static str> {
+    while let Some(previous) = n.prev_sibling() {
+        if !comment(previous) {
+            return Some(previous.kind());
+        }
+        n = previous;
+    }
+    None
 }
 
 fn flow(kind: &str) -> bool {
@@ -182,29 +229,62 @@ fn observe_condition(f: &mut Function, n: Node, code: &str, in_group: bool) -> b
     group
 }
 
+fn is_docstring(n: Node, language: &str, code: &str) -> bool {
+    if language != "python" || n.kind() != "expression_statement" || n.child_count() != 1 {
+        return false;
+    }
+    let Some(string) = n.child(0) else {
+        return false;
+    };
+    if string.kind() != "string" || !first_in_definition(n) {
+        return false;
+    }
+    let literal = text(string, code).trim_start_matches(['r', 'R', 'u', 'U']);
+    literal.starts_with(['\'', '"'])
+}
+
+fn first_in_definition(statement: Node) -> bool {
+    let Some(block) = statement.parent() else {
+        return false;
+    };
+    block.kind() == "block"
+        && matches!(
+            block.parent().as_ref().map(Node::kind),
+            Some("function_definition" | "class_definition")
+        )
+        && previous_kind(statement).is_none()
+}
+
+fn record_token(f: &mut Function, n: Node, lines: &mut BTreeSet<usize>, in_docstring: bool) {
+    if n.child_count() == 0 && n.end_byte() > n.start_byte() {
+        f.tokens += 1;
+        if !in_docstring {
+            lines.extend(n.start_position().row..=n.end_position().row);
+        }
+    }
+}
+
 pub fn enrich(f: &mut Function, root: Node, code: &str, nodes: &Index, language: &str) {
     let body = root.child_by_field_name("body").unwrap_or(root);
     let mut probe = crate::experimental::Probe::new(language, root, body, code, nodes);
     let mut targets = BTreeSet::new();
     let mut lines = BTreeSet::new();
-    let mut stack = vec![(body, 0, false)];
-    while let Some((n, depth, in_group)) = stack.pop() {
+    let mut stack = vec![(body, 0, false, false)];
+    while let Some((n, depth, in_group, in_docstring)) = stack.pop() {
         if comment(n) || (n != root && nodes.boundaries.contains(&n.id())) {
             continue;
         }
         let group = observe_condition(f, n, code, in_group);
-        let nesting = depth + usize::from(is_control(n));
+        let nesting = depth + usize::from(adds_nesting(n));
         f.nesting = f.nesting.max(nesting);
         record_call(n, nodes, code, &mut f.calls, &mut targets);
-        if n.child_count() == 0 && n.end_byte() > n.start_byte() {
-            f.tokens += 1;
-            lines.extend(n.start_position().row..=n.end_position().row);
-        }
+        let in_docstring = in_docstring || is_docstring(n, language, code);
+        record_token(f, n, &mut lines, in_docstring);
         if let Some(extra) = &mut probe {
             extra.observe(n, nesting, f.tokens, nodes);
         }
         for i in (0..n.child_count()).rev() {
-            stack.push((n.child(i as u32).unwrap(), nesting, group));
+            stack.push((n.child(i as u32).unwrap(), nesting, group, in_docstring));
         }
     }
     f.fan_out = targets.len();
@@ -274,4 +354,38 @@ pub fn inspect(root: Node, code: &str, file: &mut FileReport) -> Result<(), Stri
         return Err("Syntax tree contains errors".into());
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::{Function, measure_source};
+
+    fn measure(path: &str, source: &str) -> Function {
+        measure_source(path, source).unwrap().functions.remove(0)
+    }
+
+    #[test]
+    fn both_branches_count_as_control_at_the_same_depth() {
+        let f = measure(
+            "f.js",
+            "function f() { if (a && b) {} else if (c || d) {} }",
+        );
+        let metrics = f.experimental.unwrap();
+        assert_eq!(metrics.nesting_area, f.tokens - 2);
+        assert_eq!(metrics.control_kind_entropy_bits, 1.0);
+    }
+
+    #[test]
+    fn bash_else_can_contain_an_independent_if() {
+        let f = measure("f.sh", "f() { if a; then b; else if c; then d; fi; fi; }");
+        assert_eq!(f.nesting, 2);
+    }
+
+    #[test]
+    fn docstrings_keep_tokens_and_code_on_the_same_line() {
+        let plain = measure("f.py", "def f(): return 1\n");
+        let documented = measure("f.py", "def f(): 'doc'; return 1\n");
+        assert_eq!(documented.code_lines, plain.code_lines);
+        assert_eq!(documented.tokens, plain.tokens + 4);
+    }
 }
