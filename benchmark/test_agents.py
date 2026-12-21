@@ -21,6 +21,7 @@ FIELDS = {
     "order", "task", "language", "mode", "position", "agent", "model", "crapy_version", "prompt_sha256",
     "setup_seconds", "elapsed_seconds", "tokens", "usd", "turns", "exit_code", "is_error", "permission_denials",
     "tests_pass", "target_cleared", "new_findings", "missed_edits", "changed_files", "solved", "started_at",
+    "hook_calls", "hook_seconds", "tool_calls",
 }
 TOKENS = {"input", "output", "cache_read", "cache_write"}
 
