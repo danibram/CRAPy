@@ -16,12 +16,11 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 TASKS = ROOT / "benchmark" / "agent-tasks"
-CRAPY = os.environ.get("CRAPY") or str(ROOT / "target" / "debug" / "crapy")
+CRAPY = [os.environ.get("CRAPY") or ROOT / "target/debug/crapy", "--config", ROOT / "examples/strict.toml"]
 LANGUAGES = {"typescript": "node --test", "python": "python3 -m unittest", "rust": "cargo test --offline --quiet"}
 RULES = {"code_lines", "cognitive", "cyclomatic", "identical_branches", "max_boolean_operators", "nesting", "parameters"}
 PREFIX = {"typescript": "ts-", "python": "py-", "rust": "rs-"}
 KEYS = {"id", "language", "file", "function", "rule", "prompt", "test"}
-TARGET = Path(tempfile.gettempdir()) / "crapy-e1-cargo-target"
 
 
 def tasks():
@@ -47,19 +46,20 @@ def checkout(task, overlay=None):
 
 
 def tests_pass(task, repo):
-    env = dict(os.environ, CARGO_TARGET_DIR=str(TARGET))
-    run = subprocess.run(task["test"], shell=True, cwd=repo, env=env, capture_output=True, text=True, timeout=600)
+    with tempfile.TemporaryDirectory() as target:
+        env = dict(os.environ, CARGO_TARGET_DIR=target)
+        run = subprocess.run(task["test"], shell=True, cwd=repo, env=env, capture_output=True, text=True, timeout=600)
     return run.returncode == 0, run.stdout + run.stderr
 
 
 def findings(task, repo):
-    run = subprocess.run([CRAPY, task["file"], "--json"], cwd=repo, capture_output=True, text=True)
+    run = subprocess.run([*CRAPY, task["file"], "--json"], cwd=repo, capture_output=True, text=True)
     report = json.loads(run.stdout)
     return [(f["function"], f["metric"]) for f in report["findings"]], report
 
 
 def functions(repo, path):
-    run = subprocess.run([CRAPY, path, "--json", "--functions"], cwd=repo, capture_output=True, text=True)
+    run = subprocess.run([*CRAPY, path, "--json", "--functions"], cwd=repo, capture_output=True, text=True)
     report = json.loads(run.stdout)
     return {f["name"] for file in report["files"] for f in file.get("functions", [])}
 
@@ -114,7 +114,7 @@ class Solutions(unittest.TestCase):
                 found, _ = findings(task, repo)
                 self.assertNotIn((task["function"], task["rule"]), found)
                 self.assertIn(task["function"], functions(repo, task["file"]), "the target function still exists")
-                ratchet = subprocess.run([CRAPY, ".", "--diff=HEAD", "--ratchet"], cwd=repo, capture_output=True, text=True)
+                ratchet = subprocess.run([*CRAPY, ".", "--diff=HEAD", "--ratchet"], cwd=repo, capture_output=True, text=True)
                 self.assertEqual(ratchet.returncode, 0, ratchet.stdout[-2000:])
 
     def test_the_mutant_clears_the_finding_but_the_tests_catch_it(self):

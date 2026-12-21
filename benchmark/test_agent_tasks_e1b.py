@@ -18,12 +18,11 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 TASKS = ROOT / "benchmark" / "agent-tasks-e1b"
-CRAPY = os.environ.get("CRAPY") or str(ROOT / "target" / "debug" / "crapy")
+CRAPY = [os.environ.get("CRAPY") or ROOT / "target/debug/crapy", "--config", ROOT / "examples/strict.toml"]
 RULES = {"code_lines", "cognitive", "cyclomatic", "identical_branches", "max_boolean_operators", "nesting", "parameters"}
 PREFIX = {"typescript": "ts-", "python": "py-", "rust": "rs-"}
 KEYS = {"id", "language", "kind", "file", "prompt", "test", "targets"}
 CLEAN = "The project keeps CRAPy clean: your change must not add CRAPy findings."
-TARGET = Path(tempfile.gettempdir()) / "crapy-e1b-cargo-target"
 
 
 def tasks(kind=None):
@@ -55,24 +54,25 @@ def checkout(task, overlay=None):
 
 
 def tests_pass(task, repo):
-    env = dict(os.environ, CARGO_TARGET_DIR=str(TARGET))
-    run = subprocess.run(task["test"], shell=True, cwd=repo, env=env, capture_output=True, text=True, timeout=600)
+    with tempfile.TemporaryDirectory() as target:
+        env = dict(os.environ, CARGO_TARGET_DIR=target)
+        run = subprocess.run(task["test"], shell=True, cwd=repo, env=env, capture_output=True, text=True, timeout=600)
     return run.returncode == 0, run.stdout + run.stderr
 
 
 def findings(repo):
     """Every finding in the repository, as (file, function, rule)."""
-    run = subprocess.run([CRAPY, ".", "--json"], cwd=repo, capture_output=True, text=True)
+    run = subprocess.run([*CRAPY, ".", "--json"], cwd=repo, capture_output=True, text=True)
     return sorted((f["file"].removeprefix("./"), f["function"], f["metric"]) for f in json.loads(run.stdout)["findings"])
 
 
 def worsened(repo):
-    run = subprocess.run([CRAPY, ".", "--diff=HEAD", "--ratchet", "--json"], cwd=repo, capture_output=True, text=True)
+    run = subprocess.run([*CRAPY, ".", "--diff=HEAD", "--ratchet", "--json"], cwd=repo, capture_output=True, text=True)
     return run.returncode, [c for c in json.loads(run.stdout)["comparison"]["changes"] if c["worsened"]]
 
 
 def functions(repo, path):
-    run = subprocess.run([CRAPY, path, "--json", "--functions"], cwd=repo, capture_output=True, text=True)
+    run = subprocess.run([*CRAPY, path, "--json", "--functions"], cwd=repo, capture_output=True, text=True)
     return {f["name"] for file in json.loads(run.stdout)["files"] for f in file.get("functions", [])}
 
 

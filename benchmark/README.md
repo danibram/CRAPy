@@ -4,9 +4,10 @@ Can a score distinguish a simpler implementation from an edit that merely improv
 
 ## Reproduce the comparison
 
-Run from the CRAPy root with Python 3.13 or later. The runner uses only the standard library and the release CLI.
+Run from the CRAPy root with Python 3.13 or later. The comparison uses only the standard library and the release CLI. The agent tests also need the debug CLI, Git, Cargo and Node with TypeScript support.
 
 ```sh
+cargo build --locked
 cargo build --release --locked
 python3 -m unittest discover -s benchmark -v
 python3 benchmark/run.py --check
@@ -37,3 +38,11 @@ The JSON sums counts for nesting area, simple statements, duplicated statements,
 - `flatten_loop` reduces nesting area and adds operators. Two measurements point in different directions. An independent reviewer could reasonably prefer either implementation.
 
 Use the pairs to diagnose regressions. Validate future weights on other tasks and independent reviewers before interpreting a higher match count as a better model.
+
+## Agent studies
+
+E1 and E1b use [the original limits](../examples/strict.toml) for task checks, the edit hook, the CLI skill and scoring. The tasks depend on specific findings. For example, [the rentals task](agent-tasks/py-02-rentals/task.json) asks the agent to fix a `parameters` finding in `_stay_total`. With the current defaults, CRAPy returns `continue` for the untouched file and lets some naive E1b feature implementations pass the ratchet.
+
+The [refactoring comparison](run.py) still uses the default policy.
+
+The MCP tools `analyze_path` and `explain_function` cannot accept a policy file. If any pending trial uses MCP, [the runner](agents.py) stops before calling Claude, even when another mode comes first. The offline `--agent fake` runs all three modes without calling MCP and scores each edit with the same strict CLI policy.

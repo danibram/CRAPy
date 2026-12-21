@@ -34,7 +34,8 @@ def repo(text=CLEAN):
 
 
 def comparison(path):
-    run = subprocess.run([CRAPY, ".", "--diff=HEAD", "--ratchet", "--json"], cwd=path, capture_output=True, text=True)
+    command = [CRAPY, "--config", ROOT / "examples/strict.toml", ".", "--diff=HEAD", "--ratchet", "--json"]
+    run = subprocess.run(command, cwd=path, capture_output=True, text=True)
     return run.stdout
 
 

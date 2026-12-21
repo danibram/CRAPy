@@ -32,6 +32,7 @@ HINTS = {
 }
 CODE_SUFFIXES = {".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".py", ".rs", ".go", ".java", ".cs"}
 MAX_FINDINGS = 3
+CONFIG = Path(__file__).resolve().parents[1] / "examples/strict.toml"
 
 
 def number(value):
@@ -235,7 +236,7 @@ def run_crapy(root, record, *args):
     started = time.monotonic()
     try:
         return subprocess.run(
-            [crapy, *args],
+            [crapy, "--config", CONFIG, *args],
             cwd=root,
             capture_output=True,
             timeout=30,

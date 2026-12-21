@@ -5,21 +5,28 @@
     "language": "python",
     "policy": {
       "clone_min_tokens": 40,
-      "code_lines": 60,
-      "cognitive": 15,
-      "cyclomatic": 10,
+      "code_lines": 80,
+      "code_lines_min_cognitive": 6,
+      "cognitive": 20,
+      "cyclomatic": null,
       "exits": null,
       "fan_out": null,
       "identical_branches": 0,
-      "max_boolean_operators": 3,
+      "max_boolean_operators": null,
       "max_crap": null,
       "max_halstead_difficulty": null,
       "max_halstead_volume": null,
       "min_maintainability": null,
       "nesting": 4,
-      "parameters": 5,
+      "parameters": null,
       "review_clones": false,
-      "review_cycles": false
+      "review_cycles": false,
+      "warn": {
+        "cognitive": 15,
+        "cyclomatic": 10,
+        "max_boolean_operators": 3,
+        "parameters": 5
+      }
     },
     "version": "0.2.1"
   },
@@ -535,7 +542,7 @@
           "task_loss": 30.49439,
           "worst_health": 69.50561
         },
-        "verdict": "review"
+        "verdict": "continue"
       },
       "examples": 50,
       "expected": "improve",
