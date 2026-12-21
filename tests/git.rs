@@ -1176,3 +1176,37 @@ fn cr009_unavailable_history_is_null_and_keeps_the_verdict() {
     );
     assert_eq!(hotspots(&broken), pairs(&[("new.ts", 0)]));
 }
+
+#[test]
+fn cr009_follows_first_parent_and_stops_at_the_explicit_base() {
+    let repo = fixture();
+    let root = repo.path();
+    commit_file(root, "a.ts", FIVE);
+    let main = git(root, &["rev-parse", "--abbrev-ref", "HEAD"]);
+    git(root, &["checkout", "-b", "side"]);
+    commit_file(root, "a.ts", &format!("{FIVE}// side 1\n"));
+    commit_file(root, "a.ts", &format!("{FIVE}// side 2\n"));
+    commit_file(root, "side.ts", FIVE);
+    git(root, &["checkout", &main]);
+    commit_file(root, "other.ts", FIVE);
+    git(root, &["merge", "--no-ff", "side", "-m", "merge"]);
+    let base = git(root, &["rev-parse", "HEAD"]);
+    // Commits after the selected base must not count.
+    commit_file(root, "a.ts", &format!("{FIVE}// after 1\n"));
+    commit_file(root, "a.ts", &format!("{FIVE}// after 2\n"));
+    fs::write(root.join("a.ts"), SIX).unwrap();
+    fs::write(root.join("other.ts"), SIX).unwrap();
+    let (json, code) = crapy(root, &[&format!("--diff={base}")]);
+    assert_eq!(code, 1);
+    assert_eq!(json["comparison"]["base"], base.as_str());
+    // First parent from the base: merge, other.ts and the first a.ts commit.
+    assert_eq!(json["churn"]["inspected"], 3);
+    // a.ts: its first commit plus the merge that brings the side work in. Not the
+    // side commits and not the two commits after the base.
+    assert_eq!(hotspots(&json), pairs(&[("a.ts", 2), ("other.ts", 1)]));
+
+    // Negative control: the default base (HEAD) sees the later commits.
+    let (later, _) = crapy(root, &["--diff"]);
+    assert_eq!(later["churn"]["inspected"], 5);
+    assert_eq!(hotspots(&later), pairs(&[("a.ts", 4), ("other.ts", 1)]));
+}
