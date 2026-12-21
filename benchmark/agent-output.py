@@ -90,18 +90,21 @@ def is_code(path):
 def fingerprint(path, root):
     if not path.resolve().is_relative_to(root) or not path.is_file():
         return "absent"
+    digest = hashlib.sha256()
     with path.open("rb") as source:
-        return hashlib.file_digest(source, "sha256").hexdigest()
+        while chunk := source.read(64 * 1024):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def changed_code_files(root):
+    tracked = git(root, "diff", "--name-only", "--no-renames", "-z", "HEAD", "--")
+    untracked = git(root, "ls-files", "--others", "--exclude-standard", "-z")
+    return {name for name in (tracked + untracked).split("\0") if is_code(Path(name))}
 
 
 def code_snapshot(root):
-    tracked = git(root, "diff", "--name-only", "--no-renames", "-z", "HEAD", "--")
-    untracked = git(root, "ls-files", "--others", "--exclude-standard", "-z")
-    return {
-        name: fingerprint(root / name, root)
-        for name in (tracked + untracked).split("\0")
-        if is_code(Path(name))
-    }
+    return {name: fingerprint(root / name, root) for name in changed_code_files(root)}
 
 
 def previous_snapshot(path):
@@ -141,9 +144,12 @@ def update_snapshot(root, session):
 def should_scan(root, event, record):
     try:
         changed, has_diff = update_snapshot(root, event.get("session_id"))
-    except (OSError, ValueError, subprocess.SubprocessError) as error:
-        record["snapshot_error"] = str(error)
-        return True
+    except Exception as error:
+        record["snapshot_error"] = str(error) or type(error).__name__
+        if record["tool"] != "Bash":
+            return True
+        changed = sorted(changed_code_files(root))
+        has_diff = bool(changed)
     if record["tool"] != "Bash":
         return True
     record["changed_files"] = changed
@@ -274,8 +280,8 @@ def hook():
     }
     try:
         post_tool_use(json.load(sys.stdin), record)
-    except (OSError, ValueError, subprocess.SubprocessError) as error:
-        record["reason"] = str(error)
+    except Exception as error:
+        record["reason"] = str(error) or type(error).__name__
     finally:
         append_log(record, started)
 
