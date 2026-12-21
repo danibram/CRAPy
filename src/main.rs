@@ -2,6 +2,7 @@ use clap::Parser;
 use crapy::{
     Contribution, Estimate, Experimental, HealthModel, Policy, Report, analyze_with_coverages,
 };
+use crapy::{Measurement, Scan, compare_changes};
 use std::path::PathBuf;
 use std::process::ExitCode;
 
@@ -38,6 +39,10 @@ struct Cli {
     /// Include advisory cross-file duplicates and JS/TS dependencies
     #[arg(long)]
     context: bool,
+    /// Compare the working tree with HEAD, or with `--diff=<ref>`, without changing the checkout.
+    /// Informational: the exit code follows the candidate scan.
+    #[arg(long, value_name = "REF", num_args = 0..=1, require_equals = true, default_missing_value = "HEAD")]
+    diff: Option<String>,
 }
 
 fn print_terms(terms: &[Contribution], sign: char, digits: usize) {
@@ -227,6 +232,98 @@ fn print_report(report: &Report, details: bool, explain: bool) {
     }
 }
 
+fn measurement(value: Option<Measurement>) -> serde_json::Value {
+    match value {
+        None => serde_json::Value::Null,
+        Some(Measurement::Count(n)) => n.into(),
+        Some(Measurement::Value(v)) => v.into(),
+    }
+}
+
+/// Scans both snapshots and returns the envelope plus its exit code.
+fn run_diff(cli: &Cli, reference: &str) -> Result<(serde_json::Value, u8), String> {
+    let policy = load_policy(cli)?;
+    let snapshots =
+        crapy::git::read_snapshots(&cli.path, Some(reference), std::path::Path::new("."))?;
+    let base =
+        analyze_with_coverages(snapshots.base_path(), policy.clone(), &[], cli.health_model)?;
+    let candidate = analyze_with_coverages(
+        snapshots.candidate_path(),
+        policy,
+        &cli.coverage,
+        cli.health_model,
+    )?;
+    let edits = snapshots.edits();
+    let scan = |revision, report| Scan {
+        revision,
+        scope: ".",
+        report,
+    };
+    let change = compare_changes(
+        scan(snapshots.base_sha(), &base),
+        scan(snapshots.candidate_id(), &candidate),
+        &edits,
+    );
+    let changes: Vec<_> = change
+        .changes
+        .iter()
+        .map(|c| {
+            serde_json::json!({
+                "path": c.location.path,
+                "function": c.location.function.name,
+                "line": c.location.function.line,
+                "end": c.location.function.end,
+                "status": format!("{:?}", c.status).to_lowercase(),
+                "metric": c.metric,
+                "before": measurement(c.before),
+                "after": measurement(c.after),
+                "bound": format!("{:?}", c.bound).to_lowercase(),
+                "limit": measurement(Some(c.limit)),
+                "evidence_line": c.line,
+                "worsened": c.worsened,
+            })
+        })
+        .collect();
+    let errors: Vec<String> = change.errors.iter().map(|e| format!("{e:?}")).collect();
+    let verdict = if change.verdict == "unverified" {
+        "unverified"
+    } else {
+        candidate.verdict
+    };
+    let code = match verdict {
+        "continue" => 0,
+        "review" => 1,
+        _ => 2,
+    };
+    let envelope = serde_json::json!({
+        "mode": "diff",
+        "verdict": verdict,
+        "errors": errors,
+        "candidate": serde_json::to_value(&candidate).map_err(|e| e.to_string())?,
+        "comparison": {
+            "base": change.base_revision,
+            "candidate": change.candidate_revision,
+            "base_verdict": change.base_verdict,
+            "candidate_verdict": change.candidate_verdict,
+            "verdict": change.verdict,
+            "errors": errors,
+            "changes": changes,
+        },
+    });
+    Ok((envelope, code))
+}
+
+fn load_policy(cli: &Cli) -> Result<Policy, String> {
+    match &cli.config {
+        None => Ok(Policy::default()),
+        Some(path) => {
+            let text =
+                std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
+            toml::from_str(&text).map_err(|e| e.to_string())
+        }
+    }
+}
+
 fn run(cli: &Cli) -> Result<Report, String> {
     let policy = match &cli.config {
         None => Policy::default(),
@@ -246,6 +343,51 @@ fn run(cli: &Cli) -> Result<Report, String> {
 
 fn main() -> ExitCode {
     let cli = Cli::parse();
+    if let Some(reference) = &cli.diff {
+        return match run_diff(&cli, reference) {
+            Ok((envelope, code)) => {
+                if cli.json {
+                    println!("{envelope}");
+                } else {
+                    let c = &envelope["comparison"];
+                    println!(
+                        "Diff {} -> {}  candidate {}  comparison {}",
+                        c["base"].as_str().unwrap_or(""),
+                        c["candidate"].as_str().unwrap_or(""),
+                        c["candidate_verdict"].as_str().unwrap_or(""),
+                        c["verdict"].as_str().unwrap_or("")
+                    );
+                    for change in c["changes"].as_array().into_iter().flatten() {
+                        println!(
+                            "  {}:{} {} {} {} -> {} (limit {})",
+                            change["path"].as_str().unwrap_or(""),
+                            change["evidence_line"],
+                            change["function"].as_str().unwrap_or(""),
+                            change["metric"].as_str().unwrap_or(""),
+                            change["before"],
+                            change["after"],
+                            change["limit"]
+                        );
+                    }
+                    for err in envelope["errors"].as_array().into_iter().flatten() {
+                        println!("Unverified  {err}");
+                    }
+                }
+                code.into()
+            }
+            Err(e) => {
+                if cli.json {
+                    println!(
+                        "{}",
+                        serde_json::json!({"mode":"diff","verdict":"unverified","errors":[e]})
+                    );
+                } else {
+                    eprintln!("Unverified  {e}");
+                }
+                2.into()
+            }
+        };
+    }
     match run(&cli) {
         Ok(report) => {
             if cli.json {

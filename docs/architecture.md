@@ -2,6 +2,8 @@
 
 CRAPy tells a caller such as Devflow whether the supplied code meets fixed structural limits. A developer can run the same check on a single file before the first commit. Tests still need to verify the intended behavior.
 
+[ADR-0001](adr/0001-change-review.md) proposes an opt-in comparison between revisions. The [v0.3 plan](plans/v0.3.md) covers the CLI and agent integration. The [1.0 ticket index](plans/tickets.md) lists dependencies and acceptance tests. The sections below describe the current scanner.
+
 ## Runtime boundaries
 
 The Rust library owns the decision. The CLI reads options and renders the result. The normal scan uses the source, one effective policy and any coverage report the caller supplies. It never trains a model or looks up a benchmark.

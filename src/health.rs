@@ -118,49 +118,116 @@ pub(crate) fn score_file(file: &mut FileReport, policy: &Policy, model: HealthMo
     }
 }
 
-type Limit = (&'static str, Option<f64>, &'static str, Option<f64>);
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Bound {
+    Min,
+    Max,
+}
 
-fn exceeds(bound: &str, value: f64, limit: f64) -> bool {
-    match bound {
-        "min" => value < limit,
-        _ => value > limit,
+impl Bound {
+    fn as_str(self) -> &'static str {
+        match self {
+            Self::Min => "min",
+            Self::Max => "max",
+        }
+    }
+
+    fn exceeds<T: PartialOrd>(self, value: T, limit: T) -> bool {
+        match self {
+            Self::Min => value < limit,
+            Self::Max => value > limit,
+        }
+    }
+
+    pub(crate) fn exceeds_measurement(self, value: Measurement, limit: Measurement) -> bool {
+        match (value, limit) {
+            (Measurement::Count(v), Measurement::Count(l)) => self.exceeds(v, l),
+            (Measurement::Value(v), Measurement::Value(l)) => self.exceeds(v, l),
+            _ => unreachable!("a rule uses the same measurement type for its value and limit"),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Measurement {
+    Count(usize),
+    Value(f64),
+}
+
+impl Measurement {
+    fn as_f64(self) -> f64 {
+        match self {
+            Self::Count(n) => n as f64,
+            Self::Value(v) => v,
+        }
+    }
+}
+
+pub(crate) struct Limit {
+    pub metric: &'static str,
+    pub value: Option<Measurement>,
+    pub bound: Bound,
+    pub limit: Option<Measurement>,
+}
+
+impl Limit {
+    fn max_count(metric: &'static str, value: usize, limit: Option<usize>) -> Self {
+        Self {
+            metric,
+            value: Some(Measurement::Count(value)),
+            bound: Bound::Max,
+            limit: limit.map(Measurement::Count),
+        }
+    }
+
+    fn value(metric: &'static str, value: Option<f64>, bound: Bound, limit: Option<u32>) -> Self {
+        Self {
+            metric,
+            value: value.map(Measurement::Value),
+            bound,
+            limit: limit.map(|n| Measurement::Value(f64::from(n))),
+        }
     }
 }
 
 fn optional_limits(f: &Function, p: &Policy) -> [Limit; 6] {
     [
-        (
-            "exits",
-            Some(f.exits as f64),
-            "max",
-            p.exits.map(|n| n as f64),
-        ),
-        (
-            "fan_out",
-            Some(f.fan_out as f64),
-            "max",
-            p.fan_out.map(|n| n as f64),
-        ),
-        (
+        Limit::max_count("exits", f.exits, p.exits),
+        Limit::max_count("fan_out", f.fan_out, p.fan_out),
+        Limit::value(
             "maintainability",
             f.maintainability,
-            "min",
-            p.min_maintainability.map(f64::from),
+            Bound::Min,
+            p.min_maintainability,
         ),
-        (
+        Limit::value(
             "halstead_volume",
             f.halstead_volume,
-            "max",
-            p.max_halstead_volume.map(f64::from),
+            Bound::Max,
+            p.max_halstead_volume,
         ),
-        (
+        Limit::value(
             "halstead_difficulty",
             f.halstead_difficulty,
-            "max",
-            p.max_halstead_difficulty.map(f64::from),
+            Bound::Max,
+            p.max_halstead_difficulty,
         ),
-        ("crap", f.crap, "max", p.max_crap.map(f64::from)),
+        Limit::value("crap", f.crap, Bound::Max, p.max_crap),
     ]
+}
+
+pub(crate) fn review_limits(f: &Function, p: &Policy) -> impl Iterator<Item = Limit> {
+    let optional = optional_limits(f, p).into_iter().map(|mut rule| {
+        rule.value = rule.value.filter(|value| match value {
+            Measurement::Count(_) => true,
+            Measurement::Value(value) => value.is_finite(),
+        });
+        rule
+    });
+    signals(f, p)
+        .into_iter()
+        .map(|s| Limit::max_count(s.metric, s.value, Some(s.limit)))
+        .chain(optional)
 }
 
 pub fn evaluate(
@@ -196,9 +263,17 @@ pub fn evaluate(
             ));
         }
     }
-    for (metric, value, bound, limit) in optional_limits(f, p) {
-        let Some(limit) = limit else { continue };
-        match value {
+    for Limit {
+        metric,
+        value,
+        bound,
+        limit,
+    } in optional_limits(f, p)
+    {
+        let Some(limit) = limit.map(Measurement::as_f64) else {
+            continue;
+        };
+        match value.map(Measurement::as_f64) {
             None => {
                 incomplete = true;
                 errors.push(format!(
@@ -206,8 +281,8 @@ pub fn evaluate(
                     f.line, f.name
                 ));
             }
-            Some(v) if exceeds(bound, v, limit) => {
-                findings.push(finding(metric, v, bound, limit, f.line));
+            Some(v) if bound.exceeds(v, limit) => {
+                findings.push(finding(metric, v, bound.as_str(), limit, f.line));
             }
             _ => {}
         }

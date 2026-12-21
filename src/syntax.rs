@@ -48,10 +48,18 @@ fn text<'a>(n: Node, code: &'a str) -> &'a str {
 }
 
 pub(crate) fn fingerprint(body: Node, code: &str) -> String {
+    fingerprint_tree(body, code, None)
+}
+
+fn fingerprint_tree(root: Node, code: &str, omitted_body: Option<Node>) -> String {
     let mut hash = blake3::Hasher::new();
-    let mut stack = vec![body];
+    let mut stack = vec![root];
     while let Some(n) = stack.pop() {
         if comment(n) {
+            continue;
+        }
+        if Some(n) == omitted_body {
+            hash.update(b"body");
             continue;
         }
         hash.update(&n.kind_id().to_le_bytes());
@@ -202,6 +210,7 @@ pub fn enrich(f: &mut Function, root: Node, code: &str, nodes: &Index, language:
     f.fan_out = targets.len();
     f.code_lines = lines.len();
     f.fingerprint = Some(fingerprint(body, code));
+    f.signature_fingerprint = Some(fingerprint_tree(root, code, Some(body)));
     f.experimental = probe.map(|extra| extra.finish(f.cognitive, f.code_lines));
 }
 

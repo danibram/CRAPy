@@ -34,6 +34,12 @@ The path defaults to the current directory. Use `--explain` to see which measure
 
 Errors take precedence over findings. A passing result says nothing about whether the implementation meets its requirements. A function that always returns the wrong constant can pass.
 
+## Compare with a base revision
+
+`--diff` compares the working tree with `HEAD`. `--diff=<ref>` uses an explicit base. Run it from a Git working tree root. CRAPy reads the base from the object database and never fetches or modifies the checkout or index. With `--json` the output is an envelope with `mode`, `verdict`, `errors`, `candidate` (the full report) and `comparison` (base and candidate verdicts, errors and metric changes). Plain `--json` is unchanged.
+
+The mode is informational. The exit code follows the candidate verdict, so unchanged debt still returns 1. An unverified comparison, an unknown ref or a non-Git path returns 2.
+
 ## Configure a decision
 
 Pass `--config` with a partial TOML file. [The example policy](../examples/policy.toml) lists the defaults and optional limits. CRAPy rejects unknown keys. It accepts values equal to a limit. One function beyond a limit triggers review even if the project average is low.

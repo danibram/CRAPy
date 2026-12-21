@@ -1,12 +1,23 @@
 mod cohesion;
+mod compare;
+pub use compare::{
+    ChangeReport, ChangeStatus, ComparisonError, MetricChange, PathEdit, Scan, compare_changes,
+};
+pub use compare::{ChangedHunk, LineChange, TouchedFunctions, touched_functions};
+pub use compare::{
+    ComparisonSide, FunctionComparison, MissingMeasurement, RuleWorsening, compare_function,
+};
+pub use compare::{FunctionLocation, FunctionMatch, match_functions};
 mod coverage;
 mod dimensions;
 pub use dimensions::Dimension;
 mod engine;
 mod experimental;
 pub use experimental::Experimental;
+pub mod git;
 mod graph;
 mod health;
+pub use health::{Bound, Measurement};
 mod scoring;
 mod syntax;
 pub use scoring::{Contribution, Estimate, HealthModel};
@@ -19,7 +30,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
-#[derive(Debug, Clone, Deserialize, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct LengthWarning {
     pub code_lines: usize,
@@ -31,7 +42,7 @@ pub struct LengthWarning {
     pub min_nesting: Option<usize>,
 }
 
-#[derive(Debug, Clone, Deserialize, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Policy {
     pub cyclomatic: usize,
@@ -81,6 +92,21 @@ impl Default for Policy {
     }
 }
 
+impl Policy {
+    fn validate(&self) -> Result<(), String> {
+        if self.review_clones || self.review_cycles {
+            return Err("Project-wide clone and cycle checks are advisory. Remove review_clones and review_cycles from the policy.".into());
+        }
+        if self.clone_min_tokens == 0 || self.min_maintainability.is_some_and(|v| v > 100) {
+            return Err(
+                "clone_min_tokens must be positive and min_maintainability cannot exceed 100"
+                    .into(),
+            );
+        }
+        health::validate_warnings(self)
+    }
+}
+
 #[derive(Default, Debug, Serialize)]
 pub struct Function {
     pub verdict: &'static str,
@@ -123,6 +149,26 @@ pub struct Function {
     pub crap: Option<f64>,
     #[serde(skip)]
     fingerprint: Option<String>,
+    #[serde(skip)]
+    signature_fingerprint: Option<String>,
+    #[serde(skip)]
+    span_columns: Option<(usize, usize)>,
+    #[serde(skip)]
+    scope_evidence: ScopeEvidence,
+    #[serde(skip)]
+    ambiguous_owner: bool,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+struct ScopeEvidence {
+    parts: Vec<ScopePart>,
+    complete: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+enum ScopePart {
+    Function(String),
+    Container(&'static str, String),
 }
 
 fn serialize_health<S: serde::Serializer>(value: &f64, serializer: S) -> Result<S::Ok, S::Error> {
@@ -134,6 +180,12 @@ fn serialize_health<S: serde::Serializer>(value: &f64, serializer: S) -> Result<
 }
 
 impl Function {
+    fn lexical_scope(&self) -> Option<&[ScopePart]> {
+        self.scope_evidence
+            .complete
+            .then_some(&self.scope_evidence.parts)
+    }
+
     pub fn body_fingerprint(&self) -> Option<&str> {
         self.fingerprint.as_deref()
     }
@@ -347,9 +399,9 @@ fn evaluate(report: &mut Report, model: HealthModel) {
     report.verdict = health::verdict(!report.errors.is_empty(), !report.findings.is_empty());
 }
 
-fn discover(root: &Path, errors: &mut Vec<String>) -> Vec<PathBuf> {
-    let mut paths = Vec::new();
-    let walker = WalkBuilder::new(root)
+fn discovery_walker(root: &Path) -> WalkBuilder {
+    let mut walker = WalkBuilder::new(root);
+    walker
         .require_git(false)
         .git_global(false)
         .git_exclude(false)
@@ -368,9 +420,13 @@ fn discover(root: &Path, errors: &mut Vec<String>) -> Vec<PathBuf> {
                             | "__pycache__"
                     )
                 )
-        })
-        .build();
-    for entry in walker {
+        });
+    walker
+}
+
+fn discover(root: &Path, errors: &mut Vec<String>) -> Vec<PathBuf> {
+    let mut paths = Vec::new();
+    for entry in discovery_walker(root).build() {
         match entry {
             Err(e) => errors.push(e.to_string()),
             Ok(e) if e.file_type().is_some_and(|t| t.is_file()) && engine::supported(e.path()) => {
@@ -444,15 +500,7 @@ pub fn analyze_with_coverages(
     coverage_paths: &[PathBuf],
     model: HealthModel,
 ) -> Result<Report, String> {
-    if policy.review_clones || policy.review_cycles {
-        return Err("Project-wide clone and cycle checks are advisory. Remove review_clones and review_cycles from the policy.".into());
-    }
-    if policy.clone_min_tokens == 0 || policy.min_maintainability.is_some_and(|v| v > 100) {
-        return Err(
-            "clone_min_tokens must be positive and min_maintainability cannot exceed 100".into(),
-        );
-    }
-    health::validate_warnings(&policy)?;
+    policy.validate()?;
     let mut errors = Vec::new();
     let paths = discover(root, &mut errors);
     let mut coverage = CoverageReports::read(coverage_paths, &paths)?;

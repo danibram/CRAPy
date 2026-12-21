@@ -1,0 +1,970 @@
+use crapy::git::read_snapshots;
+use crapy::{Measurement, Policy, Scan, analyze, compare_changes};
+use std::fs;
+use std::path::Path;
+use std::process::Command;
+
+fn git(root: &Path, args: &[&str]) -> String {
+    let output = Command::new("git")
+        .current_dir(root)
+        .env_clear()
+        .env("PATH", std::env::var_os("PATH").unwrap())
+        .env("GIT_CONFIG_NOSYSTEM", "1")
+        .env("GIT_CONFIG_GLOBAL", "/dev/null")
+        .args(["-c", "core.hooksPath=/dev/null", "-c", "user.name=Fixture"])
+        .args(["-c", "user.email=fixture@example.invalid"])
+        .args(args)
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{:?}", output);
+    String::from_utf8(output.stdout).unwrap().trim().into()
+}
+
+fn fixture() -> tempfile::TempDir {
+    let repo = tempfile::tempdir().unwrap();
+    git(repo.path(), &["init", "--template="]);
+    repo
+}
+
+fn tree_bytes(root: &Path) -> Vec<(std::path::PathBuf, Vec<u8>)> {
+    let mut files = Vec::new();
+    for entry in fs::read_dir(root).unwrap() {
+        let entry = entry.unwrap();
+        if entry.file_type().unwrap().is_dir() {
+            files.extend(tree_bytes(&entry.path()));
+        } else if entry.file_type().unwrap().is_symlink() {
+            files.push((
+                entry.path(),
+                fs::read_link(entry.path())
+                    .unwrap()
+                    .as_os_str()
+                    .as_encoded_bytes()
+                    .to_vec(),
+            ));
+        } else if entry.file_type().unwrap().is_file() {
+            files.push((entry.path(), fs::read(entry.path()).unwrap()));
+        }
+    }
+    files.sort();
+    files
+}
+
+#[test]
+fn cr005_dirty_subdirectory_compares_immutable_base() {
+    let repo = fixture();
+    let root = repo.path();
+    let src = root.join("src");
+    fs::create_dir(&src).unwrap();
+    let cost = src.join("my cost.ts");
+    let five = "function cost(a,b,c,d,e) {\n  const unused = 1;\n  return a;\n}\n";
+    let six = "function cost(a,b,c,d,e,f) {\n  return a;\n}\n";
+    fs::write(&cost, five).unwrap();
+    fs::write(src.join("move.ts"), "function move() { return 1; }\n").unwrap();
+    fs::write(
+        src.join("deleted.ts"),
+        "function deleted(x) { return x * 2 + 5; }\n",
+    )
+    .unwrap();
+    fs::write(src.join(".gitignore"), "ignored.ts\n").unwrap();
+    fs::write(
+        src.join("later ignored.ts"),
+        "function hidden(x) { if (x) return 7; return 3; }\n",
+    )
+    .unwrap();
+    git(root, &["add", "."]);
+    git(root, &["commit", "-m", "base"]);
+    let old = git(root, &["rev-parse", "HEAD"]);
+    fs::write(root.join("outside.ts"), "function outside() {}").unwrap();
+    git(root, &["add", "."]);
+    git(root, &["commit", "-m", "outside selection"]);
+    fs::write(&cost, five.replace("return a", "return b")).unwrap();
+    fs::write(src.join("staged.ts"), "function staged() {}\n").unwrap();
+    git(root, &["add", "src/my cost.ts", "src/staged.ts"]);
+    fs::write(&cost, six).unwrap();
+    fs::remove_file(src.join("deleted.ts")).unwrap();
+    fs::rename(src.join("move.ts"), src.join("new name.ts")).unwrap();
+    fs::write(src.join("fresh.ts"), "function fresh() {}\n").unwrap();
+    fs::write(src.join("ignored.ts"), "function ignored() {}").unwrap();
+
+    fs::write(src.join(".gitignore"), "ignored.ts\nlater ignored.ts\n").unwrap();
+    #[cfg(unix)]
+    std::os::unix::fs::symlink("../outside.ts", src.join("alias.ts")).unwrap();
+    let before = tree_bytes(root);
+    let snapshots = read_snapshots(root, Some(&old), Path::new("src")).unwrap();
+    assert_eq!(snapshots.base_sha(), old);
+    assert_eq!(
+        fs::read(snapshots.base_path().join("my cost.ts")).unwrap(),
+        five.as_bytes()
+    );
+    assert_eq!(
+        fs::read(snapshots.candidate_path().join("my cost.ts")).unwrap(),
+        six.as_bytes()
+    );
+    assert!(!snapshots.candidate_path().join("ignored.ts").exists());
+    assert!(
+        snapshots
+            .candidate_exclusions()
+            .contains(&"ignored.ts".into())
+    );
+    assert!(snapshots.base_path().join("later ignored.ts").is_file());
+    assert!(!snapshots.candidate_path().join("later ignored.ts").exists());
+    assert!(!snapshots.candidate_path().join("alias.ts").exists());
+    let edits = snapshots.edits();
+    assert!(
+        edits
+            .iter()
+            .any(|e| e.old_path == Some("move.ts") && e.new_path == Some("new name.ts"))
+    );
+    assert!(
+        edits
+            .iter()
+            .any(|e| e.old_path.is_none() && e.new_path == Some("fresh.ts"))
+    );
+    assert!(
+        edits
+            .iter()
+            .any(|e| e.old_path.is_none() && e.new_path == Some("staged.ts"))
+    );
+    assert!(
+        edits
+            .iter()
+            .any(|e| e.old_path == Some("deleted.ts") && e.new_path.is_none())
+    );
+    let base = analyze(snapshots.base_path(), Policy::default(), None).unwrap();
+    let candidate = analyze(snapshots.candidate_path(), Policy::default(), None).unwrap();
+    let report = compare_changes(
+        Scan {
+            revision: snapshots.base_sha(),
+            scope: "src",
+            report: &base,
+        },
+        Scan {
+            revision: snapshots.candidate_id(),
+            scope: "src",
+            report: &candidate,
+        },
+        &edits,
+    );
+    assert_eq!(report.verdict, "review", "{:?}", report.errors);
+    assert!(
+        report
+            .changes
+            .iter()
+            .any(|change| change.metric == "parameters" && change.worsened)
+    );
+    assert_eq!(tree_bytes(root), before);
+    assert_eq!(fs::read(cost).unwrap(), six.as_bytes());
+}
+
+#[test]
+fn cr005_deletion_gap_and_invalid_ref() {
+    let repo = fixture();
+    let root = repo.path();
+    let path = root.join("a.ts");
+    fs::write(&path, "function a() {\n  return 1;\n}\n").unwrap();
+    git(root, &["add", "."]);
+    git(root, &["commit", "-m", "base"]);
+    fs::write(&path, "function a() {\n}\n").unwrap();
+    let before = tree_bytes(root);
+    let bytes = fs::read(&path).unwrap();
+    let snapshots = read_snapshots(root, None, Path::new(".")).unwrap();
+    let edits = snapshots.edits();
+    assert_eq!(edits[0].hunks[0].old.count, 1);
+    assert_eq!(edits[0].hunks[0].new.count, 0);
+    assert_eq!(edits[0].hunks[0].new.start, 2);
+    assert!(read_snapshots(root, Some("--help"), Path::new(".")).is_err());
+    assert!(read_snapshots(root, None, Path::new("..")).is_err());
+    assert_eq!(tree_bytes(root), before);
+    assert_eq!(fs::read(path).unwrap(), bytes);
+}
+
+#[test]
+fn cr005_candidate_matches_discovery_when_git_ignores_sources() {
+    for (ignore, rule, override_rule, scope) in [
+        (".git/info/exclude", "cost.ts\n", None, "."),
+        (".gitignore", "/src/\n", None, "src"),
+        (".gitignore", "cost.ts\n", Some("!cost.ts\n"), "."),
+    ] {
+        let repo = fixture();
+        let root = repo.path();
+        let source = root.join(scope);
+        fs::create_dir_all(&source).unwrap();
+        fs::write(source.join("base.ts"), "function baseline() {}\n").unwrap();
+        git(root, &["add", "."]);
+        git(root, &["commit", "-m", "base"]);
+        let ignore = root.join(ignore);
+        fs::create_dir_all(ignore.parent().unwrap()).unwrap();
+        fs::write(&ignore, rule).unwrap();
+        if let Some(rule) = override_rule {
+            fs::write(root.join(".ignore"), rule).unwrap();
+        }
+        fs::write(
+            source.join("cost.ts"),
+            "function cost(a,b,c,d,e,f) { return a; }\n",
+        )
+        .unwrap();
+        assert_eq!(
+            git(root, &["ls-files", "--others", "--exclude-standard"])
+                .lines()
+                .filter(|path| path.ends_with("cost.ts"))
+                .count(),
+            0
+        );
+
+        let before = tree_bytes(root);
+        let full = analyze(&source, Policy::default(), None).unwrap();
+        assert_eq!(full.verdict, "review", "{ignore:?} {scope}");
+        let snapshots = read_snapshots(root, None, Path::new(scope)).unwrap();
+        let base = analyze(snapshots.base_path(), Policy::default(), None).unwrap();
+        let candidate = analyze(snapshots.candidate_path(), Policy::default(), None).unwrap();
+        assert_eq!(
+            serde_json::to_value(&candidate).unwrap(),
+            serde_json::to_value(&full).unwrap(),
+            "{ignore:?} {scope}",
+        );
+        assert!(!snapshots.candidate_exclusions().contains(&"cost.ts".into()));
+        let report = compare_changes(
+            Scan {
+                revision: snapshots.base_sha(),
+                scope,
+                report: &base,
+            },
+            Scan {
+                revision: snapshots.candidate_id(),
+                scope,
+                report: &candidate,
+            },
+            &snapshots.edits(),
+        );
+        assert_eq!(report.verdict, "review", "{:?}", report.errors);
+        assert!(
+            report
+                .changes
+                .iter()
+                .any(|change| change.metric == "parameters" && change.worsened)
+        );
+        assert_eq!(tree_bytes(root), before);
+    }
+}
+
+#[test]
+fn cr005_hidden_sources_keep_selection_rules() {
+    for (scope, rule_path, rule, name, tracked) in [
+        (".", ".ignore", "!.cost.ts\n", ".cost.ts", false),
+        (".", ".gitignore", "!.cost.ts\n", ".cost.ts", false),
+        (
+            "src",
+            "nested/.ignore",
+            "!.cost.ts\n",
+            "nested/.cost.ts",
+            true,
+        ),
+        (".", ".ignore", "!.visible/\n", ".visible/cost.ts", false),
+    ] {
+        let repo = fixture();
+        let root = repo.path();
+        let source = root.join(scope);
+        let cost = source.join(name);
+        fs::create_dir_all(cost.parent().unwrap()).unwrap();
+        fs::write(source.join("base.ts"), "function baseline() {}\n").unwrap();
+        let rules = source.join(rule_path);
+        fs::write(&rules, rule).unwrap();
+        if tracked {
+            fs::write(&cost, "function cost(a) { return a; }\n").unwrap();
+        }
+        git(root, &["add", "."]);
+        git(root, &["commit", "-m", "base"]);
+        let direct_base = analyze(&source, Policy::default(), None).unwrap();
+        fs::write(&cost, "function cost(a,b,c,d,e,f) { return a; }\n").unwrap();
+        fs::create_dir(source.join(".ignored")).unwrap();
+        fs::write(source.join(".ignored/a.ts"), "function ignored() {}").unwrap();
+
+        let before = tree_bytes(root);
+        let direct = analyze(&source, Policy::default(), None).unwrap();
+        assert_eq!(direct.verdict, "review", "{rule_path} {name}");
+        let snapshots = read_snapshots(root, None, Path::new(scope)).unwrap();
+        assert!(!snapshots.candidate_path().join(".ignored").exists());
+        assert_eq!(
+            fs::read_to_string(snapshots.candidate_path().join(rule_path)).unwrap(),
+            rule
+        );
+        let base = analyze(snapshots.base_path(), Policy::default(), None).unwrap();
+        let candidate = analyze(snapshots.candidate_path(), Policy::default(), None).unwrap();
+        assert_eq!(
+            serde_json::to_value(&base).unwrap(),
+            serde_json::to_value(&direct_base).unwrap()
+        );
+        assert_eq!(
+            serde_json::to_value(&candidate).unwrap(),
+            serde_json::to_value(&direct).unwrap()
+        );
+        let report = compare_changes(
+            Scan {
+                revision: snapshots.base_sha(),
+                scope,
+                report: &base,
+            },
+            Scan {
+                revision: snapshots.candidate_id(),
+                scope,
+                report: &candidate,
+            },
+            &snapshots.edits(),
+        );
+        let direct_report = compare_changes(
+            Scan {
+                revision: snapshots.base_sha(),
+                scope,
+                report: &direct_base,
+            },
+            Scan {
+                revision: snapshots.candidate_id(),
+                scope,
+                report: &direct,
+            },
+            &snapshots.edits(),
+        );
+        assert_eq!(report.verdict, "review", "{:?}", report.errors);
+        assert_eq!(format!("{report:?}"), format!("{direct_report:?}"));
+        assert_eq!(tree_bytes(root), before);
+    }
+}
+
+#[test]
+fn cr005_resolves_reference_before_peeling_commit() {
+    let repo = fixture();
+    let root = repo.path();
+    fs::create_dir(root.join("dir^{commit}")).unwrap();
+    let code = "function a() { return 1; }\n";
+    fs::write(root.join("dir^{commit}/a.ts"), code).unwrap();
+    fs::write(root.join("a.ts"), code).unwrap();
+    git(root, &["add", "."]);
+    git(root, &["commit", "-m", "base"]);
+    git(root, &["tag", "-a", "fixture", "-m", "fixture"]);
+    let head = git(root, &["rev-parse", "HEAD"]);
+    let before = tree_bytes(root);
+    for reference in [
+        "HEAD:dir",
+        "HEAD:dir^{commit}",
+        "HEAD:a.ts",
+        "missing",
+        "--help",
+    ] {
+        assert!(
+            read_snapshots(root, Some(reference), Path::new(".")).is_err(),
+            "{reference}"
+        );
+    }
+    for reference in [None, Some(head.as_str()), Some("fixture")] {
+        assert_eq!(
+            read_snapshots(root, reference, Path::new("."))
+                .unwrap()
+                .base_sha(),
+            head
+        );
+    }
+    assert_eq!(tree_bytes(root), before);
+}
+
+#[cfg(unix)]
+#[test]
+fn cr005_native_filename_punctuation() {
+    let repo = fixture();
+    let root = repo.path();
+    let name = "cost:literal\\name.ts";
+    fs::write(root.join(name), "function cost(a) { return a; }\n").unwrap();
+    fs::write(root.join("junk:notes.txt"), "notes").unwrap();
+    git(root, &["add", "."]);
+    git(root, &["commit", "-m", "base"]);
+    fs::write(
+        root.join(name),
+        "function cost(a,b,c,d,e,f) { return a; }\n",
+    )
+    .unwrap();
+    let before = tree_bytes(root);
+    let snapshots = read_snapshots(root, None, Path::new(".")).unwrap();
+    let edits = snapshots.edits();
+    assert_eq!(edits.len(), 1);
+    assert_eq!(edits[0].old_path, Some(name));
+    assert_eq!(edits[0].new_path, Some(name));
+    assert!(
+        snapshots
+            .candidate_exclusions()
+            .contains(&"junk:notes.txt".into())
+    );
+    let base = analyze(snapshots.base_path(), Policy::default(), None).unwrap();
+    let candidate = analyze(snapshots.candidate_path(), Policy::default(), None).unwrap();
+    let report = compare_changes(
+        Scan {
+            revision: snapshots.base_sha(),
+            scope: ".",
+            report: &base,
+        },
+        Scan {
+            revision: snapshots.candidate_id(),
+            scope: ".",
+            report: &candidate,
+        },
+        &edits,
+    );
+    assert_eq!(report.verdict, "review", "{:?}", report.errors);
+    assert!(
+        report
+            .changes
+            .iter()
+            .any(|change| change.metric == "parameters" && change.worsened)
+    );
+    assert_eq!(tree_bytes(root), before);
+}
+
+#[cfg(unix)]
+#[test]
+fn cr005_rule_links_use_each_snapshot() {
+    use std::os::unix::fs::symlink;
+
+    for (name, link, replace, hidden) in [
+        (".ignore", "rules", false, true),
+        (".gitignore", "../rules", false, true),
+        (".ignore", "chain", true, true),
+        (".ignore", "rules", false, false),
+    ] {
+        let repo = fixture();
+        let root = repo.path();
+        let src = root.join("src/nested");
+        fs::create_dir_all(&src).unwrap();
+        let file = if hidden { ".cost.ts" } else { "cost.ts" };
+        let old = "function cost(a) { return a; }\n";
+        let new = "function cost(a,b,c,d,e,f) { return a; }\n";
+        let rule = if hidden { "!.cost.ts\n" } else { "cost.ts\n" };
+        let rule_target = if link == "rules" {
+            src.join("rules")
+        } else {
+            root.join("src/rules")
+        };
+        fs::write(&rule_target, rule).unwrap();
+        if link == "chain" {
+            symlink("../rules", src.join("chain")).unwrap();
+        }
+        symlink(link, src.join(name)).unwrap();
+        fs::write(src.join("anchor.ts"), "function anchor() {}\n").unwrap();
+        fs::write(src.join(file), old).unwrap();
+        git(root, &["add", "."]);
+        git(root, &["commit", "-m", "base"]);
+        if replace {
+            fs::remove_file(src.join(name)).unwrap();
+            fs::write(src.join(name), rule).unwrap();
+            fs::remove_file(&rule_target).unwrap();
+        }
+        fs::write(src.join(file), new).unwrap();
+        let before = tree_bytes(root);
+        let snapshots = read_snapshots(root, None, Path::new("src")).unwrap();
+        for (path, code) in [
+            (snapshots.base_path().join("nested"), old),
+            (snapshots.candidate_path().join("nested"), new),
+        ] {
+            assert!(fs::symlink_metadata(path.join(name)).unwrap().is_file());
+            assert_eq!(fs::read_to_string(path.join(name)).unwrap(), rule);
+            if hidden {
+                assert_eq!(fs::read_to_string(path.join(file)).unwrap(), code);
+            }
+        }
+        let edits = snapshots.edits();
+        if hidden {
+            assert_eq!(edits.len(), 1);
+            assert_eq!(
+                (edits[0].old_path, edits[0].new_path),
+                (Some("nested/.cost.ts"), Some("nested/.cost.ts"))
+            );
+            assert_eq!(edits[0].hunks.len(), 1);
+            let base = analyze(snapshots.base_path(), Policy::default(), None).unwrap();
+            let candidate = analyze(snapshots.candidate_path(), Policy::default(), None).unwrap();
+            let report = compare_changes(
+                Scan {
+                    revision: snapshots.base_sha(),
+                    scope: "src",
+                    report: &base,
+                },
+                Scan {
+                    revision: snapshots.candidate_id(),
+                    scope: "src",
+                    report: &candidate,
+                },
+                &edits,
+            );
+            assert!(
+                report.changes.iter().any(|change| {
+                    change.metric == "parameters"
+                        && change.before == Some(Measurement::Count(1))
+                        && change.after == Some(Measurement::Count(6))
+                        && change.worsened
+                }),
+                "{report:?}"
+            );
+        } else {
+            assert!(edits.is_empty());
+            let excluded = Path::new("nested/cost.ts").to_owned();
+            assert!(snapshots.base_exclusions().contains(&excluded));
+            assert!(snapshots.candidate_exclusions().contains(&excluded));
+            assert!(!snapshots.candidate_path().join(excluded).exists());
+        }
+        assert_eq!(tree_bytes(root), before);
+    }
+}
+
+#[test]
+fn cr005_deleted_paths_are_edits_before_and_after_staging() {
+    let repo = fixture();
+    let root = repo.path();
+    for path in ["removed", "replaced"] {
+        fs::create_dir(root.join(path)).unwrap();
+    }
+    let files = ["cost.ts", "removed/cost.ts", "replaced/cost.ts"];
+    for path in files {
+        fs::write(root.join(path), "function cost(a) { return a; }\n").unwrap();
+    }
+    git(root, &["add", "."]);
+    git(root, &["commit", "-m", "base"]);
+    for path in files {
+        fs::remove_file(root.join(path)).unwrap();
+    }
+    fs::remove_dir(root.join("removed")).unwrap();
+    fs::remove_dir(root.join("replaced")).unwrap();
+    fs::write(root.join("replaced"), "replacement").unwrap();
+
+    for staged in [false, true] {
+        if staged {
+            git(root, &["add", "-u"]);
+        }
+        let before = tree_bytes(root);
+        let snapshots = read_snapshots(root, None, Path::new(".")).unwrap();
+        assert_eq!(snapshots.candidate_exclusions(), &[Path::new("replaced")]);
+        let edits = snapshots.edits();
+        assert_eq!(edits.len(), files.len());
+        for (edit, path) in edits.iter().zip(files) {
+            assert_eq!((edit.old_path, edit.new_path), (Some(path), None));
+        }
+        assert_eq!(tree_bytes(root), before);
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn cr005_unsupported_rule_links_fail_closed() {
+    use std::os::unix::fs::symlink;
+
+    let repo = fixture();
+    let root = repo.path();
+    let src = root.join("src");
+    fs::create_dir(&src).unwrap();
+    fs::write(root.join("rules"), "!.cost.ts\n").unwrap();
+    fs::write(src.join("anchor.ts"), "function anchor() {}\n").unwrap();
+    let rule = src.join(".ignore");
+    symlink("missing", &rule).unwrap();
+    git(root, &["add", "."]);
+    git(root, &["commit", "-m", "dangling rule"]);
+    let dangling = git(root, &["rev-parse", "HEAD"]);
+    fs::write(src.join("missing"), "!.cost.ts\n").unwrap();
+    let before = tree_bytes(root);
+    assert!(read_snapshots(root, Some(&dangling), Path::new("src")).is_err());
+    assert_eq!(tree_bytes(root), before);
+
+    fs::remove_file(&rule).unwrap();
+    git(root, &["add", "-u"]);
+    git(root, &["commit", "-m", "remove rule"]);
+    for target in [
+        Path::new("../rules"),
+        root.join("rules").as_path(),
+        Path::new(".ignore"),
+    ] {
+        symlink(target, &rule).unwrap();
+        let before = tree_bytes(root);
+        assert!(read_snapshots(root, None, Path::new("src")).is_err());
+        assert_eq!(tree_bytes(root), before);
+        fs::remove_file(&rule).unwrap();
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn cr005_pruned_directories_do_not_resolve_rule_links() {
+    use std::os::unix::fs::symlink;
+
+    for dir in ["target", "vendor", "node_modules", ".hidden", "skip"] {
+        let repo = fixture();
+        let root = repo.path();
+        fs::write(root.join("base.ts"), "function baseline() {}\n").unwrap();
+        fs::write(root.join(".gitignore"), "skip/\n").unwrap();
+        git(root, &["add", "."]);
+        git(root, &["commit", "-m", "base"]);
+        fs::create_dir(root.join(dir)).unwrap();
+        let rule = root.join(dir).join(".ignore");
+        symlink("missing", &rule).unwrap();
+        let ignored_source = root.join(dir).join("ignored.ts");
+        fs::write(&ignored_source, "function ignored() {}\n").unwrap();
+        let full = analyze(root, Policy::default(), None).unwrap();
+        assert_eq!(full.files.len(), 1);
+        assert_eq!(full.files[0].path, "base.ts");
+        for committed in [false, true] {
+            if committed {
+                git(root, &["add", "-f", "--", dir]);
+                git(root, &["commit", "-m", "pruned rule"]);
+                fs::remove_file(&rule).unwrap();
+                fs::remove_file(&ignored_source).unwrap();
+                fs::remove_dir(root.join(dir)).unwrap();
+            }
+            let snapshots = read_snapshots(root, None, Path::new("."))
+                .unwrap_or_else(|error| panic!("{dir}, committed={committed}: {error}"));
+            assert!(snapshots.edits().is_empty());
+            for path in [snapshots.base_path(), snapshots.candidate_path()] {
+                assert!(!path.join(dir).exists());
+                let report = analyze(path, Policy::default(), None).unwrap();
+                assert_eq!(
+                    serde_json::to_value(report).unwrap(),
+                    serde_json::to_value(&full).unwrap()
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn cr005_snapshot_preserves_case_distinct_paths_or_reports_collision() {
+    let repo = fixture();
+    let root = repo.path();
+    git(root, &["config", "core.ignorecase", "false"]);
+    let upper = root.join("A.ts");
+    let five = "function cost(a,b,c,d,e) { return a; }\n";
+    let six = "function cost(a,b,c,d,e,f) { return a; }\n";
+    fs::write(&upper, five).unwrap();
+    let aliases = root.join("a.ts").exists();
+    git(root, &["add", "A.ts"]);
+    fs::write(&upper, six).unwrap();
+    let oid = git(root, &["hash-object", "-w", "A.ts"]);
+    git(
+        root,
+        &[
+            "update-index",
+            "--add",
+            "--cacheinfo",
+            &format!("100644,{oid},a.ts"),
+        ],
+    );
+    git(root, &["commit", "-m", "base"]);
+    assert_eq!(git(root, &["ls-tree", "--name-only", "HEAD"]), "A.ts\na.ts");
+
+    let before = tree_bytes(root);
+    let result = read_snapshots(root, None, Path::new("."));
+    if aliases {
+        let error = result.err().expect("expected a snapshot path collision");
+        assert!(
+            error.contains("collision") && error.contains("a.ts"),
+            "{error}"
+        );
+    } else {
+        let snapshots = result.unwrap();
+        assert_eq!(
+            fs::read_to_string(snapshots.base_path().join("A.ts")).unwrap(),
+            five
+        );
+        assert_eq!(
+            fs::read_to_string(snapshots.base_path().join("a.ts")).unwrap(),
+            six
+        );
+        assert_eq!(
+            fs::read_to_string(snapshots.candidate_path().join("A.ts")).unwrap(),
+            six
+        );
+        assert!(
+            snapshots
+                .edits()
+                .iter()
+                .any(|edit| { edit.old_path == Some("A.ts") && edit.new_path == Some("A.ts") })
+        );
+    }
+    assert_eq!(tree_bytes(root), before);
+}
+
+#[test]
+fn cr005_rule_case_and_literal_git_directory_match_scan() {
+    for (rule, contents, name, tracked) in [
+        (".IGNORE", "!.cost.ts\n", ".cost.ts", false),
+        (".GitIgnore", "!.cost.ts\n", ".cost.ts", true),
+        ("Nested/.IGNORE", "!.cost.ts\n", "Nested/.cost.ts", true),
+        (".IGNORE", "cost.ts\n", "cost.ts", true),
+        (".ignore", "!.GIT/\n", ".GIT/cost.ts", false),
+    ] {
+        let repo = fixture();
+        let root = repo.path();
+        let source = root.join("Src");
+        let cost = source.join(name);
+        fs::create_dir_all(source.join(rule).parent().unwrap()).unwrap();
+        fs::write(source.join("base.ts"), "function baseline() {}\n").unwrap();
+        fs::write(source.join(rule), contents).unwrap();
+        if tracked {
+            fs::write(&cost, "function cost(a) { return a; }\n").unwrap();
+        }
+        git(root, &["add", "-f", "."]);
+        git(root, &["commit", "-m", "base"]);
+        let direct_base = analyze(&source, Policy::default(), None).unwrap();
+
+        fs::create_dir_all(cost.parent().unwrap()).unwrap();
+        fs::write(&cost, "function cost(a,b,c,d,e,f) { return a; }\n").unwrap();
+        let snapshots = read_snapshots(root, None, Path::new("Src")).unwrap();
+        if rule == ".IGNORE" {
+            let rule_names: Vec<_> = fs::read_dir(snapshots.candidate_path())
+                .unwrap()
+                .map(|entry| entry.unwrap().file_name())
+                .filter(|name| name.eq_ignore_ascii_case(".ignore"))
+                .collect();
+            if source.join(".ignore").exists() {
+                assert_eq!(rule_names, [".ignore"]);
+            } else {
+                assert!(rule_names.is_empty());
+            }
+        }
+        for (path, direct) in [
+            (snapshots.base_path(), direct_base),
+            (
+                snapshots.candidate_path(),
+                analyze(&source, Policy::default(), None).unwrap(),
+            ),
+        ] {
+            let actual = analyze(path, Policy::default(), None).unwrap();
+            assert_eq!(
+                serde_json::to_value(actual).unwrap(),
+                serde_json::to_value(direct).unwrap(),
+                "{rule} {name}"
+            );
+        }
+    }
+}
+
+#[test]
+fn cr005_selection_uses_literal_directory_names() {
+    let repo = fixture();
+    let root = repo.path();
+    let source = root.join("Src/Nested");
+    fs::create_dir_all(&source).unwrap();
+    fs::write(
+        source.join("cost.ts"),
+        "function cost(a,b,c,d,e,f) { return a; }\n",
+    )
+    .unwrap();
+    git(root, &["add", "."]);
+    git(root, &["commit", "-m", "base"]);
+
+    for scope in ["src", "Src/nESTed"] {
+        let selected = root.join(scope);
+        let result = read_snapshots(root, None, Path::new(scope));
+        if !selected.exists() {
+            assert!(result.is_err(), "{scope}");
+            continue;
+        }
+        let snapshots = result.unwrap();
+        assert!(snapshots.edits().is_empty(), "{scope}");
+        let direct = analyze(&selected, Policy::default(), None).unwrap();
+        let base = analyze(snapshots.base_path(), Policy::default(), None).unwrap();
+        let candidate = analyze(snapshots.candidate_path(), Policy::default(), None).unwrap();
+        assert_eq!(
+            serde_json::to_value(&base).unwrap(),
+            serde_json::to_value(direct).unwrap()
+        );
+        assert_eq!(
+            compare_changes(
+                Scan {
+                    revision: snapshots.base_sha(),
+                    scope,
+                    report: &base
+                },
+                Scan {
+                    revision: snapshots.candidate_id(),
+                    scope,
+                    report: &candidate
+                },
+                &snapshots.edits(),
+            )
+            .verdict,
+            "continue"
+        );
+    }
+    assert!(read_snapshots(root, None, Path::new(".GIT")).is_err());
+}
+
+#[cfg(unix)]
+#[test]
+fn cr005_rule_link_case_and_git_metadata() {
+    use std::os::unix::fs::symlink;
+
+    let repo = fixture();
+    let root = repo.path();
+    fs::write(root.join("base.ts"), "function baseline() {}\n").unwrap();
+    fs::write(root.join("rules"), "!.cost.ts\n").unwrap();
+    fs::write(
+        root.join(".cost.ts"),
+        "function cost(a,b,c,d,e,f) { return a; }\n",
+    )
+    .unwrap();
+    symlink("rules", root.join(".IGNORE")).unwrap();
+    git(root, &["add", "-f", "."]);
+    git(root, &["commit", "-m", "base"]);
+    let direct = analyze(root, Policy::default(), None).unwrap();
+    let snapshots = read_snapshots(root, None, Path::new(".")).unwrap();
+    for path in [snapshots.base_path(), snapshots.candidate_path()] {
+        let actual = analyze(path, Policy::default(), None).unwrap();
+        assert_eq!(actual.verdict, direct.verdict);
+        assert_eq!(actual.summary.files, direct.summary.files);
+    }
+
+    fs::remove_file(root.join(".IGNORE")).unwrap();
+    symlink(".GIT/HEAD", root.join(".ignore")).unwrap();
+    let before = tree_bytes(root);
+    assert!(read_snapshots(root, None, Path::new(".")).is_err());
+    assert_eq!(tree_bytes(root), before);
+}
+
+#[test]
+fn cr005_rejects_selected_metadata_at_either_root() {
+    let repo = fixture();
+    let root = repo.path();
+    let source = root.join("src");
+    fs::create_dir(&source).unwrap();
+    fs::write(source.join("base.ts"), "function baseline() {}\n").unwrap();
+    git(root, &["add", "."]);
+    git(root, &["commit", "-m", "base"]);
+    fs::create_dir(source.join(".git")).unwrap();
+    fs::write(
+        source.join(".git/cost.ts"),
+        "function cost(a,b,c,d,e,f) { return a; }\n",
+    )
+    .unwrap();
+    for scope in ["src", "."] {
+        assert!(read_snapshots(root, None, Path::new(scope)).is_ok());
+    }
+    fs::write(source.join(".ignore"), "!.git/\n").unwrap();
+    for scope in ["src", "."] {
+        let direct = analyze(&root.join(scope), Policy::default(), None).unwrap();
+        assert!(
+            direct
+                .files
+                .iter()
+                .any(|file| Path::new(&file.path).ends_with(".git/cost.ts"))
+        );
+        let result = read_snapshots(root, None, Path::new(scope));
+        assert!(
+            result.err().is_some_and(|error| error.contains(".git")),
+            "{scope}"
+        );
+    }
+}
+
+#[cfg(windows)]
+#[test]
+fn cr005_windows_hidden_attribute_controls_candidate_selection() {
+    let repo = fixture();
+    let root = repo.path();
+    fs::write(root.join("base.ts"), "function baseline() {}\n").unwrap();
+    git(root, &["add", "."]);
+    git(root, &["commit", "-m", "base"]);
+    let cost = root.join("cost.ts");
+    fs::write(&cost, "function cost(a,b,c,d,e,f) { return a; }\n").unwrap();
+    assert!(
+        Command::new("attrib")
+            .arg("+H")
+            .arg(&cost)
+            .status()
+            .unwrap()
+            .success()
+    );
+
+    for included in [false, true] {
+        if included {
+            fs::write(root.join(".ignore"), "!cost.ts\n").unwrap();
+        }
+        let direct = analyze(root, Policy::default(), None).unwrap();
+        assert_eq!(
+            direct.files.iter().any(|file| file.path == "cost.ts"),
+            included
+        );
+        let snapshots = read_snapshots(root, None, Path::new(".")).unwrap();
+        assert_eq!(
+            snapshots.candidate_path().join("cost.ts").exists(),
+            included
+        );
+        assert_eq!(
+            snapshots.candidate_exclusions().contains(&"cost.ts".into()),
+            !included
+        );
+    }
+}
+
+#[test]
+fn cr005_missing_case_evidence_fails_closed() {
+    for variant in [".IGNORE", ".GitIgnore"] {
+        let repo = fixture();
+        let root = repo.path();
+        let nested = root.join("nested");
+        fs::create_dir(&nested).unwrap();
+        fs::write(root.join("anchor.ts"), "function anchor() {}\n").unwrap();
+        fs::write(
+            nested.join(".cost.ts"),
+            "function cost(a,b,c,d,e,f) { return a; }\n",
+        )
+        .unwrap();
+        fs::write(nested.join(variant), "!.cost.ts\n").unwrap();
+        git(root, &["add", "-f", "."]);
+        git(root, &["commit", "-m", "base"]);
+        fs::remove_file(nested.join(variant)).unwrap();
+
+        let error = read_snapshots(root, None, Path::new(".")).err().unwrap();
+        assert!(
+            error.contains("Cannot establish source rule lookup"),
+            "{error}"
+        );
+    }
+}
+
+#[test]
+fn cr005_candidate_canonical_rule_does_not_activate_committed_variant() {
+    for (variant, canonical) in [(".IGNORE", ".ignore"), (".GitIgnore", ".gitignore")] {
+        let repo = fixture();
+        let root = repo.path();
+        let nested = root.join("nested");
+        fs::create_dir(&nested).unwrap();
+        fs::write(root.join("anchor.ts"), "function anchor() {}\n").unwrap();
+        fs::write(
+            nested.join(".cost.ts"),
+            "function cost(a,b,c,d,e,f) { return a; }\n",
+        )
+        .unwrap();
+        fs::write(nested.join(variant), "!.cost.ts\n").unwrap();
+        git(root, &["add", "-f", "."]);
+        git(root, &["commit", "-m", "base"]);
+        let sensitive = !nested.join(canonical).exists();
+        fs::write(nested.join(canonical), "!.cost.ts\n").unwrap();
+        let snapshots = read_snapshots(root, None, Path::new(".")).unwrap();
+        assert_eq!(
+            snapshots
+                .base_exclusions()
+                .contains(&"nested/.cost.ts".into()),
+            sensitive
+        );
+        let base = analyze(snapshots.base_path(), Policy::default(), None).unwrap();
+        let candidate = analyze(snapshots.candidate_path(), Policy::default(), None).unwrap();
+        let report = compare_changes(
+            Scan {
+                revision: snapshots.base_sha(),
+                scope: ".",
+                report: &base,
+            },
+            Scan {
+                revision: snapshots.candidate_id(),
+                scope: ".",
+                report: &candidate,
+            },
+            &snapshots.edits(),
+        );
+        if sensitive {
+            assert_eq!(report.verdict, "review", "{:?}", report.errors);
+        }
+    }
+}

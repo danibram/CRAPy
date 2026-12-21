@@ -1,9 +1,10 @@
+mod bindings;
 mod compat;
-use crate::{FileReport, Function, syntax};
+use crate::{FileReport, Function, ScopeEvidence, ScopePart, syntax};
 use big_code_analysis::tree_sitter::Node;
 use big_code_analysis::{Ast, FuncSpace, LANG, MetricsOptions, SpaceKind, get_from_ext};
 use big_code_analysis_ast::{self as tags, Checker, Getter, Search};
-use std::collections::{BTreeSet, HashSet, VecDeque};
+use std::collections::{BTreeSet, HashMap, HashSet, VecDeque};
 use std::path::Path;
 
 pub const ENGINE: &str = "big-code-analysis 2.6.0";
@@ -24,26 +25,145 @@ pub fn supported(path: &Path) -> bool {
             .any(|suffix| path.to_string_lossy().ends_with(suffix))
 }
 
+struct SiblingOwner {
+    end: usize,
+    scope: Option<ScopePart>,
+}
+
 #[derive(Default)]
 pub(crate) struct Index<'a> {
     functions: VecDeque<Node<'a>>,
+    has_js_bindings: bool,
+    owners: HashMap<usize, Option<ScopePart>>,
+    owner_nodes: Vec<Node<'a>>,
+    sibling_owners: HashMap<usize, Vec<SiblingOwner>>,
     pub boundaries: HashSet<usize>,
     pub calls: HashSet<usize>,
 }
 
-fn index<C: Checker + Getter>(ast: &Ast) -> Index<'_> {
-    let mut nodes = Index::default();
+fn declaration_owner(node: Node, code: &[u8], lang: LANG) -> Option<Option<ScopePart>> {
+    let child_kind = match (lang, node.kind()) {
+        (LANG::Php, "namespace_definition")
+        | (LANG::Csharp, "file_scoped_namespace_declaration") => {
+            let name = node.child_by_field_name("name");
+            return Some(match name {
+                Some(name) => Some(ScopePart::Container(
+                    node.kind(),
+                    name.utf8_text(code).ok()?.into(),
+                )),
+                None if lang == LANG::Php && node.child_by_field_name("body").is_some() => {
+                    Some(ScopePart::Container(node.kind(), String::new()))
+                }
+                None => None,
+            });
+        }
+        (LANG::Go, "package_clause") => "package_identifier",
+        (LANG::Java, "package_declaration") => "identifier",
+        (LANG::Kotlin, "package_header") => "qualified_identifier",
+        (LANG::Perl, "package_statement") => "package_name",
+        _ => return None,
+    };
+    let mut cursor = node.walk();
+    let name = node.named_children(&mut cursor).find(|child| {
+        child.kind() == child_kind || lang == LANG::Java && child.kind() == "scoped_identifier"
+    });
+    Some(name.and_then(|name| {
+        Some(ScopePart::Container(
+            node.kind(),
+            name.utf8_text(code).ok()?.into(),
+        ))
+    }))
+}
+
+fn index<'a, C: Checker + Getter>(ast: &'a Ast) -> Index<'a> {
+    let mut nodes = Index {
+        has_js_bindings: matches!(
+            ast.language(),
+            LANG::Javascript | LANG::Mozjs | LANG::Typescript | LANG::Tsx
+        ),
+        ..Index::default()
+    };
     ast.root_node().act_on_node(&mut |node, ancestors| {
-        if C::promotes_to_func_space_with_code(node, ast.source(), ancestors)
-            && C::get_space_kind_with_code(node, ast.source(), ancestors) == SpaceKind::Function
+        if C::promotes_to_func_space_with_code(node, ast.source(), ancestors) {
+            match C::get_space_kind_with_code(node, ast.source(), ancestors) {
+                SpaceKind::Function => {
+                    nodes.functions.push_back(node.as_tree_sitter());
+                    nodes.boundaries.insert(node.id());
+                }
+                SpaceKind::Unit | SpaceKind::Unknown => {}
+                _ => {
+                    let syntax_node = node.as_tree_sitter();
+                    let kind = syntax_node.kind();
+                    let owner = C::get_func_space_name(node, ast.source(), ancestors)
+                        .filter(|name| !name.is_empty() && *name != "<anonymous>")
+                        .map(|name| {
+                            if ast.language() == LANG::Csharp
+                                && matches!(
+                                    kind,
+                                    "class_declaration"
+                                        | "struct_declaration"
+                                        | "interface_declaration"
+                                        | "record_declaration"
+                                )
+                            {
+                                let mut cursor = syntax_node.walk();
+                                let parameters = syntax_node
+                                    .named_children(&mut cursor)
+                                    .find(|child| child.kind() == "type_parameter_list");
+                                let arity = parameters.map_or(0, |list| {
+                                    list.named_children(&mut list.walk())
+                                        .filter(|child| child.kind() == "type_parameter")
+                                        .count()
+                                });
+                                ScopePart::Container(kind, format!("{name}`{arity}"))
+                            } else {
+                                ScopePart::Container(kind, name.into())
+                            }
+                        });
+                    nodes.owners.insert(node.id(), owner);
+                }
+            }
+        }
+        let syntax_node = node.as_tree_sitter();
+        let kind = syntax_node.kind();
+        if let Some(owner) = declaration_owner(syntax_node, ast.source(), ast.language()) {
+            if syntax_node.child_by_field_name("body").is_some() {
+                nodes.owners.insert(node.id(), owner);
+            } else if let Some(parent) = syntax_node.parent() {
+                nodes
+                    .sibling_owners
+                    .entry(parent.id())
+                    .or_default()
+                    .push(SiblingOwner {
+                        end: syntax_node.end_byte(),
+                        scope: owner,
+                    });
+            }
+        }
+        if (nodes.owners.contains_key(&node.id())
+            && !matches!(
+                kind,
+                "impl_item"
+                    | "namespace_definition"
+                    | "namespace_declaration"
+                    | "package_statement"
+                    | "internal_module"
+                    | "module"
+                    | "interface_declaration"
+            )
+            && !matches!(ast.language(), LANG::Ruby | LANG::Csharp))
+            || matches!(kind, "mod_item" | "union_specifier")
+            || nodes.has_js_bindings && matches!(kind, "variable_declarator" | "pair")
         {
-            nodes.functions.push_back(node.as_tree_sitter());
-            nodes.boundaries.insert(node.id());
+            nodes.owner_nodes.push(syntax_node);
         }
         if C::is_call_with_code(node, ast.source(), ancestors) {
             nodes.calls.insert(node.id());
         }
     });
+    for declarations in nodes.sibling_owners.values_mut() {
+        declarations.sort_unstable_by_key(|declaration| declaration.end);
+    }
     nodes
 }
 
@@ -70,7 +190,162 @@ fn finite(v: f64) -> Option<f64> {
     v.is_finite().then_some(v)
 }
 
-fn function(space: &FuncSpace, n: Node, code: &str) -> Function {
+fn transparent_ancestor(node: Node, index: &Index<'_>) -> bool {
+    let Some(parent) = node.parent() else {
+        return matches!(
+            node.kind(),
+            "program"
+                | "source_file"
+                | "source"
+                | "module"
+                | "translation_unit"
+                | "compilation_unit"
+                | "chunk"
+        );
+    };
+    match node.kind() {
+        "statement_block"
+        | "block"
+        | "compound_statement"
+        | "class_body"
+        | "field_declaration_list"
+        | "declaration_list"
+        | "interface_body"
+        | "constructor_body"
+        | "body_statement"
+        | "enum_body"
+        | "enum_class_body" => {
+            let direct_body = parent.child_by_field_name("body") == Some(node)
+                || matches!(
+                    (parent.kind(), node.kind()),
+                    ("class_declaration", "class_body" | "enum_class_body")
+                ) && parent.child_by_field_name("body").is_none();
+            direct_body
+                && (index.boundaries.contains(&parent.id())
+                    || index.owners.get(&parent.id()).is_some_and(Option::is_some)
+                    || matches!(
+                        parent.kind(),
+                        "internal_module" | "module" | "mod_item" | "impl_item" | "union_specifier"
+                    ))
+        }
+        "decorated_definition" | "template_declaration" => true,
+        "export_statement"
+        | "lexical_declaration"
+        | "variable_declaration"
+        | "expression_statement"
+        | "parenthesized_expression"
+        | "call_expression"
+        | "arguments"
+        | "return_statement" => index.has_js_bindings,
+        _ => false,
+    }
+}
+
+fn scope_evidence(node: Node, code: &str, index: &Index<'_>) -> ScopeEvidence {
+    let mut parts = Vec::new();
+    let mut complete = true;
+    let mut child = None;
+    for ancestor in std::iter::successors(Some(node), |node| node.parent()) {
+        if let Some(declarations) = index.sibling_owners.get(&ancestor.id()) {
+            let preceding =
+                declarations.partition_point(|declaration| declaration.end <= node.start_byte());
+            if let Some(last) = preceding.checked_sub(1) {
+                if let Some(part) = &declarations[last].scope {
+                    parts.push(part.clone());
+                } else {
+                    complete = false;
+                }
+            }
+        }
+        if collect_scope_parts(node, ancestor, code, index, &mut parts).is_none() {
+            complete = false;
+            if index.has_js_bindings
+                && let Some(target) = bindings::target_for_function(ancestor, child, node, code)
+            {
+                parts.push(ScopePart::Container(
+                    ancestor.kind(),
+                    syntax::fingerprint(target, code),
+                ));
+            }
+        }
+        child = Some(ancestor);
+    }
+    parts.reverse();
+    ScopeEvidence { parts, complete }
+}
+
+fn collect_scope_parts(
+    node: Node,
+    ancestor: Node,
+    code: &str,
+    index: &Index<'_>,
+    scope: &mut Vec<ScopePart>,
+) -> Option<()> {
+    let qualifier = match ancestor.kind() {
+        "mod_item" | "internal_module" => ancestor.child_by_field_name("name")?,
+        "module" if ancestor.child_by_field_name("name").is_some() => {
+            ancestor.child_by_field_name("name")?
+        }
+        "impl_item" => {
+            if let Some(trait_name) = ancestor.child_by_field_name("trait") {
+                scope.push(ScopePart::Container(
+                    "impl_trait",
+                    code.get(trait_name.byte_range())?.into(),
+                ));
+            }
+            ancestor.child_by_field_name("type")?
+        }
+        "union_specifier" => ancestor.child_by_field_name("name")?,
+        "variable_declarator" if index.has_js_bindings => ancestor
+            .child_by_field_name("name")
+            .filter(|name| name.kind() == "identifier")?,
+        "pair" if index.has_js_bindings => ancestor
+            .child_by_field_name("key")
+            .filter(|key| matches!(key.kind(), "property_identifier" | "string" | "number"))?,
+        "object" if index.has_js_bindings => {
+            let parent = ancestor.parent()?;
+            if !matches!(parent.kind(), "variable_declarator" | "pair")
+                || parent.child_by_field_name("value") != Some(ancestor)
+            {
+                return None;
+            }
+            scope.push(ScopePart::Container("object", String::new()));
+            return Some(());
+        }
+        "method_declaration" if ancestor.child_by_field_name("receiver").is_some() => {
+            if let Some(owner) = index.owners.get(&ancestor.id()) {
+                scope.push(owner.as_ref()?.clone());
+            }
+            let receiver = ancestor.child_by_field_name("receiver")?;
+            let mut ty = receiver.named_child(0)?.child_by_field_name("type")?;
+            if ty.kind() == "pointer_type" {
+                ty = ty.named_child(0)?;
+            }
+            if ty.kind() == "generic_type" {
+                ty = ty.child_by_field_name("type")?;
+            }
+            if ty.kind() != "type_identifier" {
+                return None;
+            }
+            ty
+        }
+        _ => {
+            if let Some(owner) = index.owners.get(&ancestor.id()) {
+                scope.push(owner.as_ref()?.clone());
+            } else if ancestor != node && !transparent_ancestor(ancestor, index) {
+                return None;
+            }
+            return Some(());
+        }
+    };
+    scope.push(ScopePart::Container(
+        ancestor.kind(),
+        code.get(qualifier.byte_range())?.into(),
+    ));
+    Some(())
+}
+
+fn function(space: &FuncSpace, n: Node, code: &str, nodes: &Index<'_>) -> Function {
     let m = &space.metrics;
     let name = space
         .name
@@ -84,8 +359,10 @@ fn function(space: &FuncSpace, n: Node, code: &str) -> Function {
         .unwrap_or("<anonymous>");
     Function {
         name: name.into(),
+        scope_evidence: scope_evidence(n, code, nodes),
         line: space.start_line,
         end: space.end_line,
+        span_columns: Some((n.start_position().column, n.end_position().column)),
         cyclomatic: m.cyclomatic.cyclomatic() as usize,
         cyclomatic_modified: m.cyclomatic.cyclomatic_modified() as usize,
         cognitive: m.cognitive.cognitive() as usize,
@@ -122,7 +399,10 @@ fn flatten(
                 "line {line}: engine and syntax tree disagree on function range"
             ));
         }
-        let mut f = function(space, n, code);
+        let mut f = function(space, n, code, nodes);
+        nodes
+            .owners
+            .insert(n.id(), Some(ScopePart::Function(f.name.clone())));
         syntax::enrich(&mut f, n, code, nodes, language);
         out.push(f);
     }
@@ -158,6 +438,19 @@ pub fn scan(name: &str, code: &str) -> Result<FileReport, String> {
     flatten(&raw, &mut nodes, code, &mut file.functions, &file.language)?;
     if !nodes.functions.is_empty() {
         return Err("Missing engine metrics for recognized functions".into());
+    }
+    let mut seen = HashSet::new();
+    let mut ambiguous_owners = HashSet::new();
+    for &owner in &nodes.owner_nodes {
+        let evidence = scope_evidence(owner, code, &nodes);
+        if evidence.complete && !seen.insert(evidence.parts.clone()) {
+            ambiguous_owners.insert(evidence.parts);
+        }
+    }
+    for function in &mut file.functions {
+        function.ambiguous_owner = function.lexical_scope().is_some_and(|scope| {
+            (1..=scope.len()).any(|end| ambiguous_owners.contains(&scope[..end]))
+        });
     }
     file.bca = Some(raw);
     Ok(file)

@@ -1136,3 +1136,108 @@ fn language_length_rules_reject_typos_and_impossible_thresholds() {
         run(root, &["a.py", "--config", "config.toml"], 2);
     }
 }
+
+fn cr006_git(root: &Path, args: &[&str]) {
+    let output = Command::new("git")
+        .current_dir(root)
+        .env("GIT_CONFIG_GLOBAL", "/dev/null")
+        .args(["-c", "core.hooksPath=/dev/null", "-c", "user.name=Fixture"])
+        .args(["-c", "user.email=fixture@example.invalid"])
+        .args(args)
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{output:?}");
+}
+
+fn cr006_repo() -> tempfile::TempDir {
+    let repo = tempdir().unwrap();
+    let root = repo.path();
+    cr006_git(root, &["init", "--template="]);
+    fs::write(
+        root.join("cost.ts"),
+        "export function cost(a: number, b: number, c: number, d: number, e: number, f: number) {\n  return a + b + c + d + e + f;\n}\n",
+    )
+    .unwrap();
+    cr006_git(root, &["add", "."]);
+    cr006_git(root, &["commit", "-m", "base"]);
+    repo
+}
+
+#[test]
+fn cr006_diff_reports_candidate_and_comparison_and_keeps_unchanged_debt_at_one() {
+    let repo = cr006_repo();
+    let root = repo.path();
+    let plain = run(root, &["."], 1);
+    assert!(plain.get("mode").is_none() && plain.get("comparison").is_none());
+    for args in [&[".", "--diff"][..], &[".", "--diff=HEAD"][..]] {
+        let diff = run(root, args, 1);
+        assert_eq!(diff["mode"], "diff");
+        assert_eq!(diff["candidate"], plain);
+        assert_eq!(diff["comparison"]["candidate_verdict"], "review");
+        assert_eq!(diff["comparison"]["verdict"], "continue");
+    }
+    assert_eq!(run(root, &["."], 1), plain);
+    let status = Command::new("git")
+        .current_dir(root)
+        .args(["status", "--porcelain"])
+        .output()
+        .unwrap();
+    assert!(status.stdout.is_empty());
+}
+
+#[test]
+fn cr006_diff_invalid_base_returns_two() {
+    let repo = cr006_repo();
+    let root = repo.path();
+    let missing = run(root, &[".", "--diff=no-such-ref"], 2);
+    assert_eq!(missing["verdict"], "unverified");
+    assert!(missing["errors"][0].as_str().unwrap().contains("Git"));
+    run(root, &[".", "--diff=--help"], 2);
+}
+
+#[cfg(unix)]
+#[test]
+fn cr006_diff_invalid_base_never_contacts_a_remote() {
+    use std::os::unix::fs::PermissionsExt;
+    let repo = cr006_repo();
+    let root = repo.path();
+    let remote = tempdir().unwrap();
+    cr006_git(
+        root,
+        &["remote", "add", "origin", remote.path().to_str().unwrap()],
+    );
+    let shim = tempdir().unwrap();
+    let log = shim.path().join("calls.log");
+    let real = [
+        "/usr/bin/git",
+        "/usr/local/bin/git",
+        "/opt/homebrew/bin/git",
+    ]
+    .into_iter()
+    .find(|p| Path::new(p).exists())
+    .expect("real git");
+    let script = shim.path().join("git");
+    let body = format!(
+        "#!/bin/sh\necho \"$*\" >> '{}'\nexec '{real}' \"$@\"\n",
+        log.display()
+    );
+    fs::write(&script, body).unwrap();
+    fs::set_permissions(&script, fs::Permissions::from_mode(0o755)).unwrap();
+    let path = format!(
+        "{}:{}",
+        shim.path().display(),
+        std::env::var("PATH").unwrap()
+    );
+    let output = Command::new(env!("CARGO_BIN_EXE_crapy"))
+        .current_dir(root)
+        .env("PATH", path)
+        .args(["--json", ".", "--diff=origin/missing"])
+        .output()
+        .unwrap();
+    assert_eq!(output.status.code(), Some(2), "{output:?}");
+    let calls = fs::read_to_string(&log).expect("shim must observe git calls");
+    assert!(calls.contains("rev-parse"), "detector inactive: {calls}");
+    for word in ["fetch", "pull", "clone", "ls-remote", "remote update"] {
+        assert!(!calls.contains(word), "network git call {word}: {calls}");
+    }
+}
