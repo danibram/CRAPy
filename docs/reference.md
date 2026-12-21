@@ -231,7 +231,7 @@ cargo fmt --check
 cargo clippy --locked --all-targets -- -D warnings
 cargo test --locked
 cargo clippy --locked --all-targets --features mcp -- -D warnings
-cargo test --locked --features mcp --test mcp
+cargo test --locked --features mcp --bins --test mcp
 ```
 
 The [five-language checks](../research/quality-audit.md#verification-record) replay the frozen AI decisions and compare the release CLI with and without warnings.
