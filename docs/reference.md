@@ -52,7 +52,7 @@ Errors take precedence over findings. A passing result says nothing about whethe
 
 `crapy <folder> --diff` compares that folder in a Git working tree with the same folder in `HEAD`. Use `--diff=<ref>` to choose another base. You can run the command from any directory in the working tree. CRAPy reads the base from the object database and never fetches or modifies the checkout or index.
 
-`--diff` skips submodules and other nested repositories, including their ignore rules. With `--diff --context`, mentions inside those repositories do not count when CRAPy checks for orphan modules. Run CRAPy inside a submodule to compare its code.
+`--diff` skips submodules and other nested repositories, including their ignore rules. A Git index entry with mode `160000` marks a submodule even before you initialize it. Listing a folder in `.gitmodules` alone leaves it in the comparison. With `--diff --context`, mentions inside nested repositories and submodules do not count when CRAPy checks for orphan modules. To compare a submodule's code, initialize it and run CRAPy inside it.
 
 You can use `*`, `!*/` and `!*.ts` on separate lines in `.gitignore` or `.ignore` to select TypeScript files. Even when a rule includes `.git`, the comparison and orphan search skip any `.git` directory that contains `HEAD`. If a rule selects a `.git` directory without `HEAD`, the comparison reports an unsafe snapshot path.
 

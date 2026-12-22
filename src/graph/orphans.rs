@@ -206,7 +206,7 @@ pub(super) fn find(
 }
 
 fn search_repository(project: &Path, search: &mut Search) -> Option<()> {
-    let mut walk = RepositoryWalk::new(project);
+    let mut walk = RepositoryWalk::for_project(project).ok()?;
     let mut depth = 1;
     loop {
         let mut more = false;
