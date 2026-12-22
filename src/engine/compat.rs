@@ -406,6 +406,9 @@ pub(super) fn parse(name: &str, code: &str, lang: LANG) -> Result<Parsed, String
         |text: &str| Ast::parse(Source::new(lang, text.as_bytes()).with_name(Some(name.into())));
     let original = parse(code).map_err(|e| e.to_string())?;
     let root = original.as_tree_sitter().root_node();
+    if matches!(lang, LANG::Typescript | LANG::Tsx) && code.contains('<') {
+        types::validate_imports(root, code)?;
+    }
     let changes = collect(root, code, lang);
     if changes.is_empty() {
         return Ok(Parsed::original(original));

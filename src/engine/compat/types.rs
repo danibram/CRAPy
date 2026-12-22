@@ -7,9 +7,27 @@ use std::ops::Range;
 
 pub(super) const IMPORT: &str = "import";
 
+// The grammar can read the outer call as comparisons without reporting an error.
+pub(super) fn validate_imports(root: Node, code: &str) -> Result<(), String> {
+    for (pos, _) in code.match_indices(IMPORT) {
+        if let Some(call) = import_call(root, pos)
+            && let Some(args) = call.child_by_field_name("type_arguments")
+        {
+            let point = args.start_position();
+            return Err(format!(
+                "line {}, column {}: parser rejected type arguments on import",
+                point.row + 1,
+                point.column + 1
+            ));
+        }
+    }
+    Ok(())
+}
+
 pub(super) fn imports(root: Node, code: &str, changes: &mut Vec<(usize, Change)>) {
     for (pos, _) in code.match_indices(IMPORT) {
         if let Some(call) = import_call(root, pos)
+            && single_module_specifier(call)
             && import_type(root, call, code)
         {
             changes.push((pos, Change::Fill(Fill::ImportType, call.byte_range().len())));
@@ -42,15 +60,19 @@ fn argument_kind(child: Node) -> Option<&'static str> {
 
 fn import_call(root: Node, pos: usize) -> Option<Node> {
     let keyword = root.descendant_for_byte_range(pos, pos + IMPORT.len())?;
-    let call = keyword.parent()?.parent()?;
-    if keyword.kind() != IMPORT || call.kind() != "call_expression" || call.has_error() {
-        return None;
-    }
-    let args = call.child_by_field_name("arguments")?;
+    let callee = keyword.parent()?;
+    let call = callee.parent()?;
+    (callee.kind() == IMPORT && call.kind() == "call_expression" && !call.has_error())
+        .then_some(call)
+}
+
+fn single_module_specifier(call: Node) -> bool {
+    let Some(args) = call.child_by_field_name("arguments") else {
+        return false;
+    };
     args.children(&mut args.walk())
         .filter_map(argument_kind)
         .eq(["(", "string", ")"])
-        .then_some(call)
 }
 
 fn import_type(root: Node, call: Node, code: &str) -> bool {
@@ -340,11 +362,34 @@ mod tests {
     }
 
     #[test]
+    fn rejects_generic_imports_even_when_the_outer_call_parses_as_comparisons() {
+        for code in [
+            "function f(x) { return load<import<Row>('db').Schema>(x); }",
+            "async function f(x) { return await load<typeof import /* src */ <T>('db')>(x)\n}",
+        ] {
+            for name in ["a.ts", "a.tsx"] {
+                let error = measure_source(name, code).unwrap_err();
+                assert!(error.contains("parser rejected"), "{name}: {error}");
+            }
+        }
+    }
+
+    #[test]
+    fn only_the_import_keyword_rejects_type_arguments() {
+        let code = "function f() { return [api.import<T>('x'), import.meta<T>('y'),\n\
+            load<typeof import /* <T> */ ('db')>()]; }";
+        let report = measure_source("a.ts", code).unwrap();
+        assert_eq!(report.functions[0].calls, 3);
+        assert_eq!(report.imports, ["db".into()].into());
+    }
+
+    #[test]
     fn never_blanks_invalid_syntax_or_runtime_expressions() {
         for code in [
             "export * from 'a' with { type: getValue() };",
             "export * from 'a' with { type: 'a' extra: 'b' };",
             "const m = original<typeof import('a', 'b')>();",
+            "const m = original<typeof import<T>('a')>();",
             "const r = sql<{ id: }>`x`;",
             "const v = <p>R&D</p>; const x = &a;",
         ] {
