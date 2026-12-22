@@ -1,10 +1,36 @@
+//! Purpose: Resolve JavaScript binding targets for functions in initializers.
+//! Invariants: Each pattern indexes its keys once. Uncertain projections keep the whole target.
+//! Verify: cargo test --locked --test compare
+
 use big_code_analysis::tree_sitter::Node;
+use std::collections::{HashMap, hash_map::Entry};
 
 mod keys;
 
 use keys::static_key;
 
+#[derive(Default)]
+pub(super) struct Properties<'a> {
+    keys: HashMap<usize, Option<blake3::Hash>>,
+    patterns: HashMap<usize, Result<ObjectPattern<'a>, ()>>,
+}
+
+fn key_digest(units: impl IntoIterator<Item = u16>) -> blake3::Hash {
+    let bytes: Vec<_> = units.into_iter().flat_map(u16::to_le_bytes).collect();
+    blake3::hash(&bytes)
+}
+
+impl<'a> Properties<'a> {
+    pub(super) fn key(&mut self, member: Node, code: &str) -> Option<blake3::Hash> {
+        match self.keys.entry(member.id()) {
+            Entry::Occupied(entry) => *entry.get(),
+            Entry::Vacant(entry) => *entry.insert(static_key(member, code).map(key_digest)),
+        }
+    }
+}
+
 pub(super) fn target_for_function<'a>(
+    properties: &mut Properties<'a>,
     owner: Node<'a>,
     child: Option<Node<'a>>,
     function: Node<'a>,
@@ -18,7 +44,7 @@ pub(super) fn target_for_function<'a>(
         .child_by_field_name("value")
         .or_else(|| owner.child_by_field_name("right"));
     if initializer.is_some() && initializer == child && is_pattern(target) {
-        return project(target, initializer?, function, code).unwrap_or(Some(target));
+        return project(properties, target, initializer?, function, code).unwrap_or(Some(target));
     }
     Some(target)
 }
@@ -47,11 +73,12 @@ fn is_pattern(node: Node) -> bool {
 }
 
 enum PathStep {
-    Property(Vec<u16>),
+    Property(blake3::Hash),
     Slot(usize),
 }
 
 fn project<'a>(
+    properties: &mut Properties<'a>,
     mut pattern: Node<'a>,
     mut value: Node<'a>,
     function: Node<'a>,
@@ -82,7 +109,7 @@ fn project<'a>(
             continue;
         }
         let step = match value.kind() {
-            "object" => PathStep::Property(static_key(child, code).ok_or(())?),
+            "object" => PathStep::Property(properties.key(child, code).ok_or(())?),
             "array" => {
                 let (slot, _) = array_elements(value)
                     .take_while(|(_, element)| element.kind() != "spread_element")
@@ -93,10 +120,12 @@ fn project<'a>(
             _ => return Err(()),
         };
         let binding = match (pattern.kind(), step) {
-            ("object_pattern", PathStep::Property(key)) => property_binding(pattern, &key, code)?,
+            ("object_pattern", PathStep::Property(key)) => {
+                property_binding(properties, pattern, key, code)?
+            }
             ("object_pattern", PathStep::Slot(slot)) => {
-                let key: Vec<_> = slot.to_string().encode_utf16().collect();
-                property_binding(pattern, &key, code)?
+                let key = key_digest(slot.to_string().encode_utf16());
+                property_binding(properties, pattern, key, code)?
             }
             ("array_pattern", PathStep::Slot(slot)) => slot_binding(pattern, slot)?,
             _ => return Err(()),
@@ -130,37 +159,72 @@ fn wrapped_expression(node: Node<'_>) -> Option<Node<'_>> {
         .nth(index)
 }
 
+#[derive(Default)]
+struct ObjectPattern<'a> {
+    bindings: HashMap<blake3::Hash, Option<Node<'a>>>,
+    has_rest: bool,
+}
+
 fn property_binding<'a>(
+    properties: &mut Properties<'a>,
     pattern: Node<'a>,
-    key: &[u16],
+    key: blake3::Hash,
     code: &str,
 ) -> Result<Option<Node<'a>>, ()> {
+    let entry = match properties.patterns.entry(pattern.id()) {
+        Entry::Occupied(entry) => return lookup(entry.get(), key),
+        Entry::Vacant(entry) => entry,
+    };
     let mut cursor = pattern.walk();
-    let mut binding = None;
-    let mut has_rest = false;
+    let mut result = ObjectPattern::default();
     for member in pattern
         .named_children(&mut cursor)
         .filter(|child| !child.is_extra())
     {
-        if member.kind() == "rest_pattern" {
-            has_rest = true;
-            continue;
-        }
-        if static_key(member, code).ok_or(())? != key {
-            continue;
-        }
-        if binding.is_some() {
+        if result.add(member, code).is_err() {
+            entry.insert(Err(()));
             return Err(());
         }
-        binding = Some(match member.kind() {
+    }
+    lookup(entry.insert(Ok(result)), key)
+}
+
+impl<'a> ObjectPattern<'a> {
+    fn add(&mut self, member: Node<'a>, code: &str) -> Result<(), ()> {
+        if member.kind() == "rest_pattern" {
+            self.has_rest = true;
+            return Ok(());
+        }
+        let key = key_digest(static_key(member, code).ok_or(())?);
+        let binding = match member.kind() {
             "pair_pattern" => member.child_by_field_name("value").ok_or(())?,
             _ => member,
-        });
+        };
+        // A duplicate makes only that key ambiguous.
+        match self.bindings.entry(key) {
+            Entry::Vacant(entry) => {
+                entry.insert(Some(binding));
+            }
+            Entry::Occupied(mut entry) => {
+                entry.insert(None);
+            }
+        }
+        Ok(())
     }
-    if binding.is_none() && has_rest {
+}
+
+fn lookup<'a>(
+    pattern: &Result<ObjectPattern<'a>, ()>,
+    key: blake3::Hash,
+) -> Result<Option<Node<'a>>, ()> {
+    let Ok(pattern) = pattern else {
         return Err(());
+    };
+    match pattern.bindings.get(&key) {
+        Some(Some(binding)) => Ok(Some(*binding)),
+        None if !pattern.has_rest => Ok(None),
+        _ => Err(()),
     }
-    Ok(binding)
 }
 
 fn slot_binding(pattern: Node<'_>, slot: usize) -> Result<Option<Node<'_>>, ()> {
