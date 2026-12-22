@@ -294,15 +294,17 @@ fn scope<'tree>(n: Node<'tree>, root: Node<'tree>) -> Node<'tree> {
     root
 }
 
+type BindingKey<'a> = (&'a str, Option<usize>);
+
 #[derive(Default)]
 struct Locals<'a> {
     bindings: Vec<Binding<'a>>,
-    by_name: BTreeMap<&'a str, Vec<usize>>,
+    by_name: BTreeMap<BindingKey<'a>, Vec<usize>>,
 }
 
 impl<'a> Locals<'a> {
-    fn resolve(&mut self, name: &'a str, pos: usize) -> Option<usize> {
-        let indices = self.by_name.get_mut(name)?;
+    fn resolve(&mut self, key: BindingKey<'a>, pos: usize) -> Option<usize> {
+        let indices = self.by_name.get_mut(&key)?;
         while let Some(&i) = indices.last() {
             if self.bindings[i].end > pos {
                 return Some(i);
@@ -312,11 +314,11 @@ impl<'a> Locals<'a> {
         None
     }
 
-    fn define(&mut self, name: &'a str, declaration: Option<usize>, end: usize) -> usize {
+    fn define(&mut self, key: BindingKey<'a>, declaration: Option<usize>, end: usize) -> usize {
         let i = self.bindings.len();
-        self.by_name.entry(name).or_default().push(i);
+        self.by_name.entry(key).or_default().push(i);
         self.bindings.push(Binding {
-            name,
+            name: key.0,
             declaration,
             end,
             first_capture: None,
@@ -327,17 +329,29 @@ impl<'a> Locals<'a> {
         i
     }
 
-    fn binding(&mut self, name: &'a str, at: usize, end: usize) -> &mut Binding<'a> {
-        let i = match self.resolve(name, at) {
+    fn binding(
+        &mut self,
+        (name, class): BindingKey<'a>,
+        at: usize,
+        end: usize,
+    ) -> &mut Binding<'a> {
+        if class.is_some()
+            && let Some(i) = self.resolve((name, class), at)
+        {
+            return &mut self.bindings[i];
+        }
+        let local = (name, None);
+        let i = match self.resolve(local, at) {
             Some(i) if self.bindings[i].end <= end => i,
-            _ => self.define(name, None, end),
+            _ => self.define(local, None, end),
         };
         &mut self.bindings[i]
     }
 
     fn observe(&mut self, event: Event<'a, '_>, root: Node) {
-        let Event { at, name, action } = event;
-        match action {
+        let at = event.at;
+        let name = (event.name, event.class);
+        match event.action {
             Action::Declare { pos, end } => {
                 self.define(name, Some(pos), end);
             }

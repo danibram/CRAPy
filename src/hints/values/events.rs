@@ -1,5 +1,5 @@
 //! Purpose: Put declarations and uses in the order needed to resolve captured names.
-//! Invariants: Each function owns its parameters and locals. Defaults see the enclosing scope.
+//! Invariants: Each function owns its parameters and locals. Python defaults see the enclosing scope.
 //! Verify: cargo build --locked --bins && python3 -I tests/acceptance/cr078_closures.py
 
 use super::{declaration, field, pattern, python_binding_end, scope, variable};
@@ -10,6 +10,7 @@ use std::collections::BTreeSet;
 pub(super) struct Event<'code, 'tree> {
     pub at: usize,
     pub name: &'code str,
+    pub class: Option<usize>,
     pub action: Action<'tree>,
 }
 
@@ -33,23 +34,58 @@ pub(super) enum Action<'tree> {
 #[derive(Clone, Copy)]
 struct Function<'tree> {
     node: Node<'tree>,
+    parameter_start: usize,
     body: usize,
-    depth: usize,
+    // Reads from this offset onward can run after the proposed block.
+    capture_start: Option<usize>,
+    class: Option<usize>,
+}
+
+fn owns_this(node: Node) -> bool {
+    matches!(
+        node.kind(),
+        "function_expression"
+            | "function_declaration"
+            | "generator_function"
+            | "generator_function_declaration"
+            | "method_definition"
+    )
 }
 
 impl<'tree> Function<'tree> {
-    fn new(node: Node<'tree>, depth: usize) -> Self {
+    fn new(node: Node<'tree>, outer: Option<Self>) -> Self {
         let body = node.child_by_field_name("body").unwrap_or(node);
+        let parameter_start = parameter_scope_start(node, body);
+        let (class, capture_start) = match outer {
+            None => (None, None),
+            Some(outer) if node.kind() == "class_definition" => {
+                (Some(node.id()), outer.capture_start)
+            }
+            Some(outer) if outer.captured(node.start_byte()) => (outer.class, outer.capture_start),
+            Some(outer) => (outer.class, Some(parameter_start)),
+        };
         Self {
             node,
+            parameter_start,
             body: body.start_byte(),
-            depth,
+            capture_start,
+            class,
         }
     }
 
     fn captured(self, pos: usize) -> bool {
-        self.depth > 1 || self.depth == 1 && pos >= self.body
+        matches!(self.capture_start, Some(start) if pos >= start)
     }
+}
+
+fn parameter_scope_start(node: Node, body: Node) -> usize {
+    if owns_this(node) || node.kind() == "arrow_function" {
+        return node
+            .child_by_field_name("parameters")
+            .unwrap_or(body)
+            .start_byte();
+    }
+    body.start_byte()
 }
 
 struct Walk<'code, 'tree> {
@@ -64,20 +100,14 @@ impl<'code, 'tree> Walk<'code, 'tree> {
         self.events.push(Event {
             at,
             name,
+            class: None,
             action: Action::Declare { pos, end },
         });
     }
 
     fn enter(&mut self, node: Node<'tree>, outer: Function<'tree>) -> Function<'tree> {
-        let function = Function::new(node, outer.depth + 1);
-        if matches!(
-            node.kind(),
-            "function_expression"
-                | "function_declaration"
-                | "generator_function"
-                | "generator_function_declaration"
-                | "method_definition"
-        ) {
+        let function = Function::new(node, Some(outer));
+        if owns_this(node) {
             self.declare(
                 "this",
                 node.start_byte(),
@@ -129,7 +159,7 @@ impl<'code, 'tree> Walk<'code, 'tree> {
         }
         let owner = scope(target, function.node);
         let at = match pattern_parent.kind() {
-            _ if pos < function.body => function.body,
+            _ if pos < function.body => function.parameter_start,
             "let_declaration" | "short_var_declaration" | "var_spec" | "const_spec" => {
                 pattern_parent.end_byte()
             }
@@ -170,6 +200,7 @@ impl<'code, 'tree> Walk<'code, 'tree> {
                 self.events.push(Event {
                     at: pos,
                     name,
+                    class: None,
                     action: Action::RequireNonlocal,
                 });
                 return true;
@@ -188,18 +219,19 @@ impl<'code, 'tree> Walk<'code, 'tree> {
     }
 
     fn bind(&mut self, function: Function, name: &'code str, pos: usize, end: usize) {
-        let action = if self.nonlocal.contains(&(function.node.id(), name)) {
-            Action::WriteNonlocal
+        let (class, action) = if self.nonlocal.contains(&(function.node.id(), name)) {
+            (None, Action::WriteNonlocal)
         } else if function.node.kind() == "class_definition" {
-            return self.declare(name, pos, pos, end);
-        } else if function.depth > 0 {
+            (function.class, Action::Declare { pos, end })
+        } else if function.capture_start.is_some() {
             return self.declare(name, pos, function.body, end);
         } else {
-            Action::BindLocal { end }
+            (None, Action::BindLocal { end })
         };
         self.events.push(Event {
             at: pos,
             name,
+            class,
             action,
         });
     }
@@ -238,6 +270,7 @@ impl<'code, 'tree> Walk<'code, 'tree> {
         self.events.push(Event {
             at,
             name,
+            class: function.class,
             action: Action::Use {
                 target,
                 parent,
@@ -268,7 +301,13 @@ fn child_scope<'tree>(
 ) -> Function<'tree> {
     if node.kind() == "class_definition" && child.kind() == "block" {
         // The class body runs immediately. Only its methods introduce closures.
-        Function::new(node, function.depth)
+        Function::new(node, Some(function))
+    } else if node == function.node && child.start_byte() == function.body {
+        // Method defaults can read class attributes. The body skips the class namespace.
+        Function {
+            class: None,
+            ..function
+        }
     } else {
         function
     }
@@ -286,7 +325,7 @@ pub(super) fn collect<'code, 'tree>(
         nonlocal: BTreeSet::new(),
         events: Vec::new(),
     };
-    let mut stack = vec![(root, Function::new(root, 0))];
+    let mut stack = vec![(root, Function::new(root, None))];
     while let Some((node, mut function)) = stack.pop() {
         if python && matches!(node.kind(), "import_statement" | "import_from_statement") {
             walk.imports(function, node);
@@ -303,7 +342,8 @@ pub(super) fn collect<'code, 'tree>(
             stack.push((child, child_scope(function, node, child)));
         }
     }
-    // A parameter starts shadowing at the body, even when its default reads the same name.
+    // A Python parameter starts shadowing at the body, even when its default reads the same name.
+    // JavaScript and TypeScript parameters shadow outer names throughout the parameter list.
     walk.events.sort_by_key(position);
     walk.events
 }
