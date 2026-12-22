@@ -3,12 +3,14 @@
 //! Verify: cargo test --locked --test compare
 
 use super::{
-    ChangedHunk, ComparisonSide, FunctionLocation, FunctionMatch, TouchedFunctions,
-    compare_function, identity::match_function_files, ranges::touched_file_pair,
+    ChangedHunk, ComparisonSide, FunctionLocation, FunctionMatch, compare_function,
+    identity::match_function_files, ranges::touched_file_pair,
 };
 use crate::{Bound, FileReport, Measurement, Report, health};
 use std::borrow::Cow;
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashSet};
+
+pub(super) const CANDIDATE_LIMIT: usize = 20;
 
 /// A scan of a directory snapshot. Use the same logical scope for both revisions.
 /// Scope identifies the repository and scan selection independently of checkout location.
@@ -85,7 +87,10 @@ pub enum ComparisonError<'a> {
     Ambiguous {
         side: ComparisonSide,
         function: FunctionLocation<'a>,
+        /// The first 20 possible matches in source order, or all matches if fewer.
         candidates: Vec<FunctionLocation<'a>>,
+        /// Number of distinct possible matches before truncation.
+        total: usize,
     },
     MissingMeasurement {
         side: ComparisonSide,
@@ -285,7 +290,8 @@ fn validate_hunk_sequence(
 type MembershipEdits<'a, 'b> = BTreeMap<&'a str, (&'b PathEdit<'b>, Option<&'a str>)>;
 
 pub(super) struct Selection<'a, 'b> {
-    touched: &'b TouchedFunctions<'a>,
+    touched_old: HashSet<*const crate::Function>,
+    touched_new: HashSet<*const crate::Function>,
     old: &'b MembershipEdits<'a, 'b>,
     new: &'b MembershipEdits<'a, 'b>,
 }
@@ -305,14 +311,12 @@ impl<'a> Selection<'a, '_> {
         language: &'a str,
         positions: &Positions<'a>,
     ) -> bool {
-        let (functions, edits) = match side {
-            ComparisonSide::Base => (&self.touched.old, self.old),
-            ComparisonSide::Candidate => (&self.touched.new, self.new),
+        let (touched, edits) = match side {
+            ComparisonSide::Base => (&self.touched_old, self.old),
+            ComparisonSide::Candidate => (&self.touched_new, self.new),
         };
-        for f in functions {
-            if std::ptr::eq(*f, location.function) {
-                return true;
-            }
+        if touched.contains(&std::ptr::from_ref(location.function)) {
+            return true;
         }
         membership_changed_on_side(
             side,
@@ -437,28 +441,25 @@ fn coverage_change<'a>(
     None
 }
 
-fn collect_matches<'a>(
-    report: &mut ChangeReport<'a>,
-    policy: &crate::Policy,
-    matches: Vec<FunctionMatch<'a>>,
-    selection: Selection<'a, '_>,
-) {
-    for pair in matches {
-        if !pair.is_touched(selection.touched)
-            && !membership_changed(&pair, selection.old, selection.new)
-        {
-            report.changes.extend(coverage_change(pair, policy));
-            continue;
-        }
-        collect_pair(report, policy, pair);
-    }
-}
-
 fn collect_pair<'a>(
     report: &mut ChangeReport<'a>,
     policy: &crate::Policy,
+    selection: &Selection<'a, '_>,
     pair: FunctionMatch<'a>,
+    total: usize,
 ) {
+    if let FunctionMatch::Matched { old, new } = &pair
+        && !selection
+            .touched_old
+            .contains(&std::ptr::from_ref(old.function))
+        && !selection
+            .touched_new
+            .contains(&std::ptr::from_ref(new.function))
+        && !membership_changed(&pair, selection.old, selection.new)
+    {
+        report.changes.extend(coverage_change(pair, policy));
+        return;
+    }
     match pair {
         FunctionMatch::Matched { old, new } => {
             collect_changes(report, policy, Some(old), Some(new))
@@ -474,6 +475,7 @@ fn collect_pair<'a>(
                 side,
                 function,
                 candidates,
+                total,
             });
         }
     }
@@ -630,10 +632,8 @@ fn compare_changes_with_separator<'a>(
         .collect();
     let old_omitted = omitted_paths(base, &known_paths, separator);
     let new_omitted = omitted_paths(candidate, &known_paths, separator);
-    let mut touched = TouchedFunctions {
-        old: Vec::new(),
-        new: Vec::new(),
-    };
+    let mut touched_old = HashSet::new();
+    let mut touched_new = HashSet::new();
     let mut mappings = Vec::new();
     let mut old_edits = BTreeMap::new();
     let mut new_edits = BTreeMap::new();
@@ -696,8 +696,8 @@ fn compare_changes_with_separator<'a>(
                     report.errors.push(edit_error(edit, reason));
                     continue;
                 }
-                touched.old.extend(selection.old);
-                touched.new.extend(selection.new);
+                touched_old.extend(selection.old.into_iter().map(std::ptr::from_ref));
+                touched_new.extend(selection.new.into_iter().map(std::ptr::from_ref));
             }
             Err((side, error)) => {
                 let path = match side {
@@ -729,8 +729,8 @@ fn compare_changes_with_separator<'a>(
             (Some(old), Some(new)) if old.path != new.path => {
                 mappings.push((old.path.as_str(), new.path.as_str()));
                 if edit.old_path != edit.new_path && old.language != new.language {
-                    touched.old.extend(&old.functions);
-                    touched.new.extend(&new.functions);
+                    touched_old.extend(old.functions.iter().map(std::ptr::from_ref));
+                    touched_new.extend(new.functions.iter().map(std::ptr::from_ref));
                 }
             }
             (Some(_), None)
@@ -804,16 +804,14 @@ fn compare_changes_with_separator<'a>(
         .iter()
         .map(|(path, file)| (*file, !new_without_path_claim.contains(path.as_ref())));
     let selection = Selection {
-        touched: &touched,
+        touched_old,
+        touched_new,
         old: &old_edits,
         new: &new_edits,
     };
-    collect_matches(
-        &mut report,
-        policy,
-        match_function_files(old, new, &mappings, Some(&selection)),
-        selection,
-    );
+    match_function_files(old, new, &mappings, Some(&selection), |pair, total| {
+        collect_pair(&mut report, policy, &selection, pair, total);
+    });
     report.changes.sort_by_cached_key(|row| {
         (
             comparison_path(row.location.path, separator),

@@ -56,6 +56,12 @@ Errors take precedence over findings. A passing result says nothing about whethe
 
 With `--json`, the result includes `mode`, `verdict`, `errors`, the full `candidate` report and a `comparison` with both verdicts, errors and metric changes. Paths in the report, changes and churn are relative to the scanned folder.
 
+If CRAPy cannot pair a function with confidence, it reports the file, first line, name and side. The message gives the total number of possible matches on the other side and lists up to three locations in source order. Text output, both JSON error lists and the MCP `compare_changes` tool use the same message.
+
+```text
+Unverified  a.js:1 The unnamed function in the base has 2 possible matches in the candidate at a.js:1, a.js:2.
+```
+
 Use `--functions` or `--explain` to print the candidate's function details after the comparison header. With `--context`, the candidate includes the same duplicate groups and module analysis as a scan of the working directory. Closing the output pipe early keeps the verdict's exit code.
 
 By default the exit code follows the candidate verdict, so unchanged debt still returns 1. Add `--ratchet` to opt into the regression exit code: the top-level verdict becomes the comparison verdict, and the envelope `mode` is `ratchet`. A new violation or a larger excess returns 1. Unchanged or reduced debt returns 0. The envelope also carries `churn`. For each changed file it counts the commits that touch its base path among the last 100 first-parent commits ending at the resolved base. It records `inspected` (commits actually read), `shallow`, per-file `commits` and a `hotspots` list sorted by descending count, then path. An added path has zero. Unavailable history is `null` with an entry in `diagnostics`, and such files stay out of `hotspots`. Churn only ranks files: history depth never changes a verdict or exit code. `--ratchet` without `--diff` is a usage error and returns 2. An unverified comparison or candidate scan, an unknown ref or a non-Git path returns 2 in either mode. `cargo crapy` accepts the same options.
@@ -235,6 +241,8 @@ tests/acceptance/cr064.py:84 draw  cognitive 22.00 (max 20)
 Follow a hint only if you can give the helper a meaningful name. CRAPy infers inputs and outputs from names and lexical scope without checking types or tracking aliases. Review both lists and check for mutations and early exits. The [loop in `draw`](../tests/acceptance/cr064.py#L97-L102) changes the queues even though `outputs` is empty. Run the tests and scan the edited code again. Stop splitting when both functions meet the limits.
 
 ## Call CRAPy from Rust
+
+Use `Display` to print a `ComparisonError` from `compare_changes`. In `ComparisonError::Ambiguous`, `total` counts all distinct possible matches. The `candidates` vector holds the first 20 in source order, or all of them when `total` is 20 or less. Use `match_functions` if you need every location.
 
 For a function in `report.files[i].functions`, `report.findings_for(function)` and `report.warnings_for(function)` return `Vec<&Finding>` in the current order of each vector. `report.hint_for(function)` returns `Option<&Hint>`. You can sort, filter or clear the rows. A function from a separate scan of the same source gets empty vectors and no hint.
 

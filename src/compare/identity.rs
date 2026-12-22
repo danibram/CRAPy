@@ -73,7 +73,7 @@ struct Entry<'a> {
     known_owner: bool,
 }
 
-fn named(name: &str) -> bool {
+pub(super) fn named(name: &str) -> bool {
     !name.is_empty() && name != "<anonymous>"
 }
 
@@ -230,12 +230,15 @@ pub fn match_functions<'a>(
     new: &'a [FileReport],
     path_mappings: &[(&str, &'a str)],
 ) -> Vec<FunctionMatch<'a>> {
+    let mut results = Vec::new();
     match_function_files(
         old.iter().map(|file| (file, true)),
         new.iter().map(|file| (file, true)),
         path_mappings,
         None,
-    )
+        |pair, _| results.push(pair),
+    );
+    results
 }
 
 fn pair_names(
@@ -266,20 +269,13 @@ pub(super) fn match_function_files<'a>(
     new: impl Iterator<Item = (&'a FileReport, bool)>,
     path_mappings: &[(&str, &'a str)],
     selection: Option<&Selection<'a, '_>>,
-) -> Vec<FunctionMatch<'a>> {
+    mut emit: impl FnMut(FunctionMatch<'a>, usize),
+) {
     let old = entries(old, &path_mappings.iter().copied().collect());
     let new = entries(new, &HashMap::new());
-    let new_names = groups(&new, |_, entry| entry.name_key());
+    let new_names = candidates::by_name(&new);
     let base_names = candidates::by_name(&old);
-    let mut old_names = Vec::with_capacity(old.len());
-    for entry in &old {
-        let group = entry
-            .name_key()
-            .and_then(|key| new_names.get(&key))
-            .map(Vec::as_slice)
-            .unwrap_or_default();
-        old_names.push(Names::new(entry, group, &new));
-    }
+    let old_names = candidates::name_matches(&old, &new_names, &new);
     let reverse_names = candidates::name_matches(&new, &base_names, &old);
     let (mut pairs, mut used) = pair_names(&old, &new, &old_names, &reverse_names);
     let old_declarations = groups(&old, |i, entry| {
@@ -307,81 +303,38 @@ pub(super) fn match_function_files<'a>(
         used[j] = true;
     }
 
-    let mut links = candidates::Links::new(&old, &new, &pairs, &used, selection);
-    let selected_names = links.subset(&new_names);
-    let fingerprints = groups(&new, |_, entry| entry.fingerprint_key());
-    let selected_fingerprints = links.subset(&fingerprints);
-    for (i, entry) in old.iter().enumerate().filter(|(i, _)| pairs[*i].is_none()) {
-        let fingerprints = links.targets(i, &fingerprints, &selected_fingerprints);
-        let exact = entry
-            .fingerprint_key()
-            .and_then(|key| fingerprints.get(&key));
-        let names = links.names(i, &old_names[i], entry, &selected_names);
-        for j in names
-            .iter()
-            .chain(exact.into_iter().flatten())
-            .copied()
-            .filter(|j| !used[*j])
-        {
-            links.connect(i, j);
-        }
-    }
-
     let (old_local, new_local) = local_anonymous_groups(&old, &new, &pairs, &used);
-    let move_names = groups(&new, |_, entry| entry.move_name_key());
-    let selected_moves = links.subset(&move_names);
-    for (i, entry) in old.iter().enumerate().filter(|(i, _)| pairs[*i].is_none()) {
-        let move_names = links.targets(i, &move_names, &selected_moves);
-        for &j in entry
-            .move_name_key()
-            .and_then(|key| move_names.get(&key))
-            .into_iter()
-            .flatten()
-        {
-            let can_move = named(&entry.location.function.name) || (!old_local[i] && !new_local[j]);
-            if used[j] || !can_move {
-                continue;
-            }
-            links.connect(i, j);
-        }
-    }
-    links.deduplicate();
-    let old_edges = &links.old;
-    let new_edges = &links.new;
-
-    let mut results = Vec::new();
+    let paired: Vec<_> = pairs.iter().map(Option::is_some).collect();
+    let include_old = candidates::select(&old, &new, &used, ComparisonSide::Base, selection);
+    let include_new = candidates::select(&new, &old, &paired, ComparisonSide::Candidate, selection);
+    let limit = selection.map(|_| super::report::CANDIDATE_LIMIT);
+    let mut forward = candidates::Links::new(&new, &used, &new_local, limit);
     for (i, entry) in old.iter().enumerate() {
-        let function = entry.location;
-        if !links.include_old[i] {
-            continue;
+        if let Some(j) = pairs[i] {
+            emit(
+                FunctionMatch::Matched {
+                    old: entry.location,
+                    new: new[j].location,
+                },
+                0,
+            );
+        } else if include_old[i] {
+            let (pair, total) =
+                forward.unresolved(ComparisonSide::Base, entry, old_names[i], old_local[i]);
+            emit(pair, total);
         }
-        results.push(match pairs[i] {
-            Some(j) => FunctionMatch::Matched {
-                old: function,
-                new: new[j].location,
-            },
-            None if old_edges[i].is_empty() => FunctionMatch::Removed(function),
-            None => FunctionMatch::Unverified {
-                side: ComparisonSide::Base,
-                function,
-                candidates: old_edges[i].iter().map(|&j| new[j].location).collect(),
-            },
-        });
     }
-    for (j, entry) in new.iter().enumerate().filter(|(j, _)| !used[*j]) {
-        let function = entry.location;
-        if !links.include_new[j] {
-            continue;
+
+    let mut reverse = candidates::Links::new(&old, &paired, &old_local, limit);
+    for (j, entry) in new.iter().enumerate() {
+        if !used[j] && include_new[j] {
+            let (pair, total) = reverse.unresolved(
+                ComparisonSide::Candidate,
+                entry,
+                reverse_names[j],
+                new_local[j],
+            );
+            emit(pair, total);
         }
-        results.push(if new_edges[j].is_empty() {
-            FunctionMatch::Added(function)
-        } else {
-            FunctionMatch::Unverified {
-                side: ComparisonSide::Candidate,
-                function,
-                candidates: new_edges[j].iter().map(|&i| old[i].location).collect(),
-            }
-        });
     }
-    results
 }

@@ -2,7 +2,7 @@
 //! Invariants: A mapped survivor must be unresolved on both sides and share its name and scope.
 //! Verify: cargo test --locked --test compare
 
-use super::{ComparisonSide, Entry, HashMap, ScopePart};
+use super::{ComparisonSide, Entry, FunctionLocation, FunctionMatch, HashMap, ScopePart, groups};
 use crate::compare::report::{Positions, Selection};
 
 type Key<'a> = (&'a str, &'a str, &'a str);
@@ -45,7 +45,7 @@ pub(super) struct Names<'s, 'a> {
 }
 
 impl<'s, 'a> Names<'s, 'a> {
-    pub(super) fn new(entry: &Entry<'a>, indices: &'s [usize], entries: &'s [Entry<'a>]) -> Self {
+    fn new(entry: &Entry<'a>, indices: &'s [usize], entries: &'s [Entry<'a>]) -> Self {
         Self {
             indices,
             scope: entry.location.function.lexical_scope(),
@@ -88,7 +88,7 @@ impl<'s> Iterator for Compatible<'s, '_> {
     }
 }
 
-fn select<'a>(
+pub(super) fn select<'a>(
     entries: &[Entry<'a>],
     opposite: &[Entry<'a>],
     paired: &[bool],
@@ -115,85 +115,111 @@ fn select<'a>(
 
 // If the base function needs no result, only candidate functions that need a
 // result can use this link. Keep both directions in source order.
-pub(super) struct Links {
-    pub(super) include_old: Vec<bool>,
-    pub(super) include_new: Vec<bool>,
-    pub(super) old: Vec<Vec<usize>>,
-    pub(super) new: Vec<Vec<usize>>,
+pub(super) struct Links<'s, 'a> {
+    entries: &'s [Entry<'a>],
+    paired: &'s [bool],
+    fingerprints: Groups<'a>,
+    moves: Groups<'a>,
+    limit: Option<usize>,
+    cache: HashMap<Query<'a>, Candidates<'a>>,
 }
 
-impl Links {
-    pub(super) fn new<'a>(
-        old: &[Entry<'a>],
-        new: &[Entry<'a>],
-        pairs: &[Option<usize>],
-        used: &[bool],
-        selection: Option<&Selection<'a, '_>>,
+#[derive(Hash, PartialEq, Eq)]
+struct Query<'a> {
+    name: Option<Key<'a>>,
+    scope: Option<&'a [ScopePart]>,
+    fingerprint: Option<Key<'a>>,
+    movement: Option<Key<'a>>,
+}
+
+#[derive(Clone)]
+struct Candidates<'a> {
+    locations: Vec<FunctionLocation<'a>>,
+    total: usize,
+}
+
+impl<'s, 'a> Links<'s, 'a> {
+    pub(super) fn new(
+        entries: &'s [Entry<'a>],
+        paired: &'s [bool],
+        local: &[bool],
+        limit: Option<usize>,
     ) -> Self {
-        let paired: Vec<_> = pairs.iter().map(Option::is_some).collect();
-        let mut include_old = select(old, new, used, ComparisonSide::Base, selection);
-        let include_new = select(new, old, &paired, ComparisonSide::Candidate, selection);
-        for (include, matched) in include_old.iter_mut().zip(paired) {
-            *include |= matched;
-        }
         Self {
-            include_old,
-            include_new,
-            old: vec![Vec::new(); old.len()],
-            new: vec![Vec::new(); new.len()],
+            entries,
+            paired,
+            fingerprints: groups(entries, |i, entry| {
+                entry.fingerprint_key().filter(|_| !paired[i])
+            }),
+            moves: groups(entries, |i, entry| {
+                entry.move_name_key().filter(|_| !paired[i] && !local[i])
+            }),
+            limit,
+            cache: HashMap::new(),
         }
     }
 
-    pub(super) fn subset<'a>(&self, groups: &Groups<'a>) -> Groups<'a> {
-        let mut subset = Groups::new();
-        if self.include_old.contains(&false) {
-            for (&key, indices) in groups {
-                for &i in indices {
-                    if self.include_new[i] {
-                        subset.entry(key).or_default().push(i);
-                    }
-                }
-            }
+    fn candidates(&self, query: &Query<'a>, names: Names<'_, 'a>, limit: usize) -> Candidates<'a> {
+        let mut indices: Vec<_> = names.iter().copied().filter(|&i| !self.paired[i]).collect();
+        if let Some(group) = query
+            .fingerprint
+            .and_then(|key| self.fingerprints.get(&key))
+        {
+            indices.extend_from_slice(group);
         }
-        subset
+        if let Some(group) = query.movement.and_then(|key| self.moves.get(&key)) {
+            indices.extend_from_slice(group);
+        }
+        indices.sort_unstable();
+        indices.dedup();
+        let total = indices.len();
+        let locations = indices
+            .into_iter()
+            .take(limit)
+            .map(|i| self.entries[i].location)
+            .collect();
+        Candidates { locations, total }
     }
 
-    pub(super) fn targets<'s, 'a>(
-        &self,
-        i: usize,
-        all: &'s Groups<'a>,
-        subset: &'s Groups<'a>,
-    ) -> &'s Groups<'a> {
-        if self.include_old[i] { all } else { subset }
+    // Only comparisons reuse bounded samples. Full matches go straight to the caller.
+    fn sample(&mut self, query: Query<'a>, names: Names<'_, 'a>) -> Candidates<'a> {
+        let Some(limit) = self.limit else {
+            return self.candidates(&query, names, usize::MAX);
+        };
+        if let Some(found) = self.cache.get(&query) {
+            return found.clone();
+        }
+        let found = self.candidates(&query, names, limit);
+        self.cache.insert(query, found.clone());
+        found
     }
 
-    pub(super) fn names<'s, 'a>(
-        &self,
-        i: usize,
-        all: &Names<'s, 'a>,
+    pub(super) fn unresolved(
+        &mut self,
+        side: ComparisonSide,
         entry: &Entry<'a>,
-        subset: &'s Groups<'a>,
-    ) -> Names<'s, 'a> {
-        if self.include_old[i] {
-            *all
-        } else {
-            Names::new(entry, lookup(entry, subset), all.entries)
-        }
-    }
-
-    pub(super) fn connect(&mut self, i: usize, j: usize) {
-        if self.include_old[i] {
-            self.old[i].push(j);
-        }
-        if self.include_new[j] {
-            self.new[j].push(i);
-        }
-    }
-
-    pub(super) fn deduplicate(&mut self) {
-        for edges in self.old.iter_mut().chain(&mut self.new) {
-            edges.sort_unstable();
-            edges.dedup();
-        }
+        names: Names<'_, 'a>,
+        local: bool,
+    ) -> (FunctionMatch<'a>, usize) {
+        let query = Query {
+            name: entry.name_key(),
+            scope: names.scope,
+            fingerprint: entry
+                .fingerprint_key()
+                .filter(|key| self.fingerprints.contains_key(key)),
+            movement: entry.move_name_key().filter(|_| !local),
+        };
+        let candidates = self.sample(query, names);
+        let function = entry.location;
+        let result = match (candidates.total, side) {
+            (0, ComparisonSide::Base) => FunctionMatch::Removed(function),
+            (0, ComparisonSide::Candidate) => FunctionMatch::Added(function),
+            _ => FunctionMatch::Unverified {
+                side,
+                function,
+                candidates: candidates.locations,
+            },
+        };
+        (result, candidates.total)
     }
 }

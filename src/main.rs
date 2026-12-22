@@ -438,7 +438,7 @@ fn run_diff(
             })
         })
         .collect();
-    let errors: Vec<String> = change.errors.iter().map(|e| format!("{e:?}")).collect();
+    let errors: Vec<String> = change.errors.iter().map(ToString::to_string).collect();
     let file_churn: Vec<_> = churn
         .files
         .iter()
@@ -542,7 +542,7 @@ fn print_diff(
         writeln!(out, "  Churn {path}  {commits} commits")?;
     }
     for err in &change.errors {
-        writeln!(out, "Unverified  {err:?}")?;
+        writeln!(out, "Unverified  {err}")?;
     }
     Ok(())
 }
@@ -552,7 +552,7 @@ fn output_code(code: u8, result: io::Result<()>) -> u8 {
         Ok(()) => code,
         Err(error) if error.kind() == io::ErrorKind::BrokenPipe => code,
         Err(error) => {
-            eprintln!("Cannot write report: {error}");
+            let _ = writeln!(io::stderr(), "Cannot write report: {error}");
             2
         }
     }
@@ -590,7 +590,8 @@ fn main() -> ExitCode {
 
         #[cfg(not(feature = "mcp"))]
         {
-            eprintln!(
+            let _ = writeln!(
+                io::stderr(),
                 "This build does not include the MCP server. Build it with `cargo build --locked --features mcp`. See docs/agents.md for why."
             );
             return ExitCode::from(2);
@@ -607,7 +608,7 @@ fn main() -> ExitCode {
                 }
                 return output_code(2, print_json(&error)).into();
             } else {
-                eprintln!("Unverified  {e}");
+                let _ = writeln!(io::stderr(), "Unverified  {e}");
             }
             2.into()
         }

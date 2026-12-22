@@ -2,6 +2,9 @@
 //! Invariants: Both snapshots use the same policy unless the test checks incompatibility.
 //! Verify: cargo test --locked --test compare
 
+#[path = "ambiguity.rs"]
+mod ambiguity;
+
 use super::cr002_hunk as hunk;
 use crapy::{
     Bound, ChangeReport, ChangeStatus, ComparisonError, ComparisonSide, Measurement, PathEdit,
@@ -669,6 +672,7 @@ fn cr004_exposed_callback_requires_identity_evidence() {
             side: ComparisonSide::Candidate,
             function,
             candidates,
+            total: 1,
         }] if function.function.line == 2 && candidates.len() == 1
     ));
     assert!(report.changes.is_empty());
@@ -741,6 +745,7 @@ fn cr004_same_line_callback_membership() {
             side: ComparisonSide::Candidate,
             function,
             candidates,
+            total: 1,
         }] if function.function.line == 2 && candidates.len() == 1
     ));
     assert!(report.changes.is_empty());
@@ -1408,14 +1413,14 @@ fn cr004_b26_move_requires_intact_declaration_to_resolve_competition() {
             };
             for (line, origin) in [(1, name), (2, "cost")] {
                 assert!(report.errors.iter().any(|error| matches!(error,
-                    ComparisonError::Ambiguous { side, function, candidates }
+                    ComparisonError::Ambiguous { side, function, candidates, .. }
                         if *side == a_side && function.path == "a.ts"
                             && function.function.line == line && function.function.name == origin
                             && matches!(candidates.as_slice(), [peer] if peer.path == "b.ts")
                 )));
             }
             assert!(report.errors.iter().any(|error| matches!(error,
-                ComparisonError::Ambiguous { side, function, candidates }
+                ComparisonError::Ambiguous { side, function, candidates, .. }
                     if *side == b_side && function.path == "b.ts"
                         && candidates.iter().map(|peer| (peer.path, peer.function.line))
                             .eq([("a.ts", 1), ("a.ts", 2)])
@@ -1513,7 +1518,7 @@ fn cr004_b26_intact_inner_move_requires_same_external_owner() {
                     (b_side, "b.ts", 1, &[("a.ts", 1), ("a.ts", 2)][..]),
                 ] {
                     assert!(report.errors.iter().any(|error| matches!(error,
-                        ComparisonError::Ambiguous { side: actual, function, candidates }
+                        ComparisonError::Ambiguous { side: actual, function, candidates, .. }
                             if *actual == side && function.path == path
                                 && function.function.line == line && function.function.name == "inner"
                                 && candidates.iter().all(|peer| peer.function.name == "inner")
@@ -1625,7 +1630,7 @@ fn check_multiline_owner_edits(wrapper: &str) {
             for line in [2 + offset, 4 + offset] {
                 assert!(
                     report.errors.iter().any(|error| matches!(error,
-                        ComparisonError::Ambiguous { side: actual, function, candidates }
+                        ComparisonError::Ambiguous { side: actual, function, candidates, .. }
                             if *actual == side && function.path == "cost.ts"
                                 && function.function.line == line
                                 && candidates.iter().map(|peer| (peer.path, peer.function.line))
@@ -1766,7 +1771,7 @@ fn cr004_b27_unresolved_binding_target_edits_preserve_ambiguity() {
                 for line in [3, 6] {
                     assert!(
                         report.errors.iter().any(|error| matches!(error,
-                            ComparisonError::Ambiguous { side: actual, function, candidates }
+                            ComparisonError::Ambiguous { side: actual, function, candidates, .. }
                                 if *actual == side && function.path == path
                                     && function.function.name == function_name
                                     && function.function.line == line

@@ -118,6 +118,7 @@ pub fn compare_function(
     })
 }
 
+mod display;
 mod ranges;
 pub use ranges::{ChangedHunk, LineChange, TouchedFunctions, touched_functions};
 
