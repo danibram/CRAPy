@@ -722,6 +722,65 @@ pub(crate) fn scan(source: &Source, code: &str) -> Result<ScannedFile, String> {
 
 #[cfg(test)]
 mod tests {
+    fn array_targets(source: &str) -> Vec<Option<&str>> {
+        let parsed = super::compat::parse("a.js", source, super::LANG::Javascript).unwrap();
+        let mut nodes = super::classify(&parsed.ast, parsed.erased);
+        let owner = nodes.owner_nodes[0];
+        let value = owner.child_by_field_name("value");
+        let mut targets = Vec::new();
+        for function in nodes.functions {
+            let target = super::bindings::target_for_function(
+                &mut nodes.properties,
+                owner,
+                value,
+                function,
+                source,
+            );
+            targets.push(match target {
+                Some(node) => source.get(node.byte_range()),
+                None => None,
+            });
+        }
+        targets
+    }
+
+    #[test]
+    fn array_bindings_count_holes_and_unwrap_defaults() {
+        assert_eq!(
+            array_targets(
+                "const [, a, /* gap */ , b = 0] = [()=>0, ()=>1, , /* value */ ()=>3, ()=>4];"
+            ),
+            [None, Some("a"), Some("b"), None]
+        );
+    }
+
+    #[test]
+    fn nested_arrays_resolve_each_slot_in_its_own_pattern() {
+        assert_eq!(
+            array_targets(
+                "const [[a], [b, c], [d, e]] = [[()=>1, ()=>2], [()=>3], [()=>4, ()=>5]];"
+            ),
+            [Some("a"), None, Some("b"), Some("d"), Some("e")]
+        );
+    }
+
+    #[test]
+    fn array_bindings_keep_the_pattern_from_rest_or_spread_onward() {
+        assert_eq!(
+            array_targets("const [a, , ...tail] = [()=>0, ()=>1, ()=>2, ()=>3];"),
+            [
+                Some("a"),
+                None,
+                Some("[a, , ...tail]"),
+                Some("[a, , ...tail]")
+            ]
+        );
+        assert_eq!(
+            array_targets("const [a, b, c] = [()=>0, ...[()=>1], ()=>2];"),
+            [Some("a"), Some("[a, b, c]"), Some("[a, b, c]")]
+        );
+    }
+
     #[test]
     fn duplicate_pattern_keys_leave_other_methods_bound() {
         let source = r#"const { run: first, ["run"]: second, keep: local, ...rest } = {

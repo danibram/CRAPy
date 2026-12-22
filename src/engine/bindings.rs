@@ -50,6 +50,8 @@ pub(super) fn method_name(method: Node, code: &str) -> Option<String> {
 pub(super) struct Properties<'a> {
     keys: HashMap<usize, Option<MemberKey>>,
     patterns: HashMap<usize, Result<ObjectPattern<'a>, ()>>,
+    array_slots: HashMap<usize, HashMap<usize, usize>>,
+    array_patterns: HashMap<usize, ArrayPattern<'a>>,
     indexed_objects: HashSet<usize>,
     duplicates: HashSet<usize>,
 }
@@ -89,6 +91,23 @@ impl<'a> Properties<'a> {
             MemberKey::Property(key) => Some(key),
             MemberKey::Prototype => None,
         }
+    }
+
+    fn array_slot(&mut self, array: Node, child: Node) -> Result<usize, ()> {
+        let slots = match self.array_slots.entry(array.id()) {
+            Entry::Occupied(entry) => entry.into_mut(),
+            Entry::Vacant(entry) => {
+                let mut slots = HashMap::new();
+                for (slot, element) in array_elements(array) {
+                    if element.kind() == "spread_element" {
+                        break;
+                    }
+                    slots.insert(element.id(), slot);
+                }
+                entry.insert(slots)
+            }
+        };
+        slots.get(&child.id()).copied().ok_or(())
     }
 
     pub(super) fn index_object(&mut self, object: Node, code: &str) {
@@ -221,6 +240,9 @@ fn project<'a>(
         }
         let step = match value.kind() {
             "object" => PathStep::Property(properties.key(child, code).ok_or(())?),
+            "array" if needs_array_index(value) => {
+                PathStep::Slot(properties.array_slot(value, child)?)
+            }
             "array" => {
                 let (slot, _) = array_elements(value)
                     .take_while(|(_, element)| element.kind() != "spread_element")
@@ -230,17 +252,7 @@ fn project<'a>(
             }
             _ => return Err(()),
         };
-        let binding = match (pattern.kind(), step) {
-            ("object_pattern", PathStep::Property(key)) => {
-                property_binding(properties, pattern, key, code)?
-            }
-            ("object_pattern", PathStep::Slot(slot)) => {
-                let key = key_digest(slot.to_string().encode_utf16());
-                property_binding(properties, pattern, key, code)?
-            }
-            ("array_pattern", PathStep::Slot(slot)) => slot_binding(pattern, slot)?,
-            _ => return Err(()),
-        };
+        let binding = pattern_binding(properties, pattern, step, code)?;
         let Some(binding) = binding else {
             return Ok(None);
         };
@@ -252,6 +264,28 @@ fn project<'a>(
                 return Err(());
             }
         }
+    }
+}
+
+fn pattern_binding<'a>(
+    properties: &mut Properties<'a>,
+    pattern: Node<'a>,
+    step: PathStep,
+    code: &str,
+) -> Result<Option<Node<'a>>, ()> {
+    match (pattern.kind(), step) {
+        ("object_pattern", PathStep::Property(key)) => {
+            property_binding(properties, pattern, key, code)
+        }
+        ("object_pattern", PathStep::Slot(slot)) => {
+            let key = key_digest(slot.to_string().encode_utf16());
+            property_binding(properties, pattern, key, code)
+        }
+        ("array_pattern", PathStep::Slot(slot)) if needs_array_index(pattern) => {
+            indexed_slot_binding(properties, pattern, slot)
+        }
+        ("array_pattern", PathStep::Slot(slot)) => slot_binding(pattern, slot),
+        _ => Err(()),
     }
 }
 
@@ -336,6 +370,48 @@ fn lookup<'a>(
         None if !pattern.has_rest => Ok(None),
         _ => Err(()),
     }
+}
+
+fn indexed_slot_binding<'a>(
+    properties: &mut Properties<'a>,
+    pattern: Node<'a>,
+    slot: usize,
+) -> Result<Option<Node<'a>>, ()> {
+    let pattern = match properties.array_patterns.entry(pattern.id()) {
+        Entry::Occupied(entry) => entry.into_mut(),
+        Entry::Vacant(entry) => entry.insert(ArrayPattern::new(pattern)),
+    };
+    if let Some(start) = pattern.rest
+        && slot >= start
+    {
+        return Err(());
+    }
+    Ok(pattern.bindings.get(&slot).copied())
+}
+
+#[derive(Default)]
+struct ArrayPattern<'a> {
+    bindings: HashMap<usize, Node<'a>>,
+    rest: Option<usize>,
+}
+
+impl<'a> ArrayPattern<'a> {
+    fn new(pattern: Node<'a>) -> Self {
+        let mut result = Self::default();
+        for (slot, binding) in array_elements(pattern) {
+            if binding.kind() == "rest_pattern" {
+                result.rest = Some(slot);
+                break;
+            }
+            result.bindings.insert(slot, binding);
+        }
+        result
+    }
+}
+
+// A single element between brackets needs no lookup table.
+fn needs_array_index(array: Node) -> bool {
+    array.child_count() > 3
 }
 
 fn slot_binding(pattern: Node<'_>, slot: usize) -> Result<Option<Node<'_>>, ()> {
