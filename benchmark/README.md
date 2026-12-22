@@ -72,3 +72,17 @@ E1 and E1b use [the original limits](../examples/strict.toml) for task checks, t
 The [refactoring comparison](run.py) still uses the default policy.
 
 The MCP tools `analyze_path` and `explain_function` cannot accept a policy file. If any pending trial uses MCP, [the runner](agents.py) stops before calling Claude, even when another mode comes first. The offline `--agent fake` runs all three modes without calling MCP and scores each edit with the same strict CLI policy.
+
+## E8 feedback study
+
+Run [feedback.py](feedback.py) from the CRAPy root with an authenticated Claude Code CLI. Give each task a directory with `repo/`, `hidden/` and a `task.json` containing `id`, `file`, `request` and `test`. The test command must discover the public and hidden suites separately.
+
+```sh
+cargo build --locked
+python3 benchmark/feedback.py --tasks /path/to/tasks --out /path/to/run \
+  --crapy target/debug/crapy --model claude-sonnet-5-5 --repeats 2
+```
+
+Each task runs twice by default in each arm. `./check` runs the original tests alone in `none`, adds findings under the default limits in `crapy` and includes extraction advice in `hints`. Each trial gets a fresh checkout, $1 and 900 seconds.
+
+Rerun the same command to resume. The runner appends one line per trial to `records.jsonl` and saves the code under `final/<task>-<repeat>-<arm>/`.
