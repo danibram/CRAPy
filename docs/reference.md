@@ -366,6 +366,8 @@ CRAPy searches the enclosing Git repository or, outside Git, the scanned directo
 
 For a computed `import()` or `require()`, CRAPy excludes the directory in the fixed path prefix and its descendants. For example, `require(('../rates/') + name)` protects `../rates/` relative to the caller. When there's no fixed prefix, CRAPy uses the caller's directory.
 
+If the prefix resolves to the repository root, it protects every module. If it goes above the root, CRAPy ignores that prefix and keeps checking the rest of the file.
+
 In `require(('../rates/', name))`, the comma discards `'../rates/'`, so CRAPy protects the caller's directory. In `import(('./data.json'), options)`, the comma separates arguments and the module name stays static. Check runtime loading and external consumers before deleting a module.
 
 ## Migrate from CRAPy 0.1

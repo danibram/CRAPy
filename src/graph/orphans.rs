@@ -132,8 +132,7 @@ impl<'a> Search<'a> {
             for (start, _) in text.match_indices(name) {
                 if let Some(prefix) = computed_prefix(&text[..start], &text[start + name.len()..]) {
                     let folder = prefix.rsplit_once('/').unwrap_or(("", "")).0;
-                    self.protected
-                        .insert(relative_path(file.to_str()?, folder)?);
+                    self.protected.extend(relative_path(file.to_str()?, folder));
                 }
             }
         }
@@ -315,7 +314,14 @@ fn after_grouping(tail: &str, mut depth: usize) -> Option<(&str, usize)> {
 
 #[cfg(test)]
 mod tests {
-    use super::computed_prefix;
+    use super::{Search, computed_prefix};
+
+    #[test]
+    fn a_missing_file_stops_the_orphan_search() {
+        let project = tempfile::tempdir().unwrap();
+        let missing = project.path().join("loader.js");
+        assert_eq!(Search::default().inspect(project.path(), &missing), None);
+    }
 
     #[test]
     fn grouping_the_prefix_preserves_the_computed_path() {
