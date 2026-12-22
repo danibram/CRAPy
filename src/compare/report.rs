@@ -33,6 +33,7 @@ pub struct PathEdit<'a> {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum ChangeStatus {
     Matched,
     Added,

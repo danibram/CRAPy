@@ -30,6 +30,7 @@ pub struct Snapshots {
 pub const CHURN_WINDOW: usize = 100;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct FileChurn {
     /// Candidate path, or the base path for a deleted file.
     pub path: String,

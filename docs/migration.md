@@ -28,7 +28,7 @@ In Rust `Policy` literals, `cyclomatic`, `parameters` and `max_boolean_operators
 
 ## Update Rust matches
 
-Include a wildcard arm `_` in each `match` on `HealthModel` or `ComparisonError` to handle variants that minor releases may add.
+Include a wildcard arm `_` in each `match` on `HealthModel`, `ComparisonError` or `ChangeStatus` to handle variants that minor releases may add.
 
 When destructuring a result such as `FunctionLocation`, include `..` to ignore future fields. For example, use `let FunctionLocation { path, function, .. } = change.location;`.
 
