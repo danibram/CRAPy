@@ -2334,3 +2334,39 @@ fn cr075_coverage_pairs_preserve_ambiguity_for_edited_callbacks() {
     assert_eq!((row.metric, row.line), ("crap", 2));
     assert!(row.worsened);
 }
+
+#[test]
+fn cr086_coverage_follows_repeated_callbacks_after_a_method_becomes_static() {
+    let policy = Policy {
+        max_crap: Some(1),
+        ..Policy::default()
+    };
+    let source = "class A { slot() {\nuse(x => x);\nuse(x => x);\n} }\n";
+    let base = scan(
+        &[("cost.ts", source)],
+        policy.clone(),
+        Some("SF:cost.ts\nDA:1,1\nDA:2,1\nDA:3,1\nend_of_record\n"),
+    );
+    let candidate = scan(
+        &[("cost.ts", &source.replace("slot", "static slot"))],
+        policy,
+        Some("SF:cost.ts\nDA:1,1\nDA:2,1\nDA:3,0\nend_of_record\n"),
+    );
+    let report = compare(
+        &base,
+        &candidate,
+        &[first_line_edit(&[hunk((1, 1), (1, 1))])],
+    );
+    assert!(report.errors.is_empty(), "{:?}", report.errors);
+    let mut callbacks = Vec::new();
+    for row in &report.changes {
+        if row.location.function.name == "<anonymous>" && row.worsened {
+            callbacks.push((
+                row.metric,
+                row.base_location.unwrap().function.line,
+                row.line,
+            ));
+        }
+    }
+    assert_eq!(callbacks, [("crap", 3, 3)]);
+}

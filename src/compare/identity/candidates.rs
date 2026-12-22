@@ -2,108 +2,59 @@
 //! Invariants: A mapped survivor must be unresolved on both sides and share its name and scope.
 //! Verify: cargo test --locked --test compare
 
-use super::{ComparisonSide, Entry, FunctionLocation, FunctionMatch, HashMap, ScopePart, groups};
+use super::{ComparisonSide, Entry, FunctionLocation, FunctionMatch, HashMap, Scope, groups};
 use crate::compare::report::{Positions, Selection};
 
 type Key<'a> = (&'a str, &'a str, &'a str);
 type Groups<'a> = HashMap<Key<'a>, Vec<usize>>;
 
-pub(super) fn by_name<'a>(entries: &[Entry<'a>]) -> Groups<'a> {
-    let mut groups = Groups::new();
-    for (i, entry) in entries.iter().enumerate() {
-        if let Some(key) = entry.name_key() {
-            groups.entry(key).or_default().push(i);
+#[derive(Default)]
+pub(super) struct Names<'a> {
+    all: Groups<'a>,
+    unknown: Groups<'a>,
+    scoped: HashMap<(Key<'a>, Scope<'a>), Vec<usize>>,
+}
+
+impl<'a> Names<'a> {
+    pub(super) fn new(entries: &[Entry<'a>]) -> Self {
+        let mut names = Self::default();
+        for (i, entry) in entries.iter().enumerate() {
+            if let Some(key) = entry.name_key() {
+                names.all.entry(key).or_default().push(i);
+                if entry.name_scope().is_none() {
+                    names.unknown.entry(key).or_default().push(i);
+                }
+            }
         }
+        names
     }
-    groups
-}
 
-pub(super) fn name_matches<'s, 'a>(
-    entries: &[Entry<'a>],
-    names: &'s Groups<'a>,
-    other: &'s [Entry<'a>],
-) -> Vec<Names<'s, 'a>> {
-    let mut matches = Vec::with_capacity(entries.len());
-    for entry in entries {
-        matches.push(Names::new(entry, lookup(entry, names), other));
+    pub(super) fn has_unknown(&self, name: Key<'a>) -> bool {
+        self.unknown.contains_key(&name)
     }
-    matches
-}
 
-fn lookup<'s, 'a>(entry: &Entry<'a>, names: &'s Groups<'a>) -> &'s [usize] {
-    let Some(key) = entry.name_key() else {
-        return &[];
-    };
-    names.get(&key).map(Vec::as_slice).unwrap_or_default()
-}
-
-#[derive(Clone, Copy)]
-pub(super) struct Names<'s, 'a> {
-    indices: &'s [usize],
-    scope: Option<&'a [ScopePart]>,
-    entries: &'s [Entry<'a>],
-}
-
-impl<'s, 'a> Names<'s, 'a> {
-    fn new(entry: &Entry<'a>, indices: &'s [usize], entries: &'s [Entry<'a>]) -> Self {
-        Self {
-            indices,
-            scope: entry.name_scope(),
-            entries,
+    pub(super) fn insert(&mut self, index: usize, entry: &Entry<'a>) {
+        if let (Some(key), Some(scope)) = (entry.name_key(), entry.name_scope()) {
+            self.scoped.entry((key, scope)).or_default().push(index);
         }
     }
 
-    pub(super) fn unique(
+    pub(super) fn has_competitor(&self, entry: &Entry<'a>, peer: usize) -> bool {
+        self.matches(entry.name_key(), entry.name_scope())
+            .any(|i| i != peer)
+    }
+
+    fn matches(
         &self,
-        source: &Entry<'a>,
-        pairs: &super::NamePairs<'a>,
-        side: ComparisonSide,
-        exact: bool,
-    ) -> Option<usize> {
-        let mut found = None;
-        for &index in self.indices {
-            let other = &self.entries[index];
-            let compatible = match side {
-                ComparisonSide::Base => {
-                    !pairs.used[index] && pairs.compatible(source, other, exact)
-                }
-                ComparisonSide::Candidate => {
-                    pairs.pairs[index].is_none() && pairs.compatible(other, source, exact)
-                }
-            };
-            if compatible && found.replace(index).is_some() {
-                return None;
-            }
-        }
-        found
-    }
-
-    pub(super) fn iter(&self) -> Compatible<'_, 'a> {
-        Compatible {
-            indices: self.indices.iter(),
-            scope: self.scope,
-            entries: self.entries,
-        }
-    }
-}
-
-pub(super) struct Compatible<'s, 'a> {
-    indices: std::slice::Iter<'s, usize>,
-    scope: Option<&'a [ScopePart]>,
-    entries: &'s [Entry<'a>],
-}
-
-impl<'s> Iterator for Compatible<'s, '_> {
-    type Item = &'s usize;
-
-    fn next(&mut self) -> Option<Self::Item> {
-        for index in &mut self.indices {
-            let other = self.entries[*index].name_scope();
-            if self.scope.is_none() || other.is_none() || self.scope == other {
-                return Some(index);
-            }
-        }
-        None
+        key: Option<Key<'a>>,
+        scope: Option<Scope<'a>>,
+    ) -> impl Iterator<Item = usize> + '_ {
+        let (group, unknown) = match (key, scope) {
+            (Some(key), Some(scope)) => (self.scoped.get(&(key, scope)), self.unknown.get(&key)),
+            (Some(key), None) => (self.all.get(&key), None),
+            _ => (None, None),
+        };
+        group.into_iter().chain(unknown).flatten().copied()
     }
 }
 
@@ -145,6 +96,7 @@ pub(super) fn select<'s, 'a>(
 pub(super) struct Links<'s, 'a> {
     entries: &'s [Entry<'a>],
     paired: &'s [bool],
+    names: Names<'a>,
     fingerprints: Groups<'a>,
     moves: Groups<'a>,
     limit: Option<usize>,
@@ -154,7 +106,7 @@ pub(super) struct Links<'s, 'a> {
 #[derive(Hash, PartialEq, Eq)]
 struct Query<'a> {
     name: Option<Key<'a>>,
-    scope: Option<&'a [ScopePart]>,
+    scope: Option<Scope<'a>>,
     fingerprint: Option<Key<'a>>,
     movement: Option<Key<'a>>,
 }
@@ -170,11 +122,13 @@ impl<'s, 'a> Links<'s, 'a> {
         entries: &'s [Entry<'a>],
         paired: &'s [bool],
         local: &[bool],
+        names: Names<'a>,
         limit: Option<usize>,
     ) -> Self {
         Self {
             entries,
             paired,
+            names,
             fingerprints: groups(entries, |i, entry| {
                 entry.fingerprint_key().filter(|_| !paired[i])
             }),
@@ -186,8 +140,12 @@ impl<'s, 'a> Links<'s, 'a> {
         }
     }
 
-    fn candidates(&self, query: &Query<'a>, names: Names<'_, 'a>, limit: usize) -> Candidates<'a> {
-        let mut indices: Vec<_> = names.iter().copied().filter(|&i| !self.paired[i]).collect();
+    fn candidates(&self, query: &Query<'a>, limit: usize) -> Candidates<'a> {
+        let mut indices: Vec<_> = self
+            .names
+            .matches(query.name, query.scope)
+            .filter(|&i| !self.paired[i])
+            .collect();
         if let Some(group) = query
             .fingerprint
             .and_then(|key| self.fingerprints.get(&key))
@@ -209,14 +167,14 @@ impl<'s, 'a> Links<'s, 'a> {
     }
 
     // Only comparisons reuse bounded samples. Full matches go straight to the caller.
-    fn sample(&mut self, query: Query<'a>, names: Names<'_, 'a>) -> Candidates<'a> {
+    fn sample(&mut self, query: Query<'a>) -> Candidates<'a> {
         let Some(limit) = self.limit else {
-            return self.candidates(&query, names, usize::MAX);
+            return self.candidates(&query, usize::MAX);
         };
         if let Some(found) = self.cache.get(&query) {
             return found.clone();
         }
-        let found = self.candidates(&query, names, limit);
+        let found = self.candidates(&query, limit);
         self.cache.insert(query, found.clone());
         found
     }
@@ -225,18 +183,17 @@ impl<'s, 'a> Links<'s, 'a> {
         &mut self,
         side: ComparisonSide,
         entry: &Entry<'a>,
-        names: Names<'_, 'a>,
         local: bool,
     ) -> (FunctionMatch<'a>, usize) {
         let query = Query {
             name: entry.name_key(),
-            scope: names.scope,
+            scope: entry.name_scope(),
             fingerprint: entry
                 .fingerprint_key()
                 .filter(|key| self.fingerprints.contains_key(key)),
             movement: entry.move_name_key().filter(|_| !local),
         };
-        let candidates = self.sample(query, names);
+        let candidates = self.sample(query);
         let function = entry.location;
         let result = match (candidates.total, side) {
             (0, ComparisonSide::Base) => FunctionMatch::Removed(function),

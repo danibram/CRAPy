@@ -1500,3 +1500,45 @@ fn cr004_b26_uncertain_owner_keeps_reciprocal_inner_candidates() {
         }
     }
 }
+
+#[test]
+fn cr086_identical_callbacks_follow_their_nested_methods_across_a_rename() {
+    use crapy::{FunctionMatch, match_functions, measure_source};
+
+    let before = "class A { slot() { class B {
+        get value() { use(x => x); }
+        set value(v) { use(x => x); }
+    } } }";
+    let after = "class A { static slot() { class B {
+        static value() { use(x => x); }
+        get value() { use(x => x); }
+    } } }";
+    let old = [measure_source("a.ts", before).unwrap()];
+    let new = [measure_source("b.ts", after).unwrap()];
+    let pairs = match_functions(&old, &new, &[("a.ts", "b.ts")]);
+    assert_eq!(pairs.len(), 5);
+    for pair in pairs {
+        let FunctionMatch::Matched { old, new } = pair else {
+            panic!("{pair:?}");
+        };
+        assert_eq!(old.function.name, new.function.name);
+        if old.function.name != "slot" {
+            assert_eq!(old.function.line + new.function.line, 5);
+        }
+    }
+}
+
+#[test]
+fn cr086_an_intact_callback_cannot_establish_a_match_between_unpaired_methods() {
+    use crapy::{FunctionMatch, match_functions, measure_source};
+
+    let before = "class A { slot() { use(x => x); return 1; } }";
+    let after = "class A { slot() { use(x => x); return 2; } }";
+    let old = [measure_source("a.ts", before).unwrap()];
+    let new = [measure_source("b.ts", after).unwrap()];
+    let pairs = match_functions(&old, &new, &[]);
+    assert_eq!(pairs.len(), 4);
+    for pair in pairs {
+        assert!(matches!(pair, FunctionMatch::Unverified { .. }), "{pair:?}");
+    }
+}

@@ -132,8 +132,8 @@ impl<'a> Search<'a> {
         for name in ["import", "require"] {
             for (start, _) in text.match_indices(name) {
                 if let Some(prefix) = computed_prefix(&text[..start], &text[start + name.len()..]) {
-                    let folder = prefix.rsplit_once('/').unwrap_or(("", "")).0;
-                    self.protected.extend(relative_path(file.to_str()?, folder));
+                    self.protected
+                        .extend(computed_folder(project, file.to_str()?, &prefix));
                 }
             }
         }
@@ -150,6 +150,18 @@ impl<'a> Search<'a> {
         paths.sort();
         paths
     }
+}
+
+fn computed_folder(project: &Path, file: &str, prefix: &str) -> Option<PathBuf> {
+    let folder = match prefix.rfind(std::path::is_separator) {
+        Some(i) => &prefix[..=i],
+        None => "",
+    };
+    if !Path::new(folder).is_absolute() {
+        return relative_path(file, folder);
+    }
+    let real = Path::new(folder).canonicalize().ok()?;
+    Some(real.strip_prefix(project).ok()?.to_path_buf())
 }
 
 fn protected(path: &Path, folders: &BTreeSet<PathBuf>) -> bool {

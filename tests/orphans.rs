@@ -155,6 +155,37 @@ fn cr030_a_computed_import_protects_the_folder_it_can_reach() {
 }
 
 #[test]
+fn cr086_an_absolute_import_protects_only_its_subtree_in_a_partial_scan() {
+    let dir = project(&[
+        ("src/lang/locale-es/greeting.js", MODULE),
+        ("src/lang-old/unused.js", MODULE),
+    ]);
+    fs::create_dir(dir.path().join(".git")).unwrap();
+    let prefix = dir.path().join("src/lang/locale-");
+    let loader = format!("const load = name => import({} + name);\n", json!(prefix));
+    fs::write(dir.path().join("loader.js"), loader).unwrap();
+
+    let report = json(dir.path(), &["src", "--context", "--json"]);
+    assert_eq!(
+        report["modules"]["possible_orphans"],
+        json!(["lang-old/unused.js"])
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn cr086_the_filesystem_root_does_not_protect_the_callers_folder() {
+    let list = orphans(&[
+        (
+            "src/loader.js",
+            "const load = name => require('/' + name);\n",
+        ),
+        ("src/unused.js", MODULE),
+    ]);
+    assert_eq!(list, json!(["src/unused.js"]));
+}
+
+#[test]
 fn cr030_a_partial_scan_looks_at_the_whole_repository() {
     let dir = project(&[
         ("main.js", "import { run } from './src/api.js';\nrun(1);\n"),
