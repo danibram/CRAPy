@@ -395,7 +395,9 @@ pub fn inspect<'tree>(
             file.cohesion.push(group);
         }
         for i in (0..n.child_count()).rev() {
-            stack.push((n.child(i as u32).unwrap(), depth + 1));
+            let child = n.child(i as u32).unwrap();
+            let same_union = n.kind() == "union_type" && child.kind() == "union_type";
+            stack.push((child, depth + usize::from(!same_union)));
         }
     }
     if root.has_error() {

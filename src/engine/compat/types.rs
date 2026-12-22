@@ -1,0 +1,215 @@
+//! Purpose: Recover imported type arguments, generic template tags and abstract override fields.
+//! Invariants: Only complete type syntax can disappear. The retry must confirm its owner.
+//! Verify: cargo test --locked --test parse_typescript
+
+use super::{Change, Fill, Node};
+use std::ops::Range;
+
+pub(super) fn collect(root: Node, code: &str, changes: &mut Vec<(usize, Change)>) {
+    for (pos, _) in code.match_indices("import") {
+        if let Some(call) = import_call(root, pos)
+            && in_arguments(call, code)
+        {
+            changes.push((pos, Change::Fill(Fill::ImportType, call.byte_range().len())));
+        }
+    }
+    for (pos, _) in code.match_indices("override") {
+        if field_modifier(root, code, pos) {
+            changes.push((pos, Change::Fill(Fill::AbstractOverride, 8)));
+        }
+    }
+    for (pos, _) in code.match_indices('`') {
+        if let Some(template) = template_at(root, pos)
+            && let Some(args) = tag_arguments(template)
+        {
+            changes.push((
+                args.start_byte(),
+                Change::Fill(Fill::TaggedTemplate, args.byte_range().len()),
+            ));
+        }
+    }
+}
+
+fn import_call(root: Node, pos: usize) -> Option<Node> {
+    let keyword = root.descendant_for_byte_range(pos, pos + 6)?;
+    let call = keyword.parent()?.parent()?;
+    if keyword.kind() != "import" || call.kind() != "call_expression" || call.has_error() {
+        return None;
+    }
+    let args = call.child_by_field_name("arguments")?;
+    (args.child_count() == 3 && args.named_child(0)?.kind() == "string").then_some(call)
+}
+
+fn in_arguments(call: Node, code: &str) -> bool {
+    let before = code[..call.start_byte()].trim_end();
+    let prefix = before.strip_suffix("typeof").unwrap_or(before).trim_end();
+    prefix.ends_with('<')
+        && !code[call.byte_range()].contains(['\n', '\r'])
+        && misread_argument(call, code)
+}
+
+// Skip imports the first tree already puts in a type, including types inside generic tags.
+fn misread_argument(mut node: Node, code: &str) -> bool {
+    while let Some(parent) = node.parent() {
+        match parent.kind() {
+            "unary_expression" | "member_expression" => node = parent,
+            "binary_expression" => {
+                return code[node.end_byte()..].trim_start().starts_with(['>', ',']);
+            }
+            _ => break,
+        }
+    }
+    false
+}
+
+pub(super) fn valid_import(mut node: Node, range: Range<usize>) -> bool {
+    if node.byte_range() != range || !matches!(node.kind(), "identifier" | "type_identifier") {
+        return false;
+    }
+    while let Some(parent) = node.parent() {
+        match parent.kind() {
+            "type_arguments" => return true,
+            "type_query" | "member_expression" | "nested_type_identifier" => node = parent,
+            _ => break,
+        }
+    }
+    false
+}
+
+fn template_at(root: Node, pos: usize) -> Option<Node> {
+    let template = root.descendant_for_byte_range(pos, pos + 1)?.parent()?;
+    (template.kind() == "template_string" && template.start_byte() == pos).then_some(template)
+}
+
+// The grammar inserts a missing ! between a complete instantiation and the template.
+fn tag_arguments(template: Node) -> Option<Node> {
+    let tag = template.prev_named_sibling()?;
+    if tag.kind() != "non_null_expression" || !tag.child(1)?.is_missing() {
+        return None;
+    }
+    let args = tag.child(0)?.child_by_field_name("type_arguments")?;
+    (!args.has_error()).then_some(args)
+}
+
+// A nested instantiation can make the parser silently read the outer brackets as comparisons.
+pub(super) fn nested_tags(root: Node, code: &str, changes: &mut Vec<(usize, Change)>) {
+    for (pos, _) in code.match_indices(">>`") {
+        if let Some(template) = template_at(root, pos + 2)
+            && let Some(start) = nested_start(template)
+        {
+            changes.push((start, Change::Fill(Fill::TaggedTemplate, pos + 2 - start)));
+        }
+    }
+}
+
+fn nested_start(template: Node) -> Option<usize> {
+    let close = template.prev_sibling()?;
+    let left = close.prev_sibling()?;
+    if close.kind() != ">" || left.kind() != "binary_expression" {
+        return None;
+    }
+    let open = left.child_by_field_name("operator")?;
+    let inner = left.child_by_field_name("right")?;
+    if open.kind() != "<" || inner.kind() != "instantiation_expression" {
+        return None;
+    }
+    simple_type(left, open, inner).then_some(open.start_byte())
+}
+
+fn simple_type(left: Node, open: Node, inner: Node) -> bool {
+    open.prev_sibling().as_ref().map(Node::end_byte) == Some(open.start_byte())
+        && !left.has_error()
+        && inner.child(0).as_ref().map(Node::kind) == Some("identifier")
+}
+
+pub(super) fn valid_tag(call: Node, range: Range<usize>) -> bool {
+    let (Some(tag), Some(args)) = (
+        call.child_by_field_name("function"),
+        call.child_by_field_name("arguments"),
+    ) else {
+        return false;
+    };
+    call.kind() == "call_expression"
+        && tag.end_byte() <= range.start
+        && args.kind() == "template_string"
+        && args.start_byte() >= range.end
+}
+
+fn field_modifier(root: Node, code: &str, pos: usize) -> bool {
+    let Some(token) = root.descendant_for_byte_range(pos, pos + 8) else {
+        return false;
+    };
+    if token.byte_range() != (pos..pos + 8) {
+        return false;
+    }
+    let modifier = match token.kind() {
+        "override" => token.parent(),
+        "property_identifier" => Some(token),
+        _ => None,
+    };
+    let Some(modifier) = modifier else {
+        return false;
+    };
+    let Some(prev) = modifier.prev_sibling() else {
+        return false;
+    };
+    &code[prev.byte_range()] == "abstract"
+        && modifier.parent().as_ref().is_some_and(Node::has_error)
+}
+
+pub(super) fn valid_field(field: Node, pos: usize) -> bool {
+    let Some(name) = field.child_by_field_name("name") else {
+        return false;
+    };
+    field.kind() == "public_field_definition"
+        && name.start_byte() > pos
+        && field.child_by_field_name("value").is_none()
+        && field.children(&mut field.walk()).any(is_abstract)
+}
+
+fn is_abstract(node: Node) -> bool {
+    node.kind() == "abstract"
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::measure_source;
+
+    #[test]
+    fn keeps_import_attributes_dynamic_imports_and_abstract_methods() {
+        let code = "import data from './data' with { type: 'json' };\n\
+            abstract class A { abstract override f(): void; abstract override x: string; }\n\
+            function get() { return use(data, import('x'), original<typeof import('y')>()); }";
+        let report = measure_source("a.ts", code).unwrap();
+        assert_eq!(
+            report.syntax_adaptations,
+            ["typescript_import_type", "typescript_abstract_override"]
+        );
+        assert_eq!(report.functions[0].calls, 3);
+    }
+
+    #[test]
+    fn keeps_nested_imports_inside_the_tag_edit_and_recovers_each_field() {
+        let code = "abstract class A { abstract override a: string; abstract override b: string; }\n\
+            function get() { return sql<{id: Array<import('x').Options>}>`a`; }";
+        let report = measure_source("a.ts", code).unwrap();
+        assert_eq!(
+            report.syntax_adaptations,
+            ["typescript_abstract_override", "typescript_tagged_template"]
+        );
+        assert_eq!(report.functions[0].calls, 1);
+    }
+
+    #[test]
+    fn never_blanks_invalid_syntax_or_runtime_expressions() {
+        for code in [
+            "export * from 'a' with { type: getValue() };",
+            "export * from 'a' with { type: 'a' extra: 'b' };",
+            "const m = original<typeof import('a', 'b')>();",
+            "const r = sql<{ id: }>`x`;",
+            "const v = <p>R&D</p>; const x = &a;",
+        ] {
+            assert!(measure_source("a.tsx", code).is_err(), "{code}");
+        }
+    }
+}

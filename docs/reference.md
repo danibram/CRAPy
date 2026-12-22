@@ -246,7 +246,19 @@ fn main() -> ExitCode {
 
 ## Metrics and scope
 
-[Big Code Analysis 2.6.0](https://docs.rs/big-code-analysis/latest/big_code_analysis/) parses the source. A [compatibility pass](architecture.md#grammar-compatibility) can retry a rejected TypeScript, TSX or Rust file once. The CLI reports those adaptations in text and in `files[].syntax_adaptations`. CRAPy validates the tree before accepting metrics and uses that tree for its own measurements. The [engine adapter](../src/engine.rs) uses the matching `big-code-analysis-ast` release for function boundaries and call classification. CRAPy builds without the VCS feature.
+[Big Code Analysis 2.6.0](https://docs.rs/big-code-analysis/latest/big_code_analysis/) parses the source. A [compatibility pass](architecture.md#grammar-compatibility) can retry a rejected TypeScript, TSX, JavaScript, JSX or Rust file once. The CLI reports those adaptations in text and in `files[].syntax_adaptations`. CRAPy validates the tree before accepting metrics and uses that tree for its own measurements. The [engine adapter](../src/engine.rs) uses the matching `big-code-analysis-ast` release for function boundaries and call classification. CRAPy builds without the VCS feature.
+
+The retry preserves byte offsets and line breaks. It reports these adaptations for TypeScript and JavaScript.
+
+| Adaptation | Syntax |
+| --- | --- |
+| `typescript_import_type` | `import("x")` in a type argument, including qualified names |
+| `typescript_tagged_template` | Type arguments between a tag and its template |
+| `export_attributes` | A re-export with a `with { ... }` clause |
+| `typescript_abstract_override` | An abstract field with `override` |
+| `jsx_ampersand` | A bare `&` in JSX text or a quoted JSX attribute |
+
+A chain of union types counts as one level toward the syntax tree depth limit of 256.
 
 The [original examples](../examples/mixed) cover C, C++, Go, Java, JavaScript, Python, Rust and TypeScript. [Additional examples](../examples/languages) exercise Bash, C#, Elixir, Groovy, Kotlin, Lua, Objective-C, Perl, PHP, Ruby and Tcl. The CLI uses the engine's extension registry plus `.mts`, `.cts` and `.pyw`. Support for individual syntax constructs varies by grammar. Keep the engine version and each file's `grammar_version` with the results.
 
