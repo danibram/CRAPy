@@ -48,15 +48,34 @@ impl<'s, 'a> Names<'s, 'a> {
     fn new(entry: &Entry<'a>, indices: &'s [usize], entries: &'s [Entry<'a>]) -> Self {
         Self {
             indices,
-            scope: entry.location.function.lexical_scope(),
+            scope: entry.name_scope(),
             entries,
         }
     }
 
-    pub(super) fn unique(&self) -> Option<&usize> {
-        let mut matches = self.iter();
-        let first = matches.next()?;
-        matches.next().is_none().then_some(first)
+    pub(super) fn unique(
+        &self,
+        source: &Entry<'a>,
+        pairs: &super::NamePairs<'a>,
+        side: ComparisonSide,
+        exact: bool,
+    ) -> Option<usize> {
+        let mut found = None;
+        for &index in self.indices {
+            let other = &self.entries[index];
+            let compatible = match side {
+                ComparisonSide::Base => {
+                    !pairs.used[index] && pairs.compatible(source, other, exact)
+                }
+                ComparisonSide::Candidate => {
+                    pairs.pairs[index].is_none() && pairs.compatible(other, source, exact)
+                }
+            };
+            if compatible && found.replace(index).is_some() {
+                return None;
+            }
+        }
+        found
     }
 
     pub(super) fn iter(&self) -> Compatible<'_, 'a> {
@@ -79,7 +98,7 @@ impl<'s> Iterator for Compatible<'s, '_> {
 
     fn next(&mut self) -> Option<Self::Item> {
         for index in &mut self.indices {
-            let other = self.entries[*index].location.function.lexical_scope();
+            let other = self.entries[*index].name_scope();
             if self.scope.is_none() || other.is_none() || self.scope == other {
                 return Some(index);
             }

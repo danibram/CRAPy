@@ -752,6 +752,11 @@ fn cr082_method_keys_match_across_spellings() {
     ] {
         let old = [measure_source(path, before).unwrap()];
         let new = [measure_source(path, after).unwrap()];
+        if path == "a.ts" {
+            for function in old[0].functions.iter().chain(&new[0].functions) {
+                assert_eq!(function.name, "slot");
+            }
+        }
         let matches = match_functions(&old, &new, &[]);
         assert!(!matches.is_empty());
         assert!(
@@ -760,6 +765,67 @@ fn cr082_method_keys_match_across_spellings() {
                 .all(|m| matches!(m, FunctionMatch::Matched { .. })),
             "{path}: {matches:?}"
         );
+    }
+}
+
+#[test]
+fn cr085_pairs_exact_kinds_before_the_remaining_method_and_its_children() {
+    use crapy::{FunctionMatch, match_functions, measure_source};
+
+    let before = "class A {
+        get slot() { function run() { return 1; } }
+        set slot(v) { function run() { return 2; } }
+    }";
+    let after = "class A {
+        static ['slot']() { function run() { return 3; } }
+        get 'slot'() { function run() { return 4; } }
+    }";
+    let old = [measure_source("a.ts", before).unwrap()];
+    let new = [measure_source("a.ts", after).unwrap()];
+    for (base, candidate) in [(&old, &new), (&new, &old)] {
+        let pairs = match_functions(base, candidate, &[]);
+        assert_eq!(pairs.len(), 4);
+        for pair in pairs {
+            let FunctionMatch::Matched { old, new } = pair else {
+                panic!("{pair:?}");
+            };
+            assert_eq!(old.function.name, new.function.name);
+            assert_eq!(old.function.line + new.function.line, 5);
+        }
+    }
+}
+
+#[test]
+fn cr085_a_nested_function_cannot_switch_between_paired_accessors() {
+    use crapy::{FunctionMatch, match_functions, measure_source};
+
+    let before = "class A { get slot() { function run() { return 1; } } set slot(v) {} }";
+    let after = "class A { get slot() {} set slot(v) { function run() { return 2; } } }";
+    let old = [measure_source("a.ts", before).unwrap()];
+    let new = [measure_source("a.ts", after).unwrap()];
+    let pairs = match_functions(&old, &new, &[]);
+    assert_eq!(pairs.len(), 4);
+    for pair in pairs {
+        match pair {
+            FunctionMatch::Matched { new, .. } => assert_eq!(new.function.name, "slot"),
+            FunctionMatch::Unverified { function, .. } => assert_eq!(function.function.name, "run"),
+            _ => panic!("{pair:?}"),
+        }
+    }
+}
+
+#[test]
+fn cr085_intact_callbacks_follow_a_change_of_method_kind() {
+    use crapy::{FunctionMatch, match_functions, measure_source};
+
+    let before = "class A { slot() { call(() => 1); } }";
+    let after = "class A { static slot() { call(() => 1); } }";
+    let old = [measure_source("a.ts", before).unwrap()];
+    let new = [measure_source("a.ts", after).unwrap()];
+    let pairs = match_functions(&old, &new, &[]);
+    assert_eq!(pairs.len(), 2);
+    for pair in pairs {
+        assert!(matches!(pair, FunctionMatch::Matched { .. }), "{pair:?}");
     }
 }
 

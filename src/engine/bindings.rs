@@ -20,15 +20,19 @@ fn bare_method_key(text: &str) -> bool {
     !text.is_empty()
 }
 
+pub(super) fn method_kind(method: Node) -> String {
+    let mut modifiers = Vec::new();
+    for token in method.children(&mut method.walk()) {
+        if matches!(token.kind(), "static" | "get" | "set") {
+            modifiers.push(token.kind());
+        }
+    }
+    modifiers.join(" ")
+}
+
 pub(super) fn method_name(method: Node, code: &str) -> Option<String> {
     let key = static_key(method, code)?;
     let mut name = String::new();
-    for token in method.children(&mut method.walk()) {
-        if matches!(token.kind(), "static" | "get" | "set") {
-            name.push_str(token.kind());
-            name.push(' ');
-        }
-    }
     // Quotes keep empty keys, private names and computed expressions distinct.
     if let Ok(text) = String::from_utf16(&key) {
         if bare_method_key(&text) {
