@@ -46,11 +46,11 @@ pub(crate) struct Index<'a> {
 }
 
 impl Index<'_> {
-    pub(crate) fn enclosing_function(&self, site: Node) -> Option<&str> {
+    pub(crate) fn enclosing_function(&self, site: Node) -> Option<(&str, Point)> {
         let mut ancestor = Some(site);
         while let Some(node) = ancestor {
             if let Some(Some(ScopePart::Function(name))) = self.owners.get(&node.id()) {
-                return Some(name);
+                return Some((name, node.start_position()));
             }
             ancestor = node.parent();
         }

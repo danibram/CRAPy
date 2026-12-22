@@ -291,6 +291,10 @@ fn cr012_both_tools_are_listed_with_an_input_schema() {
     assert!(listed.iter().any(|n| n == "explain_function"), "{tools}");
     for tool in tools.as_array().unwrap() {
         assert_eq!(tool["inputSchema"]["type"], "object", "{tool}");
+        assert_eq!(
+            tool["inputSchema"]["properties"]["config"]["type"],
+            "string"
+        );
     }
 }
 
@@ -507,6 +511,82 @@ fn cr012_paths_outside_the_root_are_rejected_as_tool_errors() {
     live.end();
 }
 
+#[test]
+fn cr024_both_tools_apply_the_requested_policy_for_one_call() {
+    let dir = tempfile::tempdir().unwrap();
+    fs::write(
+        dir.path().join("cost.js"),
+        "function cost(a, b) { try { return a(b); } catch {} }\n",
+    )
+    .unwrap();
+    fs::write(
+        dir.path().join("policy.toml"),
+        "parameters = 1\n[rules]\nswallowed_error = 'warn'\nunsafe_cast = 'warn'\n",
+    )
+    .unwrap();
+    let cli = cli_diff(dir.path(), &["cost.js", "--config", "policy.toml"]);
+    assert_eq!(cli["verdict"], "review");
+    let mut live = Live::start(dir.path());
+    for tool in ["analyze_path", "explain_function"] {
+        let mut args = json!({"path": "cost.js"});
+        if tool == "explain_function" {
+            args["line"] = json!(1);
+        }
+        let plain = live.result(tool, args.clone());
+        assert_eq!(plain["verdict"], "continue");
+        assert!(plain.get("diagnostics").is_none());
+        assert!(plain.get("rules_unavailable").is_none());
+        let mut configured = args.clone();
+        configured["config"] = json!("policy.toml");
+        let result = live.result(tool, configured);
+        assert_eq!(result["verdict"], cli["verdict"]);
+        assert_eq!(result["diagnostics"], cli["diagnostics"]);
+        assert_eq!(result["rules_unavailable"], cli["rules_unavailable"]);
+        assert_eq!(live.result(tool, args), plain);
+    }
+    live.end();
+}
+
+#[test]
+fn cr024_explanations_keep_same_named_functions_separate() {
+    let dir = tempfile::tempdir().unwrap();
+    let source = "function f() {\n  function f() { try { write(); } catch {} }\n  return f();\n}\n";
+    fs::write(dir.path().join("f.js"), source).unwrap();
+    fs::write(
+        dir.path().join("rules.toml"),
+        "[rules]\nswallowed_error = 'warn'",
+    )
+    .unwrap();
+    let mut live = Live::start(dir.path());
+    let mut args = json!({"path": "f.js", "config": "rules.toml", "line": 3});
+    let outer = live.result("explain_function", args.clone());
+    assert_eq!(outer["diagnostics"], json!([]));
+    args["line"] = json!(2);
+    let inner = live.result("explain_function", args);
+    assert_eq!(inner["diagnostics"][0]["line"], 2);
+    live.end();
+}
+
+#[test]
+fn cr024_both_tools_reject_configs_outside_the_root() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().join("repo");
+    fs::create_dir(&root).unwrap();
+    fs::write(root.join("cost.ts"), COST).unwrap();
+    let policy = dir.path().join("policy.toml");
+    fs::write(&policy, "parameters = 1").unwrap();
+    std::os::unix::fs::symlink(&policy, root.join("link.toml")).unwrap();
+    let mut live = Live::start(&root);
+    for config in ["../policy.toml", "link.toml"] {
+        for tool in ["analyze_path", "explain_function"] {
+            let args = json!({"path": "cost.ts", "line": 1, "config": config});
+            let response = live.call(tool, args);
+            assert_eq!(response["result"]["isError"], true, "{tool} {config}");
+        }
+    }
+    live.end();
+}
+
 // CR-013 · compare_changes
 
 const COST: &str = "export function cost(a: number): number {\n  return a + 1;\n}\n";
@@ -601,6 +681,7 @@ fn cr013_a_failing_edit_and_its_repair_match_the_cli_in_one_session() {
     let broken = live.result("compare_changes", json!({"path": ".", "base": "HEAD"}));
     assert_eq!(broken, cli_diff(dir.path(), &[".", "--diff=HEAD"]));
     assert_eq!(broken["comparison"]["verdict"], "review", "{broken}");
+    assert!(broken["comparison"].get("diagnostics").is_none());
     assert_eq!(worsened(&broken), ["cost identical_branches"]);
     // Unchanged debt in shipping.ts is not a regression.
     assert_eq!(broken["comparison"]["base_verdict"], "review");

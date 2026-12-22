@@ -110,15 +110,18 @@ pub fn print_findings(report: &Report) {
     }
 }
 
-pub fn print_rules(report: &Report) {
-    for d in report.diagnostics.iter().flatten() {
+pub fn print_rules<'a>(
+    diagnostics: impl Iterator<Item = &'a crapy::Diagnostic>,
+    unavailable: &[crapy::UnavailableRule],
+) {
+    for d in diagnostics {
         let function = d.function.as_deref().unwrap_or("<top level>");
         println!(
             "Rule  {}  {}:{} {}  {}",
             d.rule, d.file, d.line, function, d.message
         );
     }
-    for missing in &report.rules_unavailable {
+    for missing in unavailable {
         println!(
             "Rule  {} unavailable for {}",
             missing.rule, missing.language

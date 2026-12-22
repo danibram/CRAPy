@@ -3,7 +3,7 @@
 //! Verify: cargo test --locked --test rules && cargo test --locked --lib rules
 
 use crate::{Policy, Summary, engine::Index, syntax};
-use big_code_analysis::tree_sitter::Node;
+use big_code_analysis::tree_sitter::{Node, Point};
 use serde::{Deserialize, Deserializer, Serialize, de::IntoDeserializer};
 use std::collections::BTreeMap;
 
@@ -75,6 +75,28 @@ pub struct Diagnostic {
     pub function: Option<String>,
     pub line: usize,
     pub message: &'static str,
+    #[serde(skip)]
+    owner: Option<Point>,
+}
+
+impl crate::Report {
+    pub fn diagnostics_for(
+        &self,
+        file: &crate::FileReport,
+        function: &crate::Function,
+    ) -> Vec<&Diagnostic> {
+        let mut owned = Vec::new();
+        let Some((column, _)) = function.span_columns else {
+            return owned;
+        };
+        let start = Point::new(function.line - 1, column);
+        for diagnostic in self.diagnostics.iter().flatten() {
+            if diagnostic.file == file.path && diagnostic.owner == Some(start) {
+                owned.push(diagnostic);
+            }
+        }
+        owned
+    }
 }
 
 #[derive(Debug, Serialize)]
@@ -152,10 +174,12 @@ impl<'tree> Checks<'tree> {
     pub(crate) fn finish(self, file: &str, index: &Index) -> Vec<Diagnostic> {
         let mut diagnostics = Vec::with_capacity(self.sites.len());
         for (rule, site) in self.sites {
+            let (function, owner) = index.enclosing_function(site).unzip();
             diagnostics.push(Diagnostic {
                 rule: rule.id,
                 file: file.into(),
-                function: index.enclosing_function(site).map(str::to_owned),
+                function: function.map(str::to_owned),
+                owner,
                 line: site.start_position().row + 1,
                 message: rule.message,
             });
