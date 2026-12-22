@@ -304,6 +304,13 @@ impl Scope<'_> {
         }
     }
 
+    fn member(&mut self, key: bindings::MemberKey) {
+        match key {
+            bindings::MemberKey::Property(key) => self.container("static_property", &key.to_hex()),
+            bindings::MemberKey::Prototype => self.container("prototype", ""),
+        }
+    }
+
     fn qualifier(
         &mut self,
         kind: &'static str,
@@ -414,9 +421,9 @@ fn collect_scope_parts(
 ) -> Option<()> {
     if index.has_js_bindings
         && ancestor.kind() == "pair"
-        && let Some(key) = index.properties.key(ancestor, code)
+        && let Some(key) = index.properties.member_key(ancestor, code)
     {
-        scope.container("static_property", &key.to_hex());
+        scope.member(key);
         return Some(());
     }
     let qualifier = match ancestor.kind() {
@@ -474,6 +481,13 @@ impl AmbiguousOwners {
         let mut duplicates = HashSet::new();
         let mut hash = OwnerKey::default();
         for owner in std::mem::take(&mut nodes.owner_nodes) {
+            if nodes.has_js_bindings {
+                nodes.properties.index_value(owner, code);
+                // Each object counts its own static keys. Unsupported literals still use the full path.
+                if owner.kind() == "pair" && nodes.properties.member_key(owner, code).is_some() {
+                    continue;
+                }
+            }
             hash.path.reset();
             if scope_evidence(owner, code, nodes, Scope::Owner(&mut hash)) {
                 let key = hash.path.finalize();
@@ -670,10 +684,11 @@ pub(crate) fn scan(source: &Source, code: &str) -> Result<ScannedFile, String> {
         return Err("Missing engine metrics for recognized functions".into());
     }
     let ambiguous_owners = AmbiguousOwners::collect(&mut nodes, code);
-    for function in &mut file.functions {
+    for (function, &node) in file.functions.iter_mut().zip(&nodes.functions) {
         function.ambiguous_owner = function.lexical_scope().is_some_and(|scope| {
             (1..=scope.len()).any(|end| ambiguous_owners.contains(&scope[..end]))
         });
+        function.ambiguous_owner |= nodes.properties.has_duplicate_owner(node);
     }
     file.bca = Some(raw);
     let hints = hints::collect(&file, code, &nodes, source.policy);
@@ -708,5 +723,32 @@ mod tests {
         assert_eq!(report.functions.len(), 2);
         assert!(report.functions[0].ambiguous_owner);
         assert!(!report.functions[1].ambiguous_owner);
+    }
+
+    #[test]
+    fn shorthand_and_methods_can_shadow_a_property() {
+        for sibling in [r"sl\u006ft", "slot() {}", "get slot() {}", "set slot(v) {}"] {
+            let source = format!("const api = {{ ['slot']: {{ run() {{}} }}, {sibling} }};");
+            let report = crate::measure_source("a.ts", &source).unwrap();
+            assert_eq!(report.functions[0].name, "run");
+            for function in report.functions {
+                assert!(function.ambiguous_owner, "{sibling}");
+            }
+        }
+    }
+
+    #[test]
+    fn only_colon_syntax_sets_the_prototype() {
+        let source = r#"const api = {
+            "__pr\u006fto__": { inherited() {} },
+            ['__proto__']: { own() {} },
+            __proto__() { function inner() {} }
+        };"#;
+        let report = crate::measure_source("a.js", source).unwrap();
+        assert_eq!(report.functions.len(), 4);
+        assert!(!report.functions[0].ambiguous_owner);
+        for function in &report.functions[1..] {
+            assert!(function.ambiguous_owner);
+        }
     }
 }

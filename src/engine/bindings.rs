@@ -3,7 +3,7 @@
 //! Verify: cargo test --locked --test compare
 
 use big_code_analysis::tree_sitter::Node;
-use std::collections::{HashMap, hash_map::Entry};
+use std::collections::{HashMap, HashSet, hash_map::Entry};
 use std::fmt::Write;
 
 mod keys;
@@ -48,8 +48,26 @@ pub(super) fn method_name(method: Node, code: &str) -> Option<String> {
 
 #[derive(Default)]
 pub(super) struct Properties<'a> {
-    keys: HashMap<usize, Option<blake3::Hash>>,
+    keys: HashMap<usize, Option<MemberKey>>,
     patterns: HashMap<usize, Result<ObjectPattern<'a>, ()>>,
+    duplicates: HashSet<usize>,
+}
+
+#[derive(Clone, Copy)]
+pub(super) enum MemberKey {
+    Property(blake3::Hash),
+    Prototype,
+}
+
+fn resolve_member_key(member: Node, code: &str) -> Option<MemberKey> {
+    let units = static_key(member, code)?;
+    if member.kind() == "pair"
+        && units.iter().copied().eq("__proto__".encode_utf16())
+        && member.child_by_field_name("key")?.kind() != "computed_property_name"
+    {
+        return Some(MemberKey::Prototype);
+    }
+    Some(MemberKey::Property(key_digest(units)))
 }
 
 fn key_digest(units: impl IntoIterator<Item = u16>) -> blake3::Hash {
@@ -58,12 +76,70 @@ fn key_digest(units: impl IntoIterator<Item = u16>) -> blake3::Hash {
 }
 
 impl<'a> Properties<'a> {
-    pub(super) fn key(&mut self, member: Node, code: &str) -> Option<blake3::Hash> {
+    pub(super) fn member_key(&mut self, member: Node, code: &str) -> Option<MemberKey> {
         match self.keys.entry(member.id()) {
             Entry::Occupied(entry) => *entry.get(),
-            Entry::Vacant(entry) => *entry.insert(static_key(member, code).map(key_digest)),
+            Entry::Vacant(entry) => *entry.insert(resolve_member_key(member, code)),
         }
     }
+
+    fn key(&mut self, member: Node, code: &str) -> Option<blake3::Hash> {
+        match self.member_key(member, code)? {
+            MemberKey::Property(key) => Some(key),
+            MemberKey::Prototype => None,
+        }
+    }
+
+    pub(super) fn index_value(&mut self, owner: Node, code: &str) {
+        let Some(object) = owner.child_by_field_name("value") else {
+            return;
+        };
+        if object.kind() != "object" || object.named_child_count() < 2 {
+            return;
+        }
+        let mut seen = HashMap::new();
+        for member in object.named_children(&mut object.walk()) {
+            let Some(key) = self.key(member, code) else {
+                continue;
+            };
+            let slots = seen.entry(key).or_insert([None, None]);
+            for &slot in property_slots(member) {
+                if let Some(previous) = slots[slot].replace(member.id()) {
+                    self.duplicates.extend([previous, member.id()]);
+                }
+            }
+        }
+    }
+
+    pub(super) fn has_duplicate_owner(&self, node: Node) -> bool {
+        if self.duplicates.is_empty() {
+            return false;
+        }
+        let mut ancestor = Some(node);
+        while let Some(member) = ancestor {
+            if self.duplicates.contains(&member.id()) {
+                return true;
+            }
+            ancestor = member.parent();
+        }
+        false
+    }
+}
+
+// A getter and setter can coexist. A data property replaces both.
+fn property_slots(member: Node) -> &'static [usize] {
+    const GET: usize = 0;
+    const SET: usize = 1;
+    if member.kind() == "method_definition" {
+        for token in member.children(&mut member.walk()) {
+            match token.kind() {
+                "get" => return &[GET],
+                "set" => return &[SET],
+                _ => {}
+            }
+        }
+    }
+    &[GET, SET]
 }
 
 pub(super) fn target_for_function<'a>(

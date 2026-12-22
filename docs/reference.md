@@ -60,6 +60,8 @@ With `--json`, the result includes `mode`, `verdict`, `errors`, the full `candid
 
 For JavaScript and TypeScript objects and classes, CRAPy compares `slot() {}`, `'slot'() {}` and `['slot']() {}` under the same name, `slot`. Method names include `static`, `get` and `set` when present, so a getter and setter for the same key stay distinct. A dynamic key such as `[slot]` keeps its source spelling.
 
+In `{ slot: { run() {} }, slot }`, the shorthand `slot` defines a second property with the same name, so CRAPy reports edits to `run` as ambiguous. CRAPy skips the prototype setter `__proto__: value` even when you quote the key. It counts `['__proto__']: value`, shorthand `__proto__` and the method `__proto__() {}` as properties.
+
 If CRAPy cannot pair a function with confidence, it reports the file, first line, name and side. The message gives the total number of possible matches on the other side and lists up to three locations in source order. Text output, both JSON error lists and the MCP `compare_changes` tool use the same message.
 
 ```text
