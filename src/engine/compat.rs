@@ -1,11 +1,13 @@
-//! Purpose: Retry rejected TypeScript, JavaScript, JSX, TSX and Rust syntax once.
+//! Purpose: Retry rejected Go, TypeScript, JavaScript, JSX, TSX and Rust syntax once.
 //! Invariants: Edits preserve byte offsets and must match the expected nodes in a clean tree.
 //! Verify: cargo test --locked --test parse_typescript --test type_variance --test cli
 
 mod attributes;
 mod comparison;
+mod go;
 mod jsx;
 mod names;
+mod rust;
 mod types;
 mod using_name;
 mod variance;
@@ -24,6 +26,10 @@ enum Change {
 }
 
 impl Change {
+    fn blank(kind: Blank, len: usize) -> Self {
+        Self::Fill(Fill::Blank(kind), len)
+    }
+
     fn label(self) -> &'static str {
         match self {
             Self::TsxAny => "tsx_angle_assertion",
@@ -43,10 +49,8 @@ impl Change {
             Self::Name(name) => name.replacement(),
             Self::Signature => ";",
             Self::MacroToken => "@",
-            Self::Fill(Fill::ImportType, _) => "_",
-            Self::Fill(Fill::JsxAmpersand, _) => "+",
-            Self::Fill(Fill::NegativeComparison, _) => "~",
-            Self::MacroSpace(_) | Self::Fill(..) => " ",
+            Self::Fill(kind, _) => kind.replacement(),
+            Self::MacroSpace(_) => " ",
         }
     }
 
@@ -94,8 +98,43 @@ impl Change {
 }
 
 #[derive(Clone, Copy)]
-enum Fill {
+enum Blank {
+    GoMethod,
+    RustParameter,
+    RustPattern,
+    RustNegative,
+    NamespaceExport,
     TypeExport,
+}
+
+impl Blank {
+    fn label(self) -> &'static str {
+        match self {
+            Self::GoMethod => "go_method_type_parameters",
+            Self::RustParameter => "rust_parameter_attributes",
+            Self::RustPattern => "rust_pattern_attributes",
+            Self::RustNegative => "rust_negative_const_argument",
+            Self::NamespaceExport => "typescript_type_namespace_export",
+            Self::TypeExport => "typescript_type_export",
+        }
+    }
+
+    fn valid(self, n: Node, pos: usize, len: usize) -> bool {
+        match self {
+            Self::GoMethod => go::valid_method(n, pos..pos + len),
+            Self::RustParameter => rust::valid_parameter(n, pos),
+            Self::RustPattern => rust::valid_pattern(n, pos),
+            Self::RustNegative => rust::valid_negative(n, pos),
+            Self::NamespaceExport => valid_type_export(n, "namespace_export"),
+            Self::TypeExport => valid_type_export(n, "*"),
+        }
+    }
+}
+
+#[derive(Clone, Copy)]
+enum Fill {
+    Blank(Blank),
+    GoNew,
     ImportType,
     TaggedTemplate,
     ExportAttributes(usize),
@@ -106,9 +145,20 @@ enum Fill {
 }
 
 impl Fill {
+    fn replacement(self) -> &'static str {
+        match self {
+            Self::GoNew => "x",
+            Self::ImportType => "_",
+            Self::JsxAmpersand => "+",
+            Self::NegativeComparison => "~",
+            _ => " ",
+        }
+    }
+
     fn label(self) -> &'static str {
         match self {
-            Self::TypeExport => "typescript_type_export",
+            Self::Blank(kind) => kind.label(),
+            Self::GoNew => "go_new_expression",
             Self::ImportType => "typescript_import_type",
             Self::TaggedTemplate => "typescript_tagged_template",
             Self::ExportAttributes(_) => "export_attributes",
@@ -121,7 +171,8 @@ impl Fill {
 
     fn valid(self, root: Node, n: Node, pos: usize, len: usize) -> bool {
         match self {
-            Self::TypeExport => valid_type_export(n),
+            Self::Blank(kind) => kind.valid(n, pos, len),
+            Self::GoNew => go::valid_new(n, pos),
             Self::ImportType => types::valid_import(n, pos..pos + len),
             Self::TaggedTemplate => types::valid_tag(n, pos..pos + len),
             Self::ExportAttributes(source_end) => attributes::valid(root, source_end),
@@ -183,8 +234,10 @@ fn valid_tsx_assertion(n: Node, pos: usize) -> bool {
         && n.child_by_field_name("operator").as_ref().map(Node::kind) == Some("!")
 }
 
-fn valid_type_export(n: Node) -> bool {
-    n.kind() == "export_statement" && n.child_by_field_name("source").is_some()
+fn valid_type_export(n: Node, kind: &str) -> bool {
+    n.kind() == "export_statement"
+        && n.child_by_field_name("source").is_some()
+        && n.child(1).as_ref().map(Node::kind) == Some(kind)
 }
 
 fn in_macro(n: Node) -> bool {
@@ -230,6 +283,21 @@ fn typescript_recovery(root: Node, code: &str, lang: LANG, changes: &mut Vec<(us
     }
 }
 
+fn rejected(n: Node) -> bool {
+    n.is_error() || n.is_missing()
+}
+
+fn namespace_export(n: Node, text: &str, changes: &mut Vec<(usize, Change)>) -> bool {
+    if text != "type"
+        || n.prev_sibling().as_ref().map(Node::kind) != Some("export")
+        || n.next_sibling().as_ref().map(Node::kind) != Some("namespace_export")
+    {
+        return false;
+    }
+    changes.push((n.start_byte(), Change::blank(Blank::NamespaceExport, 4)));
+    true
+}
+
 fn edits(root: Node, code: &str, lang: LANG) -> Vec<(usize, Change)> {
     let typescript = matches!(lang, LANG::Typescript | LANG::Tsx);
     let mut changes = Vec::new();
@@ -239,7 +307,7 @@ fn edits(root: Node, code: &str, lang: LANG) -> Vec<(usize, Change)> {
         if typescript && variance::collect(n, code, &mut changes) {
             continue;
         }
-        if n.is_error() || n.is_missing() {
+        if rejected(n) {
             let text = &code[n.byte_range()];
             if typescript
                 && text == "type"
@@ -247,9 +315,9 @@ fn edits(root: Node, code: &str, lang: LANG) -> Vec<(usize, Change)> {
                 && n.prev_sibling().is_some_and(|s| s.kind() == "export")
                 && n.next_sibling().is_some_and(|s| s.kind() == "*")
             {
-                changes.push((n.start_byte(), Change::Fill(Fill::TypeExport, 4)));
+                changes.push((n.start_byte(), Change::blank(Blank::TypeExport, 4)));
             } else if typescript {
-                unresolved_typescript_error = true;
+                unresolved_typescript_error |= !namespace_export(n, text, &mut changes);
             } else if text == "$"
                 && n.parent().is_some_and(|p| {
                     matches!(p.kind(), "token_repetition" | "token_repetition_pattern")
@@ -267,6 +335,8 @@ fn edits(root: Node, code: &str, lang: LANG) -> Vec<(usize, Change)> {
                             .is_some_and(|s| matches!(s.kind(), ")" | "]" | "}"))))
             {
                 changes.push((n.start_byte(), Change::MacroToken));
+            } else {
+                rust::collect(n, text, &mut changes);
             }
         }
         pending.extend(n.children(&mut n.walk()).filter(|c| c.has_error()));
@@ -321,19 +391,24 @@ fn collect(root: Node, code: &str, lang: LANG) -> Vec<(usize, Change)> {
         return changes;
     }
     match lang {
+        LANG::Go => return go::collect(root, code),
         LANG::Rust => return edits(root, code, lang),
         LANG::Typescript | LANG::Tsx => changes.extend(edits(root, code, lang)),
         LANG::Javascript | LANG::Mozjs => {}
         _ => return changes,
     }
+    script_edits(root, code, lang, &mut changes);
+    changes
+}
+
+fn script_edits(root: Node, code: &str, lang: LANG, changes: &mut Vec<(usize, Change)>) {
     for (pos, _) in code.match_indices('\0') {
         changes.push((pos, Change::Fill(Fill::NullText, 1)));
     }
-    attributes::collect(root, code, &mut changes);
+    attributes::collect(root, code, changes);
     if lang != LANG::Typescript {
-        jsx::collect(root, code, &mut changes);
+        jsx::collect(root, code, changes);
     }
-    changes
 }
 
 pub(super) fn parse(
