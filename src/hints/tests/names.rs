@@ -265,3 +265,44 @@ fn only_the_parts_of_the_loop_header_that_repeat_can_read_the_output() {
         assert_eq!(block.outputs.contains("i"), carried, "{header}");
     }
 }
+
+#[test]
+fn only_an_initializer_that_runs_before_the_read_resets_a_var() {
+    for (header, before, carried) in [
+        ("var i = 0; more(); step()", "", true),
+        ("const x of xs", "var i;", true),
+        ("const x of xs", "var i = next(i);", true),
+        ("const x of xs", "if (reset()) { var i = 0; }", true),
+        ("const x of xs", "var i = 0;", false),
+        ("var i of xs", "", false),
+    ] {
+        let code = format!(
+            "function f(xs) {{
+    for ({header}) {{
+        {before}
+        if (ready()) {{
+            if (open()) {{ log(i); i = next(); }}
+        }}
+    }}
+}}"
+        );
+        let block = nested_extract("f.tsx", &code);
+        assert!(block.inputs.contains("i"), "{header} {before}");
+        assert_eq!(block.outputs.contains("i"), carried, "{header} {before}");
+    }
+}
+
+#[test]
+fn a_skipped_var_initializer_preserves_the_result_of_an_earlier_pass() {
+    let code = "function f(xs) {
+    for (const x of xs) {
+        if (ready()) {
+            if (open()) { var i = x; }
+        }
+    }
+    return i;
+}";
+    let block = nested_extract("f.js", code);
+    assert_eq!(block.inputs, ["i", "x"].map(String::from).into());
+    assert_eq!(block.outputs, ["i".to_owned()].into());
+}
