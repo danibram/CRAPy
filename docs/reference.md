@@ -355,7 +355,9 @@ With `--diff`, `--coverage` applies only to the candidate. Pass `--base-coverage
 
 Both sides match paths against the selected working tree folder. For example, when you scan `src`, a report can name `src/f.js` by its absolute path, by `src/f.js` or by `f.js` if that suffix is unique. The base can still match a file you deleted. Both sides use the nearest `go.mod` in the working tree for Go imports. On Unix, two hard links to the same report count as one file and cannot cover both sides.
 
-With `max_crap` set, CRAPy compares scores even when a matched function has no source edits. If both scans measured CRAP and the score rose above the cap or increased further beyond it, `comparison.changes` includes a `crap` row for that function. For example, losing all coverage on a function with cyclomatic complexity 2 raises CRAP from 2 to 6. With `max_crap = 2`, `--ratchet` returns 1.
+With `max_crap` set, CRAPy compares scores for untouched functions, including anonymous callbacks and functions that share a name. When the usual matching rules leave an untouched function without a match, CRAPy uses its position in the file. It accounts for file renames and lines added or removed above the function. It pairs functions on the same line in source order. These pairs affect only the coverage check.
+
+If both scans measured CRAP and the score rose above the cap or increased further beyond it, `comparison.changes` includes a `crap` row for that function. For example, losing all coverage on a function with cyclomatic complexity 2 raises CRAP from 2 to 6. With `max_crap = 2`, `--ratchet` returns 1.
 
 For a mixed source tree with reports in separate files, run the following command.
 

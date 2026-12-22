@@ -88,29 +88,37 @@ impl<'s> Iterator for Compatible<'s, '_> {
     }
 }
 
-pub(super) fn select<'a>(
-    entries: &[Entry<'a>],
+pub(super) fn select<'s, 'a>(
+    entries: &'s [Entry<'a>],
     opposite: &[Entry<'a>],
     paired: &[bool],
     side: ComparisonSide,
     selection: Option<&Selection<'a, '_>>,
-) -> Vec<bool> {
+) -> super::Unresolved<'s, 'a> {
     let Some(selection) = selection else {
-        return vec![true; entries.len()];
+        return super::Unresolved {
+            entries,
+            untouched: vec![None; entries.len()],
+        };
     };
     let mut positions = Positions::new();
     for (entry, &paired) in opposite.iter().zip(paired) {
-        if !paired {
-            let location = entry.location;
-            let key = (location.path, entry.language, location.function.line);
+        let location = entry.location;
+        if !paired && let Some((column, _)) = location.function.span_columns {
+            let key = (
+                location.path,
+                entry.language,
+                location.function.line,
+                column,
+            );
             positions.entry(key).or_default().push(location);
         }
     }
-    let mut selected = Vec::with_capacity(entries.len());
+    let mut untouched = Vec::with_capacity(entries.len());
     for entry in entries {
-        selected.push(selection.includes(side, entry.location, entry.language, &positions));
+        untouched.push(selection.untouched_line(side, entry.location, entry.language, &positions));
     }
-    selected
+    super::Unresolved { entries, untouched }
 }
 
 // If the base function needs no result, only candidate functions that need a

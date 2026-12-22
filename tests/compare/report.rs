@@ -2256,3 +2256,81 @@ fn cr004_b27_static_property_key_spellings() {
         }
     }
 }
+
+#[test]
+fn cr075_untouched_overloads_follow_a_rename_and_multiple_hunks() {
+    let policy = Policy {
+        max_crap: Some(1),
+        ..Policy::default()
+    };
+    let overloads =
+        "function cost(x: number) { return x; }\nfunction cost(x: string) { return x; }\n";
+    let base = scan(
+        &[("cost.ts", &format!("// old\n{overloads}"))],
+        policy.clone(),
+        Some("SF:cost.ts\nDA:2,0\nDA:3,1\nend_of_record\n"),
+    );
+    let moved = overloads.replace("}\nfunction", "}\n// added\n// more\nfunction");
+    let candidate = scan(
+        &[("moved.ts", &moved)],
+        policy,
+        Some("SF:moved.ts\nDA:1,0\nDA:4,0\nend_of_record\n"),
+    );
+    let edits = [PathEdit {
+        old_path: Some("cost.ts"),
+        new_path: Some("moved.ts"),
+        hunks: &[hunk((1, 1), (1, 0)), hunk((3, 0), (2, 2))],
+    }];
+    let report = compare(&base, &candidate, &edits);
+    assert!(report.errors.is_empty(), "{:?}", report.errors);
+    assert_eq!(report.verdict, "review");
+    let [row] = report.changes.as_slice() else {
+        panic!("Expected one coverage regression");
+    };
+    let old = row.base_location.unwrap();
+    assert_eq!((old.path, old.function.line), ("cost.ts", 3));
+    assert_eq!((row.location.path, row.line), ("moved.ts", 4));
+    assert_eq!(row.status, ChangeStatus::Matched);
+    assert_eq!(row.metric, "crap");
+    assert!(row.worsened);
+}
+
+#[test]
+fn cr075_coverage_pairs_preserve_ambiguity_for_edited_callbacks() {
+    let policy = Policy {
+        max_crap: Some(1),
+        ..Policy::default()
+    };
+    let base = scan(
+        &[("cost.ts", "call(() => 1);\ncall(() => 1);\n")],
+        policy.clone(),
+        Some("SF:cost.ts\nDA:1,1\nDA:2,1\nend_of_record\n"),
+    );
+    let candidate = scan(
+        &[("cost.ts", "call(() => 2);\ncall(() => 1);\n")],
+        policy,
+        Some("SF:cost.ts\nDA:1,1\nDA:2,0\nend_of_record\n"),
+    );
+    let report = compare(
+        &base,
+        &candidate,
+        &[first_line_edit(&[hunk((1, 1), (1, 1))])],
+    );
+    assert_eq!(report.verdict, "unverified");
+    assert_eq!(report.errors.len(), 2);
+    for error in &report.errors {
+        let ComparisonError::Ambiguous {
+            function, total, ..
+        } = error
+        else {
+            panic!("{error}");
+        };
+        assert_eq!(function.function.line, 1);
+        assert_eq!(*total, 2);
+    }
+    let [row] = report.changes.as_slice() else {
+        panic!("Expected one coverage regression");
+    };
+    assert_eq!((row.metric, row.line), ("crap", 2));
+    assert!(row.worsened);
+}
