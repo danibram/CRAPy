@@ -39,6 +39,7 @@ pub struct FileChurn {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Churn {
     pub inspected: usize,
     pub shallow: bool,

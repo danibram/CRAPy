@@ -40,6 +40,7 @@ pub enum ChangeStatus {
 }
 
 #[derive(Debug)]
+#[non_exhaustive]
 pub struct MetricChange<'a> {
     /// The candidate location when present, or the base location for a removal.
     pub location: FunctionLocation<'a>,
@@ -55,6 +56,7 @@ pub struct MetricChange<'a> {
 }
 
 #[derive(Debug)]
+#[non_exhaustive]
 pub enum ComparisonError<'a> {
     Incompatible {
         field: &'static str,
@@ -92,6 +94,7 @@ pub enum ComparisonError<'a> {
 }
 
 #[derive(Debug)]
+#[non_exhaustive]
 pub struct ChangeReport<'a> {
     pub base_revision: &'a str,
     pub candidate_revision: &'a str,

@@ -27,6 +27,7 @@ pub struct RuleWorsening {
 }
 
 #[derive(Debug)]
+#[non_exhaustive]
 pub struct FunctionComparison {
     pub verdict: &'static str,
     pub worsenings: Vec<RuleWorsening>,
