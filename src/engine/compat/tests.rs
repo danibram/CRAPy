@@ -61,6 +61,28 @@ fn keeps_the_type_dependency_when_the_closing_bracket_starts_a_line() {
 }
 
 #[test]
+fn comments_before_type_argument_delimiters_preserve_calls_and_todos() {
+    let code = "function f() {\n\
+        read<import('./schema').Row // TODO\n, number>();\n\
+        return load<typeof import('./db') /* > */ /* FIXME */>();\n}";
+    let file = measure_source("a.ts", code).unwrap();
+    assert_eq!(file.functions[0].calls, 2);
+    assert_eq!(file.todo_comments, 2);
+    assert_eq!(file.imports, ["./schema".into(), "./db".into()].into());
+}
+
+#[test]
+fn comments_after_an_imported_type_keep_the_awaited_call() {
+    let code = "async function f(x) {\n\
+        return await load<import('./schema').Row/* TODO */ // FIXME\n>(x)\n}";
+    let file = measure_source("a.tsx", code).unwrap();
+    assert_eq!(file.syntax_adaptations, ["typescript_import_type"]);
+    assert_eq!(file.imports, ["./schema".into()].into());
+    assert_eq!(file.functions[0].calls, 1);
+    assert_eq!(file.todo_comments, 2);
+}
+
+#[test]
 fn keeps_runtime_comparisons_beside_an_awaited_type_query() {
     let code = "async function f(x) {\n\
         const a = await x < import('a').T > (1)\n\

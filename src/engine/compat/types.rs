@@ -76,13 +76,13 @@ fn single_module_specifier(call: Node) -> bool {
 }
 
 fn import_type(root: Node, call: Node, code: &str) -> bool {
-    in_arguments(call, code) || (root.has_error() && suffixed_type(root, call, code))
+    in_arguments(root, call, code) || (root.has_error() && suffixed_type(root, call, code))
 }
 
-fn in_arguments(call: Node, code: &str) -> bool {
+fn in_arguments(root: Node, call: Node, code: &str) -> bool {
     let before = code[..call.start_byte()].trim_end();
     let prefix = before.strip_suffix("typeof").unwrap_or(before).trim_end();
-    prefix.ends_with('<') && misread_argument(call, code)
+    prefix.ends_with('<') && misread_argument(root, call, code)
 }
 
 fn suffixed_type(root: Node, mut node: Node, code: &str) -> bool {
@@ -101,14 +101,16 @@ fn suffixed_type(root: Node, mut node: Node, code: &str) -> bool {
 }
 
 // Skip imports the first tree already puts in a type, including types inside generic tags.
-fn misread_argument(mut node: Node, code: &str) -> bool {
+fn misread_argument(root: Node, mut node: Node, code: &str) -> bool {
     while let Some(parent) = node.parent() {
         match parent.kind() {
             "unary_expression" | "member_expression" | "subscript_expression" => node = parent,
             "binary_expression" => {
-                let tail = code[node.end_byte()..].trim_start();
-                return tail.starts_with(['>', ','])
-                    && (awaited_call(parent, code) || rejected_arguments(parent));
+                let Some(next) = super::next_token(root, code, node.end_byte()) else {
+                    return false;
+                };
+                return matches!(next.kind(), ">" | ",")
+                    && (awaited_call(parent, code, next) || rejected_arguments(parent));
             }
             _ => break,
         }
@@ -118,7 +120,7 @@ fn misread_argument(mut node: Node, code: &str) -> bool {
 
 // With a single argument, the grammar can read await f<T>(x) as two
 // comparisons without reporting an error.
-fn awaited_call(expr: Node, code: &str) -> bool {
+fn awaited_call(expr: Node, code: &str, next: Node) -> bool {
     let (Some(left), Some(outer)) = (expr.child_by_field_name("left"), expr.parent()) else {
         return false;
     };
@@ -127,15 +129,25 @@ fn awaited_call(expr: Node, code: &str) -> bool {
     }
     let rest = code[outer.end_byte()..].trim_start_matches([' ', '\t']);
     code[left.end_byte()..].starts_with('<')
-        && code[expr.end_byte()..].trim_start().starts_with(">(")
+        && code[next.start_byte()..].starts_with(">(")
         && (rest.is_empty() || rest.starts_with(['\r', '\n']))
+}
+
+fn followed_by_error(mut node: Node) -> bool {
+    while let Some(next) = node.next_sibling() {
+        if !crate::syntax::comment(next) {
+            return next.is_error();
+        }
+        node = next;
+    }
+    false
 }
 
 // A runtime comparison can have the same prefix. Require a local error before
 // treating its right operand as a type argument in other expressions.
 fn rejected_arguments(mut expr: Node) -> bool {
     while !expr.has_error() {
-        if expr.next_sibling().as_ref().is_some_and(Node::is_error) {
+        if followed_by_error(expr) {
             return true;
         }
         let Some(parent) = expr.parent() else {
