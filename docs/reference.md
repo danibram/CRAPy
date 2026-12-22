@@ -108,13 +108,14 @@ See the [migration guide](migration.md#keep-the-earlier-crapy-limits) for change
 
 ### Optional syntax rules
 
-All three rules are off by default. Add this table to `crapy.toml` and run `crapy src --config crapy.toml --json`. Omit a rule or set it to `"off"` to disable it. CRAPy rejects unknown rule names and levels other than `"warn"` and `"off"`.
+All rules are off by default. Add this table to `crapy.toml` and run `crapy src --config crapy.toml --json`. Omit a rule or set it to `"off"` to disable it. CRAPy rejects unknown rule names and levels other than `"warn"` and `"off"`.
 
 ```toml
 [rules]
 swallowed_error = "warn"
 stub = "warn"
 unsafe_cast = "warn"
+redundant_wrapper = "warn"
 ```
 
 These rules run independently of the numeric `[warn]` limits, even on functions that already need review. They only warn and never change scores, verdicts or exit codes. We haven't measured their precision on real projects yet. [CR-034](plans/tickets.md#v04--ast) tracks that study.
@@ -122,12 +123,45 @@ These rules run independently of the numeric `[warn]` limits, even on functions 
 | Rule | Warns | No warning | Languages |
 | --- | --- | --- | --- |
 | `swallowed_error` | `try { write() } catch {}` | `try { write() } catch (e) { throw e }` | JavaScript, MozJS, TypeScript, TSX |
+| `swallowed_error` | `except Exception: pass` | `except KeyError: pass` | Python |
+| `swallowed_error` | `if err != nil {}` | `if err != nil { return err }` | Go |
+| `swallowed_error` | `Err(_) => (),` | `Err(e) => log(e),` | Rust |
 | `stub` | `function pay() { throw new Error("Not implemented") }` | `function pay() { /* TODO: retry */ return charge() }` | JavaScript, MozJS, TypeScript, TSX |
+| `stub` | `def pay(): pass  # TODO` | `def pay(): pass` | Python |
+| `stub` | `func Pay() { panic("not implemented") }` | `func Pay() { panic(err) }` | Go |
+| `stub` | `fn pay() { todo!() }` | `fn pay() { unreachable!() }` | Rust |
 | `unsafe_cast` | `x as any` | `x as unknown` | TypeScript, TSX |
+| `redundant_wrapper` | `const total = x => sum(x); export const bill = total(items);` | `const valid = x => types.has(x); export const ok = valid(type);` | JavaScript, MozJS, TypeScript, TSX |
+| `redundant_wrapper` | `def _total(x): return sum(x)`<br>`bill = _total(items)` | `def total(x): return sum(x)`<br>`bill = total(items)` | Python |
 
-- `swallowed_error` flags an empty `catch` block or an empty inline callback passed as the first argument to `.catch()`, such as `save().catch(() => {})`. A comment inside the block, a fallback return or any other statement prevents the warning. CRAPy does not check whether the receiver is a promise.
-- `stub` flags a function whose body contains only comments with a `TODO` or `FIXME` marker, or whose only statement throws an error with a literal placeholder message such as `"Not implemented"`. Empty bodies, abstract declarations and functions that return the string `"TODO"` pass.
-- `unsafe_cast` reports each assertion whose target is exactly `any`, including `<any>x`. It ignores `x as any[]`, type annotations, comments and strings.
+#### Empty error handlers
+
+In JavaScript and TypeScript, `swallowed_error` flags an empty `catch` block or an empty inline callback passed first to `.catch()`, such as `save().catch(() => {})`. A comment or statement inside the block prevents the warning. CRAPy does not check whether the receiver is a promise.
+
+In Python, Go and Rust, a comment on any handler line prevents the warning, including a comment after `pass` or the closing brace.
+
+- Python checks bare `except`, `except Exception` and `except BaseException` with only `pass` or `...`.
+- Go checks empty `if` branches that compare `err` or a name ending in `Err` with `!= nil`. The branch can start with an initializer.
+- Rust checks `if let Err(_) = write() {}` and unguarded `match` arms that return `{}` or `()`. A binding such as `Err(error)` also qualifies. A specific pattern such as `Err(Kind::Missing)` does not.
+
+#### Placeholder functions
+
+The `stub` rule looks for a whole function body that signals unfinished work. A marker is a `TODO` or `FIXME` comment. A placeholder message is a literal such as `"Not implemented"` or `"TODO: refunds"`.
+
+- JavaScript and TypeScript check bodies with only marked comments or a single throw with a placeholder error message.
+- Python ignores a leading docstring and skips decorated functions. It checks `pass` or `...` with a marker, a single `raise` with a placeholder message, or a single `raise NotImplementedError` outside a class.
+- Go checks bodies with only marked comments or a single `panic` with a placeholder message.
+- Rust checks the same cases with `panic!` and also flags a lone `todo!` or `unimplemented!`. It skips default trait methods.
+
+#### Casts and forwarders
+
+`unsafe_cast` reports each assertion whose target is exactly `any`, including `<any>x`. It ignores `x as any[]`, type annotations, comments and strings.
+
+`redundant_wrapper` flags a private function that only calls another function by name with the same arguments in order. The wrapper's name must appear just once outside its declaration, as a direct call in the same file. Property names don't count. CRAPy skips methods, async functions, generators, generic functions, type predicates, default or destructured parameters, casts and functions with comments inside.
+
+In JavaScript and TypeScript, CRAPy checks nested functions and unexported functions in files that use `import`, `export`, `require` or `module.exports`. In Python, it checks nested functions and module functions whose names start with `_`. A decorator or docstring prevents the Python warning.
+
+#### Reading the results
 
 Look for `Rule` in text output. Each JSON diagnostic gives the `rule`, `file`, innermost `function` or `null` at file scope, original 1-based `line` and a suggested fix in `message`. Check `rules_unavailable` before interpreting an empty list. For example, CRAPy skips `unsafe_cast` in JavaScript.
 
@@ -280,6 +314,16 @@ Add `--context` or call `Report::with_context()` after analysis to include two a
 
 - Duplicate detection groups whole function bodies within a language by a BLAKE3 fingerprint of syntax and tokens. It preserves identifiers and literals, includes nested bodies and ignores comments. The default `clone_min_tokens` is 40. Without context, `summary.duplicate_functions` is null.
 - JavaScript and TypeScript dependency analysis resolves local relative static imports and re-exports, including type-only edges. It reports fan-in, fan-out, instability and cyclic components. Dynamic imports, package aliases and runtime resolution fall outside this graph.
+
+### Possible orphan modules
+
+For directory scans, `modules.possible_orphans` lists JavaScript and TypeScript modules that export something and have no incoming graph edge or mention in another project file. Text output prints `Possible orphan` and the path relative to the scanned directory. JSON omits the list when empty. A single-file scan never produces it. This check says nothing about unused functions or other individual exports.
+
+CRAPy recognizes ES exports and assignments to `module.exports` or `exports.name`. It skips files with a shebang, modules named `index` or `main`, and filenames containing `.config.`, `.test.`, `.spec.`, `.stories.` or `.bench.`. It also skips modules under `test`, `tests`, `__tests__`, `e2e`, `scripts`, `bin`, `examples`, `fixtures`, `benchmark`, `benchmarks`, `bench`, `pages`, `routes`, `api` or `app`.
+
+CRAPy searches the enclosing Git repository or, outside Git, the scanned directory. It applies the scan exclusions but reads other text formats too, including HTML, JSON and Vue. It skips binary files and files over 2 MiB. A read failure suppresses the list. A mention anywhere in another file counts, even in a comment. For example, `old-parser.ts` matches `./old-parser.js` but not `old-parser-v2`. Letters, numbers, `_`, `-` and `$` count as part of the name.
+
+For a computed `import()` or `require()`, CRAPy excludes the directory in the fixed path prefix and its descendants. It resolves that directory relative to the caller and uses the caller's directory when there's no fixed prefix. Check runtime loading and external consumers before deleting a module.
 
 ## Migrate from CRAPy 0.1
 

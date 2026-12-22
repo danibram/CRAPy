@@ -37,3 +37,4 @@ identical_branches = 0
 # swallowed_error = "warn"
 # stub = "warn"
 # unsafe_cast = "warn"
+# redundant_wrapper = "warn"

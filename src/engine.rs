@@ -29,6 +29,10 @@ pub fn supported(path: &Path) -> bool {
             .any(|suffix| path.to_string_lossy().ends_with(suffix))
 }
 
+pub(crate) fn project_file(path: &Path) -> bool {
+    language(path).is_none() || supported(path)
+}
+
 struct SiblingOwner {
     end: usize,
     scope: Option<ScopePart>,
@@ -498,6 +502,7 @@ pub(crate) fn scan(source: &Source, code: &str) -> Result<ScannedFile, String> {
         syntax_adaptations,
         lines: code.lines().count(),
         imports: BTreeSet::new(),
+        exports: false,
         cohesion: vec![],
         todo_comments: 0,
         functions: vec![],

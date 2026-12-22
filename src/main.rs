@@ -228,14 +228,21 @@ fn print_report(report: &Report, details: bool, explain: bool) {
     output::print_findings(report);
     let diagnostics = report.diagnostics.iter().flatten();
     output::print_rules(diagnostics, &report.rules_unavailable);
+    print_context(report);
+    for err in &report.errors {
+        println!("Unverified  {err}");
+    }
+}
+
+fn print_context(report: &Report) {
     for group in &report.clones {
         println!("Duplicate body  {}", group.join(" | "));
     }
     for group in &report.modules.cycles {
         println!("Cyclic imports  {}", group.join(" | "));
     }
-    for err in &report.errors {
-        println!("Unverified  {err}");
+    for path in &report.modules.possible_orphans {
+        println!("Possible orphan  {path}");
     }
 }
 

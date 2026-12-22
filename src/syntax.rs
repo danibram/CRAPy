@@ -237,7 +237,7 @@ fn observe_condition(f: &mut Function, n: Node, code: &str, in_group: bool) -> b
     group
 }
 
-fn is_docstring(n: Node, language: &str, code: &str) -> bool {
+pub(crate) fn is_docstring(n: Node, language: &str, code: &str) -> bool {
     if language != "python" || n.kind() != "expression_statement" || n.child_count() != 1 {
         return false;
     }
@@ -336,7 +336,56 @@ pub fn enrich(f: &mut Function, root: Node, code: &str, nodes: &Index, language:
     f.experimental = probe.map(|extra| extra.finish(f.cognitive, f.code_lines));
 }
 
+pub(crate) fn member_name<'a>(node: Node, code: &'a str) -> Option<(&'a str, &'a str)> {
+    let object = node.child_by_field_name("object")?;
+    let property = node.child_by_field_name("property")?;
+    (object.kind() == "identifier").then_some((text(object, code), text(property, code)))
+}
+
+fn commonjs_export(left: Node, code: &str) -> bool {
+    if left.kind() != "member_expression" {
+        return false;
+    }
+    match member_name(left, code) {
+        Some(("module", "exports") | ("exports", _)) => true,
+        Some(_) => false,
+        None => {
+            let Some(object) = left.child_by_field_name("object") else {
+                return false;
+            };
+            member_name(object, code) == Some(("module", "exports"))
+        }
+    }
+}
+
+fn module_export(node: Node, code: &str) -> bool {
+    match node.kind() {
+        "export_statement" => {
+            if !matches!(node.parent(), Some(parent) if parent.kind() == "program") {
+                return false;
+            }
+            for child in node.named_children(&mut node.walk()) {
+                if child.kind() == "export_clause" {
+                    return child
+                        .named_children(&mut child.walk())
+                        .any(is_export_specifier);
+                }
+            }
+            true
+        }
+        "assignment_expression" => {
+            matches!(node.child_by_field_name("left"), Some(left) if commonjs_export(left, code))
+        }
+        _ => false,
+    }
+}
+
+fn is_export_specifier(node: Node) -> bool {
+    node.kind() == "export_specifier"
+}
+
 fn metadata(n: Node, code: &str, file: &mut FileReport) {
+    file.exports = file.exports || module_export(n, code);
     if comment(n) {
         let content = text(n, code);
         if ["TODO", "FIXME", "HACK", "XXX"]
@@ -372,7 +421,7 @@ fn metadata(n: Node, code: &str, file: &mut FileReport) {
 
 pub fn inspect<'tree>(
     root: Node<'tree>,
-    code: &str,
+    code: &'tree str,
     file: &mut FileReport,
     checks: &mut crate::rules::Checks<'tree>,
 ) -> Result<(), String> {
@@ -400,6 +449,7 @@ pub fn inspect<'tree>(
             stack.push((child, depth + usize::from(!same_union)));
         }
     }
+    file.exports &= !code.trim_start_matches('\u{feff}').starts_with("#!");
     if root.has_error() {
         return Err("Syntax tree contains errors".into());
     }

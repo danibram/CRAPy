@@ -82,6 +82,42 @@ fn language_matrix_and_complete_native_metrics() {
 }
 
 #[test]
+fn language_rules_preserve_scores_verdicts_and_exit_codes() {
+    let dir = tempdir().unwrap();
+    let root = dir.path();
+    fs::write(
+        root.join("a.py"),
+        "def _total(x): return sum(x)\nbill = _total(items)\n",
+    )
+    .unwrap();
+    fs::write(
+        root.join("a.go"),
+        "package a\nfunc save() { if err := write(); err != nil {} }\n",
+    )
+    .unwrap();
+    fs::write(root.join("a.rs"), "fn pay() { todo!() }\n").unwrap();
+    let rules = r#"
+[rules]
+swallowed_error = "warn"
+stub = "warn"
+redundant_wrapper = "warn"
+"#;
+    for (limits, exit) in [("", 0), ("cyclomatic = 1", 1), ("", 2)] {
+        if exit == 2 {
+            fs::write(root.join("broken.rs"), "fn lost() { todo!() }\nfn broken( ").unwrap();
+        }
+        fs::write(root.join("plain.toml"), limits).unwrap();
+        fs::write(root.join("rules.toml"), format!("{limits}{rules}")).unwrap();
+        let plain = run(root, &[".", "--config", "plain.toml"], exit);
+        let warned = run(root, &[".", "--config", "rules.toml"], exit);
+        assert_eq!(warned["diagnostics"].as_array().unwrap().len(), 3);
+        for key in ["files", "summary", "findings", "verdict"] {
+            assert_eq!(plain[key], warned[key], "{key}");
+        }
+    }
+}
+
+#[test]
 fn equality_passes_and_one_excess_stops_the_whole_tree() {
     let dir = tempdir().unwrap();
     let root = dir.path();
@@ -1013,6 +1049,39 @@ fn rust_repetition_spacing_keeps_the_original_file_and_function_lines() {
 }
 
 #[test]
+fn redundant_wrapper_only_adds_a_diagnostic() {
+    let dir = tempdir().unwrap();
+    let root = dir.path();
+    let args = ["a.js", "--config", "policy.toml"];
+    let policy = root.join("policy.toml");
+    fs::write(
+        root.join("a.js"),
+        "const sum = require('./sum');\nconst total = (a, b) => sum(a, b);\nshow(total(1, 2));",
+    )
+    .unwrap();
+    for (limits, exit) in [("", 0), ("parameters = 1", 1)] {
+        fs::write(&policy, limits).unwrap();
+        let plain = run(root, &args, exit);
+        fs::write(
+            &policy,
+            format!("{limits}\n[rules]\nredundant_wrapper = 'warn'"),
+        )
+        .unwrap();
+        let mut warned = run(root, &args, exit);
+        let hits = warned
+            .as_object_mut()
+            .unwrap()
+            .remove("diagnostics")
+            .unwrap();
+        assert_eq!(hits.as_array().unwrap().len(), 1);
+        assert_eq!(hits[0]["rule"], "redundant_wrapper");
+        assert_eq!(hits[0]["line"], 2);
+        warned["policy"].as_object_mut().unwrap().remove("rules");
+        assert_eq!(warned, plain);
+    }
+}
+
+#[test]
 fn advisory_limits_leave_verdict_findings_and_scores_unchanged() {
     let dir = tempdir().unwrap();
     let root = dir.path();
@@ -1605,4 +1674,128 @@ fn cr065_diff_points_to_the_worsened_condition() {
         text.contains("identical_branches 0 -> 1 (limit 0)"),
         "{text}"
     );
+}
+
+#[test]
+fn orphan_candidates_need_real_exports_and_leave_review_unchanged() {
+    let dir = tempdir().unwrap();
+    let root = dir.path();
+    for (name, code) in [
+        ("read.js", "const value = module.exports;"),
+        ("empty.ts", "export { /* empty */ };"),
+        (
+            "literal.js",
+            "const text = 'exports.x = 1'; // export default x",
+        ),
+        ("named.ts", "const x = 1; export { x };"),
+        (
+            "fn.cjs",
+            "exports.run = function run(a, b) { return a + b; };",
+        ),
+    ] {
+        fs::write(root.join(name), code).unwrap();
+    }
+    fs::write(root.join("p.toml"), "parameters = 1").unwrap();
+    let plain = run(root, &[".", "--config", "p.toml"], 1);
+    let context = run(root, &[".", "--config", "p.toml", "--context"], 1);
+    assert_eq!(
+        context["modules"]["possible_orphans"],
+        serde_json::json!(["fn.cjs", "named.ts"])
+    );
+    for field in ["files", "verdict", "findings", "warnings", "errors"] {
+        assert_eq!(context[field], plain[field]);
+    }
+}
+
+#[test]
+fn orphan_search_respects_ignore_rules_size_binary_content_and_name_boundaries() {
+    let dir = tempdir().unwrap();
+    let root = dir.path();
+    fs::write(root.join("café.ts"), "export function run() {}").unwrap();
+    fs::write(root.join("old.name.ts"), "export default 1;").unwrap();
+    fs::write(
+        root.join("page.html"),
+        "écafé café2 café$ $café café- café_ old.nameX",
+    )
+    .unwrap();
+    fs::write(root.join(".gitignore"), "ignored.txt").unwrap();
+    fs::write(root.join("ignored.txt"), "café").unwrap();
+    fs::write(root.join("README.md"), "Use import() or require().").unwrap();
+    fs::write(root.join("binary.dat"), "café\0").unwrap();
+    fs::write(
+        root.join("large.txt"),
+        format!("café{}", " ".repeat(2 * 1024 * 1024)),
+    )
+    .unwrap();
+    let report = run(root, &[".", "--context"], 0);
+    assert_eq!(
+        report["modules"]["possible_orphans"],
+        serde_json::json!(["café.ts", "old.name.ts"])
+    );
+    fs::write(root.join("page.html"), "src/old.name.js café").unwrap();
+    let report = run(root, &[".", "--context"], 0);
+    assert!(report["modules"].get("possible_orphans").is_none());
+}
+
+#[test]
+fn computed_paths_outside_the_scan_resolve_from_the_caller() {
+    let dir = tempdir().unwrap();
+    let root = dir.path();
+    fs::write(root.join(".git"), "gitdir: elsewhere").unwrap();
+    fs::create_dir(root.join("ui")).unwrap();
+    fs::write(
+        root.join("ui/View.vue"),
+        "import(/* chunk */ '../src/parts/' + id)",
+    )
+    .unwrap();
+    for folder in ["parts/deep", "parts-old", "app"] {
+        let path = root.join("src").join(folder);
+        fs::create_dir_all(&path).unwrap();
+        fs::write(path.join("item.js"), "export function render() {}").unwrap();
+    }
+    let report = run(root, &["src", "--context"], 0);
+    assert_eq!(
+        report["modules"]["possible_orphans"],
+        serde_json::json!(["parts-old/item.js"])
+    );
+}
+
+#[test]
+fn unavailable_source_keeps_the_same_unverified_verdict_with_context() {
+    let dir = tempdir().unwrap();
+    let root = dir.path();
+    fs::write(root.join("broken.ts"), "function bad( {").unwrap();
+    fs::write(root.join("old.js"), "export function run() {}").unwrap();
+    let plain = run(root, &["."], 2);
+    let context = run(root, &[".", "--context"], 2);
+    assert_eq!(context["errors"], plain["errors"]);
+    assert_eq!(context["files"], plain["files"]);
+    assert_eq!(
+        context["modules"]["possible_orphans"],
+        serde_json::json!(["old.js"])
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn unreadable_project_text_suppresses_every_orphan() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let dir = tempdir().unwrap();
+    let root = dir.path();
+    fs::write(root.join("old.js"), "export function run() {}").unwrap();
+    fs::write(root.join("other.ts"), "export default 1;").unwrap();
+    let reference = root.join("references.html");
+    fs::write(&reference, "").unwrap();
+    let before = run(root, &[".", "--context"], 0);
+    assert_eq!(
+        before["modules"]["possible_orphans"],
+        serde_json::json!(["old.js", "other.ts"])
+    );
+    fs::set_permissions(&reference, fs::Permissions::from_mode(0o000)).unwrap();
+    if fs::read(&reference).is_err() {
+        let after = run(root, &[".", "--context"], 0);
+        assert!(after["modules"].get("possible_orphans").is_none());
+        assert_eq!(before["errors"], after["errors"]);
+    }
 }
