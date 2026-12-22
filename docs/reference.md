@@ -303,7 +303,8 @@ The retry preserves byte offsets and line breaks. It reports these adaptations f
 | --- | --- |
 | `typescript_import_type` | `import("x")` in a type argument or with `[]`, an indexed access or `readonly` |
 | `null_in_text` | A null character in a string, template, comment or regular expression |
-| `typescript_as_name` | A variable named `as` |
+| `typescript_as_name` | A `let as` declaration the parser reads as a type assertion |
+| `typescript_unique_name` | A variable named `unique` after `<` in a comparison |
 | `typescript_negative_comparison` | A comparison like `c < -12` before a comma |
 | `typescript_in_property` | An `in` or `in?` property after a line without a semicolon |
 | `typescript_tagged_template` | Type arguments between a tag and its template |

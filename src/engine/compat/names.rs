@@ -1,5 +1,5 @@
-//! Purpose: Read TypeScript variables named `as` and properties named `in`.
-//! Invariants: Only declaration names change. Assertions and runtime operators keep their meaning.
+//! Purpose: Read TypeScript names the grammar mistakes for keywords.
+//! Invariants: Check each name in the retry. Assertions and runtime operators keep their meaning.
 //! Verify: cargo test --locked --test parse_typescript_2 --test using_name
 
 use super::{Change, Node, using_name};
@@ -8,6 +8,7 @@ use super::{Change, Node, using_name};
 pub(super) enum Name {
     Using([u8; 5]),
     As,
+    Unique,
     In,
 }
 
@@ -16,6 +17,7 @@ impl Name {
         match self {
             Self::Using(_) => "typescript_using_name",
             Self::As => "typescript_as_name",
+            Self::Unique => "typescript_unique_name",
             Self::In => "typescript_in_property",
         }
     }
@@ -24,6 +26,7 @@ impl Name {
         match self {
             Self::Using(name) => str::from_utf8(name).expect("ASCII identifier"),
             Self::As => "$s",
+            Self::Unique => "$nique",
             Self::In => "$n",
         }
     }
@@ -32,6 +35,7 @@ impl Name {
         match self {
             Self::Using(_) => using_name::valid(n, pos),
             Self::As => variable(n, pos),
+            Self::Unique => comparison_operand(n, pos),
             Self::In => property(n, pos),
         }
     }
@@ -62,7 +66,7 @@ pub(super) fn as_bindings(root: Node, code: &str, changes: &mut Vec<(usize, Chan
         let Some(n) = root.descendant_for_byte_range(pos, pos + 2) else {
             continue;
         };
-        if variable(n, pos) || misread_let(n, code) {
+        if misread_let(n, code) {
             changes.push((pos, Change::Name(Name::As)));
         }
     }
@@ -76,6 +80,31 @@ fn misread_let(n: Node, code: &str) -> bool {
         return false;
     };
     &code[prev.byte_range()] == "let"
+}
+
+pub(super) fn unique_comparisons(root: Node, code: &str, changes: &mut Vec<(usize, Change)>) {
+    for (pos, _) in code.match_indices("unique") {
+        if let Some(token) = root.descendant_for_byte_range(pos, pos + 6)
+            && token.kind() == "unique symbol"
+            && token.parent().as_ref().is_some_and(Node::is_error)
+        {
+            changes.push((pos, Change::Name(Name::Unique)));
+        }
+    }
+}
+
+fn comparison_operand(mut node: Node, pos: usize) -> bool {
+    if node.kind() != "identifier" || node.byte_range() != (pos..pos + 6) {
+        return false;
+    }
+    while let Some(parent) = node.parent() {
+        if parent.start_byte() != pos {
+            return parent.kind() == "binary_expression"
+                && previous(node).as_ref().map(Node::kind) == Some("<");
+        }
+        node = parent;
+    }
+    false
 }
 
 pub(super) fn in_properties(root: Node, code: &str, changes: &mut Vec<(usize, Change)>) {

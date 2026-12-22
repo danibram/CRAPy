@@ -5,7 +5,7 @@
 use super::{Change, Fill, Node};
 use std::ops::Range;
 
-pub(super) fn collect(root: Node, code: &str, changes: &mut Vec<(usize, Change)>) {
+pub(super) fn imports(root: Node, code: &str, changes: &mut Vec<(usize, Change)>) {
     for (pos, _) in code.match_indices("import") {
         if let Some(call) = import_call(root, pos)
             && import_type(root, call, code)
@@ -13,6 +13,10 @@ pub(super) fn collect(root: Node, code: &str, changes: &mut Vec<(usize, Change)>
             changes.push((pos, Change::Fill(Fill::ImportType, call.byte_range().len())));
         }
     }
+}
+
+pub(super) fn collect(root: Node, code: &str, changes: &mut Vec<(usize, Change)>) {
+    imports(root, code, changes);
     for (pos, _) in code.match_indices("override") {
         if field_modifier(root, code, pos) {
             changes.push((pos, Change::Fill(Fill::AbstractOverride, 8)));
@@ -42,7 +46,7 @@ fn import_call(root: Node, pos: usize) -> Option<Node> {
 
 fn import_type(root: Node, call: Node, code: &str) -> bool {
     !code[call.byte_range()].contains(['\n', '\r'])
-        && (in_arguments(call, code) || suffixed_type(root, call, code))
+        && (in_arguments(call, code) || (root.has_error() && suffixed_type(root, call, code)))
 }
 
 fn in_arguments(call: Node, code: &str) -> bool {
@@ -72,8 +76,9 @@ fn misread_argument(mut node: Node, code: &str) -> bool {
         match parent.kind() {
             "unary_expression" | "member_expression" | "subscript_expression" => node = parent,
             "binary_expression" => {
-                return code[node.end_byte()..].trim_start().starts_with(['>', ','])
-                    && rejected_arguments(parent);
+                let tail = code[node.end_byte()..].trim_start();
+                return tail.starts_with(['>', ','])
+                    && (awaited_call(parent, code) || rejected_arguments(parent));
             }
             _ => break,
         }
@@ -81,8 +86,23 @@ fn misread_argument(mut node: Node, code: &str) -> bool {
     false
 }
 
+// With a single argument, the grammar can read await f<T>(x) as two
+// comparisons without reporting an error.
+fn awaited_call(expr: Node, code: &str) -> bool {
+    let (Some(left), Some(outer)) = (expr.child_by_field_name("left"), expr.parent()) else {
+        return false;
+    };
+    if left.kind() != "await_expression" || outer.kind() != "binary_expression" {
+        return false;
+    }
+    let rest = code[outer.end_byte()..].trim_start_matches([' ', '\t']);
+    code[left.end_byte()..].starts_with('<')
+        && code[expr.end_byte()..].starts_with(">(")
+        && (rest.is_empty() || rest.starts_with(['\r', '\n']))
+}
+
 // A runtime comparison can have the same prefix. Require a local error before
-// treating its right operand as a type argument.
+// treating its right operand as a type argument in other expressions.
 fn rejected_arguments(mut expr: Node) -> bool {
     while !expr.has_error() {
         if expr.next_sibling().as_ref().is_some_and(Node::is_error) {
@@ -91,13 +111,17 @@ fn rejected_arguments(mut expr: Node) -> bool {
         let Some(parent) = expr.parent() else {
             return false;
         };
-        if !matches!(
-            parent.kind(),
-            "variable_declarator" | "lexical_declaration" | "sequence_expression" | "arguments"
-        ) {
-            return false;
+        match parent.kind() {
+            "variable_declarator"
+            | "lexical_declaration"
+            | "sequence_expression"
+            | "arguments"
+            | "assignment_expression" => {
+                expr = parent;
+            }
+            "binary_expression" | "ERROR" => return parent.has_error(),
+            _ => return false,
         }
-        expr = parent;
     }
     true
 }

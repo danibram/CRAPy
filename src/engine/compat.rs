@@ -207,6 +207,7 @@ fn signatures(root: Node, code: &str, changes: &mut Vec<(usize, Change)>) {
         let pos = start + line.len() - text.len();
         if pos > start
             && text.starts_with('<')
+            && !text.starts_with("</")
             && let Some(token) = root.descendant_for_byte_range(pos, pos + 1)
             && signature_start(token)
         {
@@ -217,6 +218,9 @@ fn signatures(root: Node, code: &str, changes: &mut Vec<(usize, Change)>) {
 }
 
 fn typescript_recovery(root: Node, code: &str, lang: LANG, changes: &mut Vec<(usize, Change)>) {
+    names::as_bindings(root, code, changes);
+    names::unique_comparisons(root, code, changes);
+    comparison::collect(root, code, changes);
     types::collect(root, code, changes);
     signatures(root, code, changes);
     using_name::collect(root, code, changes);
@@ -309,8 +313,9 @@ fn collect(root: Node, code: &str, lang: LANG) -> Vec<(usize, Change)> {
     let mut changes = Vec::new();
     if matches!(lang, LANG::Typescript | LANG::Tsx) {
         types::nested_tags(root, code, &mut changes);
-        names::as_bindings(root, code, &mut changes);
-        comparison::collect(root, code, &mut changes);
+        if !root.has_error() && code.contains("await") {
+            types::imports(root, code, &mut changes);
+        }
     }
     if !root.has_error() {
         return changes;
