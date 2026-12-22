@@ -58,12 +58,17 @@ class Unmatched(unittest.TestCase):
         before, after = ({"a.js": f"function f() {{ return {n}; }}\n"} for n in (1, 2))
         self.assertEqual(self.compare(before, after), (0, "continue", "continue", [], []))
 
+    LINE = "Unmatched  %s no certain match in the other revision. This does not affect the verdict. See --json for the list."
+
     def test_the_text_counts_them_in_one_line(self):
         for args in ((), ("--ratchet",)):
             run = self.run_diff(*self.TIED, *args)
             lines = [line for line in run.stdout.splitlines() if line.startswith("Un")]
             self.assertEqual((run.returncode, len(lines)), (0, 1), run.stdout)
-            self.assertRegex(lines[0], r"^Unmatched  4 functions .*--json")
+            self.assertEqual(lines[0], self.LINE % "4 functions have")
+        run = self.run_diff({"a.js": f"call({deep(1)});\n"}, {"a.js": f"call({deep(2)});\n"}, "--ratchet")
+        self.assertEqual(run.returncode, 2)
+        self.assertIn(self.LINE % "1 function has", run.stdout.splitlines())
         run = self.run_diff({"a.js": "function f() { return 1; }\n"}, {"a.js": "function f() { return 2; }\n"})
         self.assertNotIn("Unmatched", run.stdout)
 
@@ -95,6 +100,12 @@ class Unmatched(unittest.TestCase):
         self.assertEqual(self.compare(before, after, coverage={"base-coverage": [1]}, **options)[:2], (2, "unverified"))
         both = {"coverage": [1], "base-coverage": [1]}
         self.assertEqual(self.compare(before, after, coverage=both, **options)[:4], (0, "continue", "continue", []))
+
+    def test_the_guide_for_agents_explains_both_lists(self):
+        guide = (ROOT / "docs/agents.md").read_text().split("### `compare_changes`")[1]
+        self.assertNotIn("An unresolved match appears in `errors`.", guide)
+        for name in ("`comparison.unmatched`", '`"unmatched"`', "`errors`"):
+            self.assertIn(name, guide)
 
 
 if __name__ == "__main__":

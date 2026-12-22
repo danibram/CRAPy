@@ -77,7 +77,7 @@ An over-limit candidate stays `unverified` if every violation has a possible exp
 The CLI with `--json` and the MCP `compare_changes` tool always include `unmatched` in the comparison. The list starts with base functions, then candidate functions, in source order on each side. Each message gives the function's location, name, side, total possible matches and up to three locations on the other side. Text output shows one count when the list has entries and prints each blocking error separately.
 
 ```text
-Unmatched  2 functions  See --json for details.
+Unmatched  2 functions have no certain match in the other revision. This does not affect the verdict. See --json for the list.
 Unverified  a.js:1 The unnamed function in the candidate has 2 possible matches in the base at a.js:1, a.js:2.
 ```
 
