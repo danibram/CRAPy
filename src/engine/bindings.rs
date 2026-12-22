@@ -4,10 +4,47 @@
 
 use big_code_analysis::tree_sitter::Node;
 use std::collections::{HashMap, hash_map::Entry};
+use std::fmt::Write;
 
 mod keys;
 
 use keys::static_key;
+
+fn bare_method_key(text: &str) -> bool {
+    for (i, c) in text.char_indices() {
+        if c.is_alphabetic() || matches!(c, '_' | '$') || i > 0 && c.is_ascii_digit() {
+            continue;
+        }
+        return false;
+    }
+    !text.is_empty()
+}
+
+pub(super) fn method_name(method: Node, code: &str) -> Option<String> {
+    let key = static_key(method, code)?;
+    let mut name = String::new();
+    for token in method.children(&mut method.walk()) {
+        if matches!(token.kind(), "static" | "get" | "set") {
+            name.push_str(token.kind());
+            name.push(' ');
+        }
+    }
+    // Quotes keep empty keys, private names and computed expressions distinct.
+    if let Ok(text) = String::from_utf16(&key) {
+        if bare_method_key(&text) {
+            name.push_str(&text);
+        } else {
+            write!(name, "{text:?}").unwrap();
+        }
+    } else {
+        name.push('"');
+        for unit in key {
+            write!(name, "\\u{unit:04x}").unwrap();
+        }
+        name.push('"');
+    }
+    Some(name)
+}
 
 #[derive(Default)]
 pub(super) struct Properties<'a> {

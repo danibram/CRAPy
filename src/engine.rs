@@ -498,11 +498,12 @@ impl AmbiguousOwners {
     }
 }
 
-fn function<'a>(
+fn function(
     space: &FuncSpace,
-    n: Node<'a>,
+    n: Node,
     code: &str,
-    report: Option<&mut Index<'a>>,
+    nodes: &Index,
+    scope: Option<ScopeEvidence>,
 ) -> Function {
     let name = space
         .name
@@ -514,20 +515,28 @@ fn function<'a>(
                 .map(|node| &code[node.byte_range()])
         })
         .unwrap_or("<anonymous>");
+    let name = if nodes.has_js_bindings
+        && n.kind() == "method_definition"
+        && let Some(method) = bindings::method_name(n, code)
+    {
+        method
+    } else {
+        name.into()
+    };
     let base = Function {
-        name: name.into(),
+        name,
         line: space.start_line,
         end: space.end_line,
         span_columns: Some((n.start_position().column, n.end_position().column)),
         cognitive: space.metrics.cognitive.cognitive() as usize,
         ..Default::default()
     };
-    let Some(nodes) = report else {
+    let Some(scope_evidence) = scope else {
         return base;
     };
     let m = &space.metrics;
     Function {
-        scope_evidence: function_scope(n, code, nodes),
+        scope_evidence,
         cyclomatic: m.cyclomatic.cyclomatic() as usize,
         cyclomatic_modified: m.cyclomatic.cyclomatic_modified() as usize,
         exits: m.nexits.nexits() as usize,
@@ -578,7 +587,7 @@ pub(crate) fn measure_edit(
         if node.start_position() != start || !same_range(space, node) {
             continue;
         }
-        let mut f = function(space, node, code, None);
+        let mut f = function(space, node, code, &nodes, None);
         if f.name == hint.function {
             (f.nesting, f.code_lines) = syntax::shape(node, code, &nodes, lang.name());
             return Some((&f).into());
@@ -606,7 +615,8 @@ fn flatten(
                 "line {line}: engine and syntax tree disagree on function range"
             ));
         }
-        let mut f = function(space, n, code, Some(nodes));
+        let scope = function_scope(n, code, nodes);
+        let mut f = function(space, n, code, nodes, Some(scope));
         nodes
             .owners
             .insert(n.id(), Some(ScopePart::Function(f.name.clone())));

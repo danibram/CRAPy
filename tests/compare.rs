@@ -717,6 +717,78 @@ fn cr003_anonymous_edited_moves_respect_local_evidence() {
 }
 
 #[test]
+fn cr082_method_keys_match_across_spellings() {
+    use crapy::{FunctionMatch, match_functions, measure_source};
+
+    for (path, before, after) in [
+        (
+            "a.ts",
+            r"class Api {
+                static get slot() { return 1; }
+                static set slot(v) { use(v, 1); }
+                get slot() { return 1; }
+            }",
+            r"class Api {
+                static get ['sl\x6ft']() { return 2; }
+                static set 'slot'(v) { use(v, 2); }
+                get ['slot' as const]() { return 2; }
+            }",
+        ),
+        (
+            "a.js",
+            "const api = { get slot() { return 1; }, set slot(v) { use(v, 1); }, [slot]() { return 1; } };",
+            "const api = { get 'slot'() { return 2; }, set ['slot'](v) { use(v, 2); }, [slot]() { return 2; } };",
+        ),
+        (
+            "a.js",
+            r"const api = { 42() { return 1; }, '\uD800'() { return 1; }, ''() { return 1; } };",
+            r"const api = { [0x2an]() { return 2; }, ['\uD800']() { return 2; }, [``]() { return 2; } };",
+        ),
+        (
+            "a.tsx",
+            r"const api = { sl\u006ft() { function inner() { return 1; } } };",
+            r"const api = { ['slot']() { function inner() { return 2; } } };",
+        ),
+    ] {
+        let old = [measure_source(path, before).unwrap()];
+        let new = [measure_source(path, after).unwrap()];
+        let matches = match_functions(&old, &new, &[]);
+        assert!(!matches.is_empty());
+        assert!(
+            matches
+                .iter()
+                .all(|m| matches!(m, FunctionMatch::Matched { .. })),
+            "{path}: {matches:?}"
+        );
+    }
+}
+
+#[test]
+fn cr082_distinct_method_keys_do_not_match() {
+    use crapy::{FunctionMatch, match_functions, measure_source};
+
+    for (left, right) in [
+        ("[slot]", "'slot'"),
+        ("[slot]", "'[slot]'"),
+        ("#slot", "'#slot'"),
+        (r"'\uD800'", r"'\uD801'"),
+        ("get slot", "'get slot'"),
+    ] {
+        let before = format!("class Api {{ {left}() {{ return 1; }} }}");
+        let after = format!("class Api {{ {right}() {{ return 2; }} }}");
+        let old = [measure_source("a.js", &before).unwrap()];
+        let new = [measure_source("a.js", &after).unwrap()];
+        assert!(
+            matches!(
+                match_functions(&old, &new, &[]).as_slice(),
+                [FunctionMatch::Removed(_), FunctionMatch::Added(_)]
+            ),
+            "{left} and {right}"
+        );
+    }
+}
+
+#[test]
 fn cr003_edited_methods_and_functions_require_the_same_owner() {
     use crapy::{FunctionMatch, match_functions, measure_source};
     for (path, old, same, other) in [
