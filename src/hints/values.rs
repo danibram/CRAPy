@@ -270,11 +270,10 @@ fn python_alias_end(mut target: Node, root: Node) -> Option<usize> {
     }
 }
 
-fn python_binding_end(n: Node, parent: Node, root: Node, nested: bool) -> Option<usize> {
+fn python_binding_end(n: Node, parent: Node, root: Node) -> Option<usize> {
     match parent.kind() {
-        "for_statement" if nested && field(n, "left") => Some(root.end_byte()),
-        "assignment" if field(n, "left") => Some(root.end_byte()),
-        "named_expression" if field(n, "name") => Some(root.end_byte()),
+        "for_statement" | "assignment" if field(n, "left") => Some(root.end_byte()),
+        "named_expression" | "class_definition" if field(n, "name") => Some(root.end_byte()),
         "except_clause" if field(n, "alias") => Some(parent.end_byte()),
         _ => python_alias_end(parent, root),
     }
@@ -289,10 +288,6 @@ fn scope<'tree>(n: Node<'tree>, root: Node<'tree>) -> Node<'tree> {
         match node.kind() {
             "catch_clause" | "match_arm" | "if_statement" | "if_expression"
             | "switch_statement" => return node,
-            "variable_declaration" if matches!(node.child(0), Some(first) if first.kind() == "var") =>
-            {
-                return root;
-            }
             _ => child = node,
         }
     }
@@ -332,22 +327,10 @@ impl<'a> Locals<'a> {
         i
     }
 
-    fn bind_python(&mut self, name: &'a str, pos: usize, end: usize) {
-        if let Some(i) = self.resolve(name, pos)
-            && self.bindings[i].end <= end
-        {
-            let binding = &mut self.bindings[i];
-            binding.declaration.get_or_insert(pos);
-            binding.writes.push(pos);
-        } else {
-            self.define(name, Some(pos), end);
-        }
-    }
-
-    fn binding(&mut self, name: &'a str, at: usize, root: Node) -> &mut Binding<'a> {
+    fn binding(&mut self, name: &'a str, at: usize, end: usize) -> &mut Binding<'a> {
         let i = match self.resolve(name, at) {
-            Some(i) => i,
-            None => self.define(name, None, root.end_byte()),
+            Some(i) if self.bindings[i].end <= end => i,
+            _ => self.define(name, None, end),
         };
         &mut self.bindings[i]
     }
@@ -358,17 +341,26 @@ impl<'a> Locals<'a> {
             Action::Declare { pos, end } => {
                 self.define(name, Some(pos), end);
             }
-            Action::BindPython { end } => self.bind_python(name, at, end),
-            Action::RequireNonlocal => {
-                self.binding(name, at, root).nonlocal_declarations.push(at);
+            Action::BindLocal { end } => {
+                let binding = self.binding(name, at, end);
+                if binding.declaration.is_some() {
+                    binding.writes.push(at);
+                } else {
+                    binding.declaration = Some(at);
+                }
             }
-            Action::WriteNonlocal => self.binding(name, at, root).writes.push(at),
+            Action::RequireNonlocal => {
+                self.binding(name, at, root.end_byte())
+                    .nonlocal_declarations
+                    .push(at);
+            }
+            Action::WriteNonlocal => self.binding(name, at, root.end_byte()).writes.push(at),
             Action::Use {
                 target,
                 parent,
                 captured,
             } => self
-                .binding(name, at, root)
+                .binding(name, at, root.end_byte())
                 .record(target, parent, at, captured),
         }
     }

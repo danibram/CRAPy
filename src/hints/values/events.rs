@@ -18,7 +18,7 @@ pub(super) enum Action<'tree> {
         pos: usize,
         end: usize,
     },
-    BindPython {
+    BindLocal {
         end: usize,
     },
     RequireNonlocal,
@@ -91,18 +91,22 @@ impl<'code, 'tree> Walk<'code, 'tree> {
                 "function_expression" | "generator_function" => {
                     self.declare(name, id.start_byte(), node.start_byte(), node.end_byte())
                 }
-                "function_declaration"
-                | "generator_function_declaration"
-                | "local_function_statement" => {
+                "function_declaration" | "generator_function_declaration" => {
+                    let owner = scope(node, outer.node);
+                    self.declare(
+                        name,
+                        owner.start_byte(),
+                        owner.start_byte(),
+                        owner.end_byte(),
+                    );
+                }
+                "local_function_statement" => {
                     let owner = scope(node, outer.node);
                     self.declare(name, id.start_byte(), owner.start_byte(), owner.end_byte());
                 }
-                "function_definition" if self.python => self.declare(
-                    name,
-                    id.start_byte(),
-                    id.start_byte(),
-                    outer.node.end_byte(),
-                ),
+                "function_definition" if self.python => {
+                    self.bind(outer, name, id.start_byte(), outer.node.end_byte());
+                }
                 _ => {}
             }
         }
@@ -113,6 +117,9 @@ impl<'code, 'tree> Walk<'code, 'tree> {
         let pos = node.start_byte();
         if parent.kind() == "for_in_clause" {
             return self.comprehension(name, pos, parent);
+        }
+        if is_var(parent) {
+            return self.bind(function, name, pos, function.node.end_byte());
         }
         let owner = scope(node, function.node);
         let at = match parent.kind() {
@@ -167,24 +174,42 @@ impl<'code, 'tree> Walk<'code, 'tree> {
             }
             _ => {}
         }
-        let nested = function.depth > 0;
-        let Some(end) = python_binding_end(target, parent, function.node, nested) else {
+        let Some(end) = python_binding_end(target, parent, function.node) else {
             return false;
         };
-        let action = if self.nonlocal.contains(&key) {
+        self.bind(function, name, pos, end);
+        true
+    }
+
+    fn bind(&mut self, function: Function, name: &'code str, pos: usize, end: usize) {
+        let action = if self.nonlocal.contains(&(function.node.id(), name)) {
             Action::WriteNonlocal
-        } else if nested {
-            self.declare(name, pos, function.body, end);
-            return true;
+        } else if function.node.kind() == "class_definition" {
+            return self.declare(name, pos, pos, end);
+        } else if function.depth > 0 {
+            return self.declare(name, pos, function.body, end);
         } else {
-            Action::BindPython { end }
+            Action::BindLocal { end }
         };
         self.events.push(Event {
             at: pos,
             name,
             action,
         });
-        true
+    }
+
+    fn imports(&mut self, function: Function, statement: Node) {
+        for item in statement.children_by_field_name("name", &mut statement.walk()) {
+            let id = match item.kind() {
+                "aliased_import" => item.child_by_field_name("alias"),
+                "dotted_name" => item.named_child(0),
+                _ => None,
+            };
+            if let Some(id) = id {
+                let name = &self.code[id.byte_range()];
+                self.bind(function, name, id.start_byte(), function.node.end_byte());
+            }
+        }
     }
 
     fn observe(&mut self, function: Function<'tree>, node: Node<'tree>) {
@@ -216,6 +241,33 @@ impl<'code, 'tree> Walk<'code, 'tree> {
     }
 }
 
+fn is_var(parent: Node) -> bool {
+    let kind = match parent.kind() {
+        "for_in_statement" => parent.child_by_field_name("kind"),
+        "variable_declarator" => {
+            let Some(decl) = parent.parent() else {
+                return false;
+            };
+            decl.child(0)
+        }
+        _ => None,
+    };
+    matches!(kind, Some(token) if token.kind() == "var")
+}
+
+fn child_scope<'tree>(
+    function: Function<'tree>,
+    node: Node<'tree>,
+    child: Node<'tree>,
+) -> Function<'tree> {
+    if node.kind() == "class_definition" && child.kind() == "block" {
+        // The class body runs immediately. Only its methods introduce closures.
+        Function::new(node, function.depth)
+    } else {
+        function
+    }
+}
+
 pub(super) fn collect<'code, 'tree>(
     root: Node<'tree>,
     code: &'code str,
@@ -230,6 +282,10 @@ pub(super) fn collect<'code, 'tree>(
     };
     let mut stack = vec![(root, Function::new(root, 0))];
     while let Some((node, mut function)) = stack.pop() {
+        if python && matches!(node.kind(), "import_statement" | "import_from_statement") {
+            walk.imports(function, node);
+            continue;
+        }
         if node != root && nested(node, index) {
             function = walk.enter(node, function);
         }
@@ -237,7 +293,8 @@ pub(super) fn collect<'code, 'tree>(
             walk.observe(function, node);
         }
         for i in (0..node.child_count()).rev() {
-            stack.push((node.child(i as u32).unwrap(), function));
+            let child = node.child(i as u32).unwrap();
+            stack.push((child, child_scope(function, node, child)));
         }
     }
     // A parameter starts shadowing at the body, even when its default reads the same name.

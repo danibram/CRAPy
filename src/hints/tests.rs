@@ -3,6 +3,7 @@
 //! Verify: cargo test --locked --lib hints
 
 mod closures;
+mod names;
 
 use super::{Extract, Hint};
 use crate::{Policy, engine};
