@@ -1,0 +1,8 @@
+{
+  "id": "ts-02-longjump",
+  "language": "typescript",
+  "file": "longjump.ts",
+  "function": "standings",
+  "request": "In standings, break ties on best distance by comparing second-best legal marks, then third-best and so on through all counted rounds. Count repeated distances separately. At the first difference, the longer distance wins and a mark beats a missing mark. Ignore passes, fouls and attempts beyond the existing round limit. Only identical lists of legal distances after ordering share a place. Keep field order within those ties and skip the occupied places when numbering the next competitor. Keep the result fields unchanged.",
+  "test": "node --test"
+}

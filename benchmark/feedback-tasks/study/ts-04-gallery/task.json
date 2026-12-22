@@ -1,0 +1,8 @@
+{
+  "id": "ts-04-gallery",
+  "language": "typescript",
+  "file": "gallery.ts",
+  "function": "searchGallery",
+  "request": "In searchGallery, treat a query word starting with '-' and at least one more character as an exclusion. Remove exactly one leading hyphen. Reject an exhibit if any exclusion matches a substring of its title or artist, or a whole tag, ignoring case. A lone '-' remains an ordinary search word. Exclusions add no points. Keep requiring and scoring every ordinary word. With only exclusions, return all remaining published exhibits in catalogue order with score zero. Blank queries still return no hits.",
+  "test": "node --test"
+}

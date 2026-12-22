@@ -1,0 +1,8 @@
+{
+  "id": "py-01-cinema",
+  "language": "python",
+  "file": "cinema.py",
+  "function": "quote",
+  "request": "Give families one free child ticket for every two non-member adults aged 13 through 64 in the same booking. Only non-members under 13 qualify for free tickets. In quote, waive the cheapest eligible tickets first, regardless of seat order. Use the full ticket price for that showing, including any recliner charge. Stop when you run out of eligible children. Members keep their usual rates, and the online fee still counts every seat, even a free one.",
+  "test": "python3 -m unittest"
+}

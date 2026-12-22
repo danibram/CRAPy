@@ -1,0 +1,8 @@
+{
+  "id": "ts-03-irrigation",
+  "language": "typescript",
+  "file": "irrigation.ts",
+  "function": "watering",
+  "request": "In watering, remove each zone's blackout periods from its usual run after soil adjustments, duration caps and the midnight cutoff. All intervals include start and exclude end. Periods may arrive out of order, overlap or touch. Ignore periods with end at or before start. Return one run for each maximal stretch of time left, even one minute. Never move lost time to later in the day. Keep zone order and list each zone's runs earliest first. A missing or empty blackout changes nothing. Leave the input unchanged.",
+  "test": "node --test"
+}

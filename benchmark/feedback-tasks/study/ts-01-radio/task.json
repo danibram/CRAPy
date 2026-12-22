@@ -1,0 +1,8 @@
+{
+  "id": "ts-01-radio",
+  "language": "typescript",
+  "file": "radio.ts",
+  "function": "rundown",
+  "request": "In rundown, let a scheduled music clip overlap the next scheduled music clip by the outgoing clip's segue in seconds, a nonnegative integer that defaults to zero. Cap the overlap at half of each clip's playing time after cue trims, rounding down. Shift both ends of the incoming clip earlier by that amount. Check the show limit using its new end. Skipped clips have no effect. A scheduled ad or news clip breaks the pair. A clip with startAt still follows the fixed start rules and cannot fade in, but it can fade out into the next song.",
+  "test": "node --test"
+}

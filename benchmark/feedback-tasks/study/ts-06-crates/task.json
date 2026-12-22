@@ -1,0 +1,8 @@
+{
+  "id": "ts-06-crates",
+  "language": "typescript",
+  "file": "crates.ts",
+  "function": "replay",
+  "request": "In replay, make uppercase Z undo the most recent successful move that has not already been undone. Restore the worker, crate positions in their original order and the push count to just before that move. A push and the worker's step count as one move. Undoing a push restores one use of any push limit. Ignore blocked moves and unknown characters, including lowercase z, when deciding what to undo. Repeated Z commands can return to the initial position. Ignore Z when no moves remain. Resume play from the restored position without reviving undone moves. Keep the starting board unchanged.",
+  "test": "node --test"
+}
