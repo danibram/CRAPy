@@ -1,4 +1,4 @@
-# Purpose: Test the E8 trials that compare no CRAPy, CRAPy without hints and CRAPy with hints.
+# Purpose: Test the E8 trials that compare no CRAPy, a sentence in the prompt, CRAPy and CRAPy with hints.
 # Invariants: No test calls a model. A stub stands in for Claude and records what each arm could see.
 # Verify: python3 -m unittest discover -s benchmark -p test_feedback.py
 
@@ -12,7 +12,8 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 CRAPY = os.environ.get("CRAPY", str(HERE.parent / "target/debug/crapy"))
-ARMS = ("none", "crapy", "hints")
+ARMS = ("none", "sentence", "crapy", "hints")
+SENTENCE = "Leave the code you touch easy to maintain."
 
 BASE = """def bill(items, member):
     total = 0
@@ -58,10 +59,11 @@ check = subprocess.run(["./check"], capture_output=True, text=True)
 seen = sorted(str(p) for p in Path(".").rglob("*") if ".git/" not in str(p))
 with open(os.environ["STUB_LOG"], "a") as log:
     log.write(json.dumps({"args": sys.argv[1:], "check": check.stdout, "code": check.returncode,
-                          "files": seen, "crapy": shutil.which("crapy")}) + "\\n")
+                          "files": seen, "crapy": shutil.which("crapy"), "shell": os.environ.get("SHELL")}) + "\\n")
 Path("bill.py").write_text(os.environ["STUB_CODE"])
 Path("test_bill.py").write_text("raise SystemExit(1)")
 usage = {"input_tokens": 5, "output_tokens": 7, "cache_read_input_tokens": 0, "cache_creation_input_tokens": 0}
+print(json.dumps({"type": "assistant", "message": {"content": []}}))
 print(json.dumps({"type": "result", "is_error": False, "num_turns": 2, "total_cost_usd": 0.5, "usage": usage}))
 """ % sys.executable
 
@@ -99,26 +101,36 @@ class FeedbackTests(unittest.TestCase):
     def calls(self):
         return [json.loads(line) for line in (self.root / "stub.jsonl").read_text().splitlines()]
 
-    def test_every_arm_gets_the_same_request_and_only_the_check_differs(self):
+    def test_every_arm_gets_the_same_request_and_only_the_check_or_one_sentence_differs(self):
         records, calls = self.run_study(), self.calls()
-        self.assertEqual(len(records), 12)
+        self.assertEqual(len(records), 16)
         plan = [(r["task"], r["repeat"], r["arm"]) for r in records]
-        self.assertEqual(len(set(plan)), 12)
-        firsts = [records[i]["arm"] for i in range(0, 12, 3)]
-        self.assertEqual(set(firsts), set(ARMS), "each arm goes first at least once")
-        self.assertEqual(len({json.dumps(c["args"]) for c in calls}), 1)
-        self.assertIn("Charge at least 1.", " ".join(calls[0]["args"]))
-        self.assertNotIn("crapy", " ".join(calls[0]["args"]).lower())
+        self.assertEqual(len(set(plan)), 16)
+        firsts = [records[i]["arm"] for i in range(0, 16, 4)]
+        self.assertGreaterEqual(len(set(firsts)), 3, "the arm that goes first rotates")
+        prompts = {arm: {c["args"][c["args"].index("-p") + 1] for r, c in zip(records, calls) if r["arm"] == arm} for arm in ARMS}
+        self.assertEqual({len(p) for p in prompts.values()}, {1})
+        plain, asked = prompts["none"].pop(), prompts["sentence"].pop()
+        self.assertEqual(prompts["crapy"] | prompts["hints"], {plain})
+        self.assertEqual(asked, f"{plain} {SENTENCE}")
+        self.assertIn("before you start and again before you finish", plain)
+        rest = {json.dumps([a for a in c["args"] if a not in (plain, asked)]) for c in calls}
+        self.assertEqual(len(rest), 1)
+        self.assertIn("Charge at least 1.", plain)
+        self.assertNotIn("crapy", asked.lower())
+        self.assertIn("Monitor", rest.pop())
+        self.assertEqual({c["shell"] for c in calls}, {"/bin/bash"}, "no alias from the user's own shell")
         self.assertTrue(all(c["crapy"] is None for c in calls))
         self.assertFalse([f for c in calls for f in c["files"] if "hidden" in f])
         shown = {r["arm"]: c["check"] for r, c in zip(records, calls)}
         self.assertNotIn("cognitive", shown["none"])
+        self.assertEqual(shown["sentence"], shown["none"])
         self.assertIn("bill.py:1 bill", shown["hints"])
         self.assertIn("  Extract lines", shown["hints"])
         without = [line for line in shown["hints"].splitlines() if not line.startswith("  ")]
         self.assertEqual(shown["crapy"].splitlines(), without)
         codes = {r["arm"]: c["code"] for r, c in zip(records, calls)}
-        self.assertEqual(codes, {"none": 0, "crapy": 1, "hints": 1})
+        self.assertEqual(codes, {"none": 0, "sentence": 0, "crapy": 1, "hints": 1})
 
     def test_a_record_keeps_what_the_study_needs(self):
         for record in self.run_study():
@@ -133,6 +145,8 @@ class FeedbackTests(unittest.TestCase):
             self.assertEqual(record["tokens"]["output"], 7)
             final = self.root / "out/final" / f"{record['task']}-{record['repeat']}-{record['arm']}" / "bill.py"
             self.assertEqual(final.read_text(), DONE)
+            stream = self.root / "out/streams" / f"{record['task']}-{record['repeat']}-{record['arm']}.jsonl"
+            self.assertEqual([json.loads(line)["type"] for line in stream.read_text().splitlines()], ["assistant", "result"])
 
     def test_code_that_fails_or_does_not_parse_is_recorded_as_a_failure(self):
         for record in self.run_study(BASE, "plain", "--repeats", "1"):
@@ -150,7 +164,7 @@ class FeedbackTests(unittest.TestCase):
         records, calls = self.run_study(DONE, "warned", "--repeats", "1"), self.calls()
         for record, call in zip(records, calls):
             self.assertEqual(call["code"], 0)
-            self.assertEqual("Warning  bill.py:1 bill" in call["check"], record["arm"] != "none")
+            self.assertEqual("Warning  bill.py:1 bill" in call["check"], record["arm"] in ("crapy", "hints"))
 
     def test_an_interrupted_study_resumes_without_repeating_a_trial(self):
         self.run_study()
@@ -158,8 +172,8 @@ class FeedbackTests(unittest.TestCase):
         lines = path.read_text().splitlines(True)
         path.write_text("".join(lines[:5]))
         again = self.run_study()
-        self.assertEqual(len(self.calls()), 12 + 7)
-        self.assertEqual([r["order"] for r in again], list(range(1, 13)))
+        self.assertEqual(len(self.calls()), 16 + 11)
+        self.assertEqual([r["order"] for r in again], list(range(1, 17)))
 
 
 if __name__ == "__main__":
