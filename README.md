@@ -24,12 +24,12 @@ crapy src
 
 ### Pin the installer and version for CI
 
-Run the `curl` command on its own and review `install-crapy.sh` before adding this block to CI. The URL pins the installer to a specific commit. The `sh` command selects CRAPy `v0.2.1`.
+Run the `curl` command on its own and review `install-crapy.sh` before adding this block to CI. The URL pins the installer to a specific commit. The `sh` command selects CRAPy `v1.0.0` and requires the release archives to be available.
 
 ```sh
 set -e
 curl -fsSLo install-crapy.sh https://raw.githubusercontent.com/danibram/CRAPy/97e2977b4b37af4ff657515ba1e1958c2985fb4b/install.sh
-sh install-crapy.sh v0.2.1
+sh install-crapy.sh v1.0.0
 export PATH="$HOME/.local/bin:$PATH"
 crapy --version
 ```
@@ -122,6 +122,8 @@ CRAPy checks maintainability one function at a time. By default, any of these co
 On passing functions, CRAPy warns about cognitive complexity of 16 to 20, cyclomatic complexity above 10, more than 5 parameters or more than 3 boolean operators in one expression. It also warns above 80 lines when cognitive complexity is 5 or less. Warnings leave the exit code unchanged.
 
 In the [second recalibration round](https://github.com/danibram/CRAPy/blob/main/research/recalibration.md) across ten new projects, AI models did all the reviews and recommended changes to 76 of 100 functions flagged by these limits.
+
+In a [follow-up study](research/release-confirmation.md) on ten projects held out of earlier studies, AI models judged that 73 of 100 flagged functions warranted a change. CRAPy measures maintainability. It cannot tell whether the code works. Only 2 of the 100 functions were JavaScript, too few to confirm the limits for that language.
 
 To keep the earlier limits, save [`examples/strict.toml`](examples/strict.toml) in your project and run `crapy src --config examples/strict.toml`. In Rust, use `Policy::strict()`.
 

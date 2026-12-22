@@ -24,12 +24,12 @@ crapy src
 
 ### Fijar el instalador y la versión en CI
 
-Ejecuta solo el comando `curl` y revisa `install-crapy.sh` antes de añadir este bloque a CI. La URL fija el instalador a un commit concreto. El comando `sh` selecciona CRAPy `v0.2.1`.
+Ejecuta solo el comando `curl` y revisa `install-crapy.sh` antes de añadir este bloque a CI. La URL fija el instalador a un commit concreto. El comando `sh` selecciona CRAPy `v1.0.0` y requiere que los archivos de esa versión estén disponibles.
 
 ```sh
 set -e
 curl -fsSLo install-crapy.sh https://raw.githubusercontent.com/danibram/CRAPy/97e2977b4b37af4ff657515ba1e1958c2985fb4b/install.sh
-sh install-crapy.sh v0.2.1
+sh install-crapy.sh v1.0.0
 export PATH="$HOME/.local/bin:$PATH"
 crapy --version
 ```
@@ -99,6 +99,8 @@ CRAPy mide la mantenibilidad de cada función. Por defecto, cualquiera de estas 
 En las funciones que pasan la revisión, CRAPy avisa si la complejidad cognitiva está entre 16 y 20, la ciclomática supera 10, hay más de 5 parámetros o una expresión tiene más de 3 operadores booleanos. También avisa si hay más de 80 líneas y la complejidad cognitiva es de 5 o menos. Los avisos no cambian el código de salida.
 
 En la [segunda ronda de recalibración](https://github.com/danibram/CRAPy/blob/main/research/recalibration.md) con diez proyectos nuevos, los modelos de IA hicieron todas las revisiones y consideraron que 76 de las 100 funciones señaladas merecían un cambio.
+
+En un [estudio posterior](https://github.com/danibram/CRAPy/blob/main/research/release-confirmation.md) con diez proyectos que no habíamos usado antes, los modelos de IA consideraron que 73 de las 100 funciones señaladas merecían un cambio. CRAPy mide la mantenibilidad. No determina si el código funciona. Solo 2 de las 100 funciones eran de JavaScript, demasiado pocas para confirmar los límites en ese lenguaje.
 
 Para conservar los límites anteriores, guarda [`examples/strict.toml`](../examples/strict.toml) en tu proyecto y ejecuta `crapy src --config examples/strict.toml`. En Rust, usa `Policy::strict()`.
 

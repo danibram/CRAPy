@@ -1,6 +1,6 @@
 [package]
 name = "crapy"
-version = "0.2.1"
+version = "1.0.0"
 default-run = "crapy"
 rust-version = "1.94"
 edition = "2024"

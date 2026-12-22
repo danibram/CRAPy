@@ -17,7 +17,7 @@ export PATH="$HOME/.local/bin:$PATH"
 crapy --version
 ```
 
-Add the `export` line to your shell profile for new terminals. To pin the binary version and choose a different installation directory, run `CRAPY_BIN_DIR="$HOME/bin" sh install-crapy.sh v0.2.1`. The installer replaces any existing `crapy` in the selected directory. For CI, pin the installer URL to a reviewed commit as well.
+Add the `export` line to your shell profile for new terminals. To pin the binary version and choose a different installation directory, run `CRAPY_BIN_DIR="$HOME/bin" sh install-crapy.sh v1.0.0`. The installer replaces any existing `crapy` in the selected directory. For CI, pin the installer URL to a reviewed commit as well.
 
 For a manual check, download the matching archive and `SHA256SUMS` from the same release. Compare the digest printed by `shasum -a 256 <archive>` on macOS or `sha256sum <archive>` on Linux with the entry for that filename.
 
@@ -27,7 +27,7 @@ Run this in PowerShell. It verifies the archive, installs both executables in yo
 
 ```powershell
 $ErrorActionPreference = 'Stop'
-$version = 'v0.2.1'
+$version = 'v1.0.0'
 $file = "crapy-$version-x86_64-pc-windows-msvc.zip"
 $url = "https://github.com/danibram/CRAPy/releases/download/$version"
 $dir = Join-Path $env:LOCALAPPDATA 'CRAPy'
@@ -69,6 +69,7 @@ The [release workflow](../.github/workflows/release.yml) reads the version from 
 1. Open [Actions → Release](https://github.com/danibram/CRAPy/actions/workflows/release.yml) on `main`. Leave `check_only` selected to test the packaged crate and verify trusted publishing without uploading a release.
 2. To publish, run it again with `check_only` cleared, or push a matching `vMAJOR.MINOR.PATCH` tag. Use one trigger per release.
 3. Check the [crate](https://crates.io/crates/crapy) and the [GitHub assets](https://github.com/danibram/CRAPy/releases). Verify both commands using a fresh install.
+4. Once GitHub publishes the archives and `SHA256SUMS`, update the version and archive URLs in `packaging/homebrew/crapy.rb`. Copy each archive's new checksum from `SHA256SUMS` into its `sha256` entry.
 
 The workflow builds five native archives and runs the packaged executables on each platform. It also tests the shell installer or the PowerShell instructions with local fixtures and saves an installation log for each platform as a separate workflow artifact. After the builds and package tests pass, GitHub exchanges its identity for a temporary publishing credential through the [official Rust action](https://github.com/rust-lang/crates-io-auth-action). The [trusted publisher](https://crates.io/crates/crapy/settings) must match `danibram/CRAPy`, `release.yml` and the `crates-io` environment. No long-lived Cargo token is stored in the repository.
 
