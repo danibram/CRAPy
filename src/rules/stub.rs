@@ -1,4 +1,4 @@
-//! Purpose: Identify JavaScript and TypeScript functions with placeholder bodies.
+//! Purpose: Identify JavaScript and TypeScript functions with placeholder bodies. Share marker checks across languages.
 //! Invariants: Only direct statements count. A dynamic error message cannot prove a stub.
 //! Verify: cargo test --locked --test rules_more cr026_
 
@@ -27,20 +27,26 @@ fn placeholder_body(body: Node, code: &str) -> bool {
     let mut cursor = body.walk();
     let mut statements = body.named_children(&mut cursor).filter(non_comment);
     match statements.next() {
-        None => {
-            for comment in body.named_children(&mut body.walk()) {
-                if words(&code[comment.byte_range()]).any(task_marker) {
-                    return true;
-                }
-            }
-            false
-        }
+        None => has_marker(body, code),
         Some(statement) => {
             statement.kind() == "throw_statement"
                 && statements.next().is_none()
                 && error_message(statement, code).is_some_and(placeholder_message)
         }
     }
+}
+
+pub(super) fn has_marker(node: Node, code: &str) -> bool {
+    for child in node.named_children(&mut node.walk()) {
+        if crate::syntax::comment(child) && words(&code[child.byte_range()]).any(task_marker) {
+            return true;
+        }
+    }
+    false
+}
+
+pub(super) fn marked_comments_only(body: Node, code: &str) -> bool {
+    first_expression(body).is_none() && has_marker(body, code)
 }
 
 fn error_message<'a>(statement: Node, code: &'a str) -> Option<&'a str> {
@@ -87,7 +93,7 @@ fn task_marker(word: &str) -> bool {
     word.eq_ignore_ascii_case("TODO") || word.eq_ignore_ascii_case("FIXME")
 }
 
-fn placeholder_message(message: &str) -> bool {
+pub(super) fn placeholder_message(message: &str) -> bool {
     let lower = message.to_ascii_lowercase();
     let mut previous = "";
     let mut before = "";

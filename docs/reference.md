@@ -123,14 +123,45 @@ These rules run independently of the numeric `[warn]` limits, even on functions 
 | Rule | Warns | No warning | Languages |
 | --- | --- | --- | --- |
 | `swallowed_error` | `try { write() } catch {}` | `try { write() } catch (e) { throw e }` | JavaScript, MozJS, TypeScript, TSX |
+| `swallowed_error` | `except Exception: pass` | `except KeyError: pass` | Python |
+| `swallowed_error` | `if err != nil {}` | `if err != nil { return err }` | Go |
+| `swallowed_error` | `Err(_) => (),` | `Err(e) => log(e),` | Rust |
 | `stub` | `function pay() { throw new Error("Not implemented") }` | `function pay() { /* TODO: retry */ return charge() }` | JavaScript, MozJS, TypeScript, TSX |
+| `stub` | `def pay(): pass  # TODO` | `def pay(): pass` | Python |
+| `stub` | `func Pay() { panic("not implemented") }` | `func Pay() { panic(err) }` | Go |
+| `stub` | `fn pay() { todo!() }` | `fn pay() { unreachable!() }` | Rust |
 | `unsafe_cast` | `x as any` | `x as unknown` | TypeScript, TSX |
 | `redundant_wrapper` | `const total = x => sum(x); export const bill = total(items);` | `const valid = x => types.has(x); export const ok = valid(type);` | JavaScript, MozJS, TypeScript, TSX |
+| `redundant_wrapper` | `def _total(x): return sum(x)`<br>`bill = _total(items)` | `def total(x): return sum(x)`<br>`bill = total(items)` | Python |
 
-- `swallowed_error` flags an empty `catch` block or an empty inline callback passed as the first argument to `.catch()`, such as `save().catch(() => {})`. A comment inside the block, a fallback return or any other statement prevents the warning. CRAPy does not check whether the receiver is a promise.
-- `stub` flags a function whose body contains only comments with a `TODO` or `FIXME` marker, or whose only statement throws an error with a literal placeholder message such as `"Not implemented"`. Empty bodies, abstract declarations and functions that return the string `"TODO"` pass.
-- `unsafe_cast` reports each assertion whose target is exactly `any`, including `<any>x`. It ignores `x as any[]`, type annotations, comments and strings.
-- `redundant_wrapper` flags a private function that only calls another function by name with the same arguments in order. The wrapper's name must appear just once outside its declaration, as a direct call. Property names don't count. CRAPy checks nested functions and unexported functions in files that use `import`, `export`, `require` or `module.exports`. It skips methods, async functions, generators, generic functions, type predicates, default or destructured parameters, casts and functions with comments inside.
+#### Empty error handlers
+
+In JavaScript and TypeScript, `swallowed_error` flags an empty `catch` block or an empty inline callback passed first to `.catch()`, such as `save().catch(() => {})`. A comment or statement inside the block prevents the warning. CRAPy does not check whether the receiver is a promise.
+
+In Python, Go and Rust, a comment on any handler line prevents the warning, including a comment after `pass` or the closing brace.
+
+- Python checks bare `except`, `except Exception` and `except BaseException` with only `pass` or `...`.
+- Go checks empty `if` branches that compare `err` or a name ending in `Err` with `!= nil`. The branch can start with an initializer.
+- Rust checks `if let Err(_) = write() {}` and unguarded `match` arms that return `{}` or `()`. A binding such as `Err(error)` also qualifies. A specific pattern such as `Err(Kind::Missing)` does not.
+
+#### Placeholder functions
+
+The `stub` rule looks for a whole function body that signals unfinished work. A marker is a `TODO` or `FIXME` comment. A placeholder message is a literal such as `"Not implemented"` or `"TODO: refunds"`.
+
+- JavaScript and TypeScript check bodies with only marked comments or a single throw with a placeholder error message.
+- Python ignores a leading docstring and skips decorated functions. It checks `pass` or `...` with a marker, a single `raise` with a placeholder message, or a single `raise NotImplementedError` outside a class.
+- Go checks bodies with only marked comments or a single `panic` with a placeholder message.
+- Rust checks the same cases with `panic!` and also flags a lone `todo!` or `unimplemented!`. It skips default trait methods.
+
+#### Casts and forwarders
+
+`unsafe_cast` reports each assertion whose target is exactly `any`, including `<any>x`. It ignores `x as any[]`, type annotations, comments and strings.
+
+`redundant_wrapper` flags a private function that only calls another function by name with the same arguments in order. The wrapper's name must appear just once outside its declaration, as a direct call in the same file. Property names don't count. CRAPy skips methods, async functions, generators, generic functions, type predicates, default or destructured parameters, casts and functions with comments inside.
+
+In JavaScript and TypeScript, CRAPy checks nested functions and unexported functions in files that use `import`, `export`, `require` or `module.exports`. In Python, it checks nested functions and module functions whose names start with `_`. A decorator or docstring prevents the Python warning.
+
+#### Reading the results
 
 Look for `Rule` in text output. Each JSON diagnostic gives the `rule`, `file`, innermost `function` or `null` at file scope, original 1-based `line` and a suggested fix in `message`. Check `rules_unavailable` before interpreting an empty list. For example, CRAPy skips `unsafe_cast` in JavaScript.
 

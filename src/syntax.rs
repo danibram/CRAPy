@@ -237,7 +237,7 @@ fn observe_condition(f: &mut Function, n: Node, code: &str, in_group: bool) -> b
     group
 }
 
-fn is_docstring(n: Node, language: &str, code: &str) -> bool {
+pub(crate) fn is_docstring(n: Node, language: &str, code: &str) -> bool {
     if language != "python" || n.kind() != "expression_statement" || n.child_count() != 1 {
         return false;
     }

@@ -82,6 +82,42 @@ fn language_matrix_and_complete_native_metrics() {
 }
 
 #[test]
+fn language_rules_preserve_scores_verdicts_and_exit_codes() {
+    let dir = tempdir().unwrap();
+    let root = dir.path();
+    fs::write(
+        root.join("a.py"),
+        "def _total(x): return sum(x)\nbill = _total(items)\n",
+    )
+    .unwrap();
+    fs::write(
+        root.join("a.go"),
+        "package a\nfunc save() { if err := write(); err != nil {} }\n",
+    )
+    .unwrap();
+    fs::write(root.join("a.rs"), "fn pay() { todo!() }\n").unwrap();
+    let rules = r#"
+[rules]
+swallowed_error = "warn"
+stub = "warn"
+redundant_wrapper = "warn"
+"#;
+    for (limits, exit) in [("", 0), ("cyclomatic = 1", 1), ("", 2)] {
+        if exit == 2 {
+            fs::write(root.join("broken.rs"), "fn lost() { todo!() }\nfn broken( ").unwrap();
+        }
+        fs::write(root.join("plain.toml"), limits).unwrap();
+        fs::write(root.join("rules.toml"), format!("{limits}{rules}")).unwrap();
+        let plain = run(root, &[".", "--config", "plain.toml"], exit);
+        let warned = run(root, &[".", "--config", "rules.toml"], exit);
+        assert_eq!(warned["diagnostics"].as_array().unwrap().len(), 3);
+        for key in ["files", "summary", "findings", "verdict"] {
+            assert_eq!(plain[key], warned[key], "{key}");
+        }
+    }
+}
+
+#[test]
 fn equality_passes_and_one_excess_stops_the_whole_tree() {
     let dir = tempdir().unwrap();
     let root = dir.path();

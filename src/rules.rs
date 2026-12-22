@@ -7,10 +7,15 @@ use big_code_analysis::tree_sitter::{Node, Point};
 use serde::{Deserialize, Deserializer, Serialize, de::IntoDeserializer};
 use std::collections::BTreeMap;
 
+mod go;
+mod python;
+mod rust;
 mod stub;
 mod wrapper;
 
+#[derive(Clone, Copy)]
 enum Matcher {
+    Handler(fn(Node, &str) -> bool),
     Local(fn(Node, &str) -> bool),
     RedundantWrapper,
 }
@@ -18,37 +23,58 @@ enum Matcher {
 struct Rule {
     id: &'static str,
     message: &'static str,
-    supports: fn(&str) -> bool,
-    matcher: Matcher,
+    matcher: fn(&str) -> Option<Matcher>,
 }
 
 const SWALLOWED_ERROR: Rule = Rule {
     id: "swallowed_error",
     message: "Handle the error, rethrow it, or add a comment explaining why it can be ignored.",
-    supports: javascript_family,
-    matcher: Matcher::Local(empty_handler),
+    matcher: handler_matcher,
 };
 
 const STUB: Rule = Rule {
     id: "stub",
     message: "Implement the function or remove the unused placeholder.",
-    supports: javascript_family,
-    matcher: Matcher::Local(stub::is_stub),
+    matcher: stub_matcher,
 };
 
 const UNSAFE_CAST: Rule = Rule {
     id: "unsafe_cast",
     message: "Check the value's type before using it instead of casting it to any.",
-    supports: typescript,
-    matcher: Matcher::Local(cast_to_any),
+    matcher: cast_matcher,
 };
 
 const REDUNDANT_WRAPPER: Rule = Rule {
     id: "redundant_wrapper",
     message: "Call the forwarded function directly at the only call site and remove the wrapper.",
-    supports: javascript_family,
-    matcher: Matcher::RedundantWrapper,
+    matcher: wrapper_matcher,
 };
+
+fn handler_matcher(language: &str) -> Option<Matcher> {
+    match language {
+        "python" => Some(Matcher::Handler(python::empty_handler)),
+        "go" => Some(Matcher::Handler(go::empty_handler)),
+        "rust" => Some(Matcher::Handler(rust::empty_handler)),
+        _ => javascript_family(language).then_some(Matcher::Local(empty_handler)),
+    }
+}
+
+fn stub_matcher(language: &str) -> Option<Matcher> {
+    match language {
+        "python" => Some(Matcher::Local(python::is_stub)),
+        "go" => Some(Matcher::Local(go::is_stub)),
+        "rust" => Some(Matcher::Local(rust::is_stub)),
+        _ => javascript_family(language).then_some(Matcher::Local(stub::is_stub)),
+    }
+}
+
+fn cast_matcher(language: &str) -> Option<Matcher> {
+    typescript(language).then_some(Matcher::Local(cast_to_any))
+}
+
+fn wrapper_matcher(language: &str) -> Option<Matcher> {
+    (language == "python" || javascript_family(language)).then_some(Matcher::RedundantWrapper)
+}
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "lowercase")]
@@ -146,7 +172,7 @@ impl Rules {
         let mut missing = Vec::new();
         for language in summary.languages.keys() {
             for (level, rule) in self.configured() {
-                if level == RuleLevel::Warn && !(rule.supports)(language) {
+                if level == RuleLevel::Warn && (rule.matcher)(language).is_none() {
                     missing.push(UnavailableRule {
                         rule: rule.id,
                         language: language.clone(),
@@ -158,9 +184,16 @@ impl Rules {
     }
 }
 
+#[derive(Clone, Copy)]
+struct Check {
+    rule: &'static Rule,
+    matcher: Matcher,
+}
+
 pub(crate) struct Checks<'tree> {
-    active: Vec<&'static Rule>,
-    sites: Vec<(&'static Rule, Node<'tree>)>,
+    active: Vec<Check>,
+    sites: Vec<(Check, Node<'tree>)>,
+    comments: BTreeMap<usize, usize>,
     wrappers: wrapper::References<'tree>,
 }
 
@@ -169,39 +202,58 @@ impl<'tree> Checks<'tree> {
         let mut active = Vec::new();
         if let Some(policy) = policy {
             for (level, rule) in policy.rules.configured() {
-                if level == RuleLevel::Warn && (rule.supports)(language) {
-                    active.push(rule);
+                if level == RuleLevel::Warn
+                    && let Some(matcher) = (rule.matcher)(language)
+                {
+                    active.push(Check { rule, matcher });
                 }
             }
         }
         Self {
             active,
             sites: Vec::new(),
+            comments: BTreeMap::new(),
             wrappers: wrapper::References::default(),
         }
     }
 
     pub(crate) fn observe(&mut self, node: Node<'tree>, code: &'tree str) {
-        for rule in &self.active {
-            let candidate = match rule.matcher {
-                Matcher::Local(matches) => matches(node, code),
+        for &check in &self.active {
+            let candidate = match check.matcher {
+                Matcher::Handler(_) if syntax::comment(node) => {
+                    self.comments
+                        .insert(node.start_position().row, node.end_position().row);
+                    false
+                }
+                Matcher::Handler(matches) | Matcher::Local(matches) => matches(node, code),
                 Matcher::RedundantWrapper => self.wrappers.observe(node, code),
             };
             if candidate {
-                self.sites.push((rule, node));
+                self.sites.push((check, node));
             }
         }
     }
 
+    // A trailing comment can be a sibling of the handler or its last statement.
+    fn commented(&self, site: Node) -> bool {
+        let body = site.child_by_field_name("consequence").unwrap_or(site);
+        let last = self.comments.range(..=body.end_position().row).next_back();
+        matches!(last, Some((_, end)) if *end >= site.start_position().row)
+    }
+
     pub(crate) fn finish(self, file: &str, index: &Index) -> Vec<Diagnostic> {
         let mut diagnostics = Vec::with_capacity(self.sites.len());
-        for (rule, site) in self.sites {
+        for &(check, site) in &self.sites {
             let (function, owner) = index.enclosing_function(site).unzip();
-            if matches!(rule.matcher, Matcher::RedundantWrapper)
-                && !self.wrappers.confirmed(site, function, index)
-            {
+            let confirmed = match check.matcher {
+                Matcher::Handler(_) => !self.commented(site),
+                Matcher::RedundantWrapper => self.wrappers.confirmed(site, function, index),
+                Matcher::Local(_) => true,
+            };
+            if !confirmed {
                 continue;
             }
+            let rule = check.rule;
             diagnostics.push(Diagnostic {
                 rule: rule.id,
                 file: file.into(),
@@ -225,18 +277,20 @@ fn cast_to_any(node: Node, code: &str) -> bool {
             .named_children(&mut node.walk())
             .filter(non_comment)
             .nth(1),
-        "type_assertion" => first_expression(node).and_then(single_type),
+        "type_assertion" => first_expression(node).and_then(only_expression),
         "unary_expression" => return code[node.byte_range()].starts_with("<any>"),
         _ => return false,
     };
     matches!(target, Some(ty) if ty.kind() == "predefined_type" && &code[ty.byte_range()] == "any")
 }
 
-fn single_type(arguments: Node) -> Option<Node> {
-    let mut cursor = arguments.walk();
-    let mut types = arguments.named_children(&mut cursor).filter(non_comment);
-    let first = types.next()?;
-    types.next().is_none().then_some(first)
+fn only_expression(node: Node) -> Option<Node> {
+    let mut cursor = node.walk();
+    let mut children = node.named_children(&mut cursor).filter(non_comment);
+    match (children.next(), children.next()) {
+        (Some(child), None) => Some(child),
+        _ => None,
+    }
 }
 
 fn empty_handler(node: Node, code: &str) -> bool {
@@ -317,6 +371,51 @@ mod tests {
             policy: Some(&policy),
         };
         scan(&source, code).unwrap().diagnostics
+    }
+
+    #[test]
+    fn only_comments_on_the_handler_lines_protect_empty_branches() {
+        for (path, code) in [
+            (
+                "a.go",
+                "package a\nfunc save() {\n if err != nil {} // optional\n if err != nil {}\n}",
+            ),
+            (
+                "a.rs",
+                "fn save() {\n if let Err(_) = write() {} // optional\n if let Err(e) = write() {}\n}",
+            ),
+            (
+                "a.rs",
+                "fn save() { match write() {\n Err(e) => (), // optional\n Err(other) => {},\n Ok(_) => () } }",
+            ),
+        ] {
+            let hits = diagnostics(path, code);
+            assert_eq!(hits.len(), 1, "{code}");
+            assert_eq!(hits[0].line, code.lines().count() - 1, "{code}");
+        }
+    }
+
+    #[test]
+    fn specific_patterns_and_computed_messages_stay_silent() {
+        for (path, code) in [
+            (
+                "a.rs",
+                "fn save() { match write() { Err(e) if retry(e) => (), Err(MISSING) => {}, _ => () } }",
+            ),
+            ("a.rs", r#"fn pay() { panic!("TODO: {}", card) }"#),
+            (
+                "a.go",
+                "package a\nfunc Pay() { panic(\"TODO\" + reason) }\n",
+            ),
+            ("a.py", "def pay(): raise Exception(f'TODO {reason}')\n"),
+            ("a.py", "@cache\ndef pay(): raise NotImplementedError\n"),
+            (
+                "a.py",
+                "def _total(x): return sum(x)  # vendor adapter\nbill = _total(items)\n",
+            ),
+        ] {
+            assert!(diagnostics(path, code).is_empty(), "{code}");
+        }
     }
 
     #[test]

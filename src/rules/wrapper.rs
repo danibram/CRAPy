@@ -1,8 +1,8 @@
-//! Purpose: Find private JavaScript and TypeScript functions that only forward arguments.
+//! Purpose: Find private JavaScript, TypeScript and Python functions that only forward arguments.
 //! Invariants: Count names across the whole file. A single direct call must account for every use.
-//! Verify: cargo test --locked --test rules_wrapper
+//! Verify: cargo test --locked --test rules_wrapper --test rules_languages
 
-use super::unparenthesized;
+use super::{python, unparenthesized};
 use crate::engine::Index;
 use big_code_analysis::tree_sitter::Node;
 use std::collections::{BTreeSet, HashMap};
@@ -28,19 +28,23 @@ impl<'a> References<'a> {
             "comment" | "async" | "type_parameters" | "type_predicate" | "asserts" => {
                 self.exclusions.insert(node.start_byte());
             }
-            "call_expression" => {
+            "call_expression" | "call" => {
                 if let Some((name, _)) = direct_call(node, code) {
                     self.names.entry(name).or_default().call = Some(node.start_byte());
                     self.module |= name == "require";
                 }
             }
+            "identifier" if python::property_name(node) => {}
             "identifier"
             | "shorthand_property_identifier"
             | "shorthand_property_identifier_pattern" => {
                 let name = &code[node.byte_range()];
                 self.names.entry(name).or_default().occurrences += 1;
             }
-            "function_declaration" | "function_expression" | "arrow_function" => {
+            "function_declaration"
+            | "function_expression"
+            | "arrow_function"
+            | "function_definition" => {
                 return forwards(node, code).is_some();
             }
             _ => {}
@@ -60,22 +64,32 @@ impl<'a> References<'a> {
         else {
             return false;
         };
-        let Some((binding, scope)) = declaration_scope(site) else {
+        let Some((binding, scope)) = self.private_binding(site, name, index) else {
             return false;
         };
-        if !self.module && index.enclosing_function(scope).is_none() {
-            return false;
-        }
         // A variable's type can declare a predicate or generic signature before the arrow.
         scope.byte_range().contains(call)
             && !binding.byte_range().contains(call)
             && self.exclusions.range(binding.byte_range()).next().is_none()
     }
+
+    fn private_binding<'tree>(
+        &self,
+        site: Node<'tree>,
+        name: &str,
+        index: &Index,
+    ) -> Option<(Node<'tree>, Node<'tree>)> {
+        if site.kind() == "function_definition" {
+            return Some((site, python::wrapper_scope(site, name)?));
+        }
+        let (binding, scope) = declaration_scope(site)?;
+        (self.module || index.enclosing_function(scope).is_some()).then_some((binding, scope))
+    }
 }
 
 fn direct_call<'tree, 'a>(call: Node<'tree>, code: &'a str) -> Option<(&'a str, Node<'tree>)> {
     let args = call.child_by_field_name("arguments")?;
-    if args.kind() != "arguments" {
+    if !matches!(args.kind(), "arguments" | "argument_list") {
         return None;
     }
     Some((
@@ -126,7 +140,7 @@ fn forwarded_arguments(function: Node, args: Node, callee: &str, code: &str) -> 
 }
 
 fn only_call(body: Node) -> Option<Node> {
-    let expression = if body.kind() == "statement_block" {
+    let expression = if matches!(body.kind(), "statement_block" | "block") {
         let statement = only_child(body)?;
         if !matches!(
             statement.kind(),
@@ -140,7 +154,7 @@ fn only_call(body: Node) -> Option<Node> {
     };
     let call = unparenthesized(expression)?;
     // Optional calls and calls with explicit type arguments have extra children.
-    (call.kind() == "call_expression" && call.child_count() == 2).then_some(call)
+    (matches!(call.kind(), "call_expression" | "call") && call.child_count() == 2).then_some(call)
 }
 
 fn only_child(node: Node) -> Option<Node> {
@@ -156,6 +170,9 @@ fn identifier<'a>(node: Node, code: &'a str) -> Option<&'a str> {
 }
 
 fn parameter_pattern(param: Node) -> Option<Node> {
+    if param.kind() == "typed_parameter" {
+        return param.named_child(0);
+    }
     if !matches!(param.kind(), "required_parameter" | "optional_parameter") {
         return Some(param);
     }
@@ -167,7 +184,12 @@ fn parameter_pattern(param: Node) -> Option<Node> {
 
 fn forwarded(param: Node, mut arg: Node, callee: &str, code: &str) -> Option<()> {
     let mut param = parameter_pattern(param)?;
-    if param.kind() == "rest_pattern" && arg.kind() == "spread_element" {
+    if matches!(
+        (param.kind(), arg.kind()),
+        ("rest_pattern", "spread_element")
+            | ("list_splat_pattern", "list_splat")
+            | ("dictionary_splat_pattern", "dictionary_splat")
+    ) {
         param = only_child(param)?;
         arg = only_child(arg)?;
     }

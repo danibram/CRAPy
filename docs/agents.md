@@ -33,10 +33,10 @@ these lines commented out.
 
 | Setting under `[rules]` | Warns | No warning | Languages |
 | --- | --- | --- | --- |
-| `swallowed_error = "warn"` | `save().catch(() => {})` | `save().catch(log)` | JavaScript, MozJS, TypeScript, TSX |
-| `stub = "warn"` | `function pay() { /* TODO */ }` | `function pay() { /* TODO: retry */ return charge() }` | JavaScript, MozJS, TypeScript, TSX |
+| `swallowed_error = "warn"` | `save().catch(() => {})` | `save().catch(log)` | JavaScript, MozJS, TypeScript, TSX, Python, Go, Rust |
+| `stub = "warn"` | `function pay() { /* TODO */ }` | `function pay() { /* TODO: retry */ return charge() }` | JavaScript, MozJS, TypeScript, TSX, Python, Go, Rust |
 | `unsafe_cast = "warn"` | `x as any` | `x as unknown` | TypeScript, TSX |
-| `redundant_wrapper = "warn"` | `const total = x => sum(x); export const bill = total(items);` | `export const total = x => sum(x); export const bill = total(items);` | JavaScript, MozJS, TypeScript, TSX |
+| `redundant_wrapper = "warn"` | `const total = x => sum(x); export const bill = total(items);` | `export const total = x => sum(x); export const bill = total(items);` | JavaScript, MozJS, TypeScript, TSX, Python |
 
 Run `crapy . --diff=HEAD --ratchet --config crapy.toml --json` before and after
 the edit. Read `comparison.diagnostics` for added or changed lines and
