@@ -7,9 +7,6 @@ use big_code_analysis::tree_sitter::Node;
 use std::ops::Range;
 
 fn initialized_range(declarator: Node) -> Option<Range<usize>> {
-    if declarator.kind() != "variable_declarator" {
-        return None;
-    }
     declarator.child_by_field_name("value")?;
     let mut statement = declarator.parent()?;
     // A for initializer runs even when the loop body never runs.
@@ -25,14 +22,20 @@ fn initialized_range(declarator: Node) -> Option<Range<usize>> {
 
 impl Binding<'_> {
     pub(super) fn bind(&mut self, at: usize, var: Option<Node>) {
-        if self.declaration.is_none() {
-            self.declaration = Some(at);
-            return;
-        }
-        self.writes.push(at);
-        if let Some(range) = var.and_then(initialized_range) {
+        let repeated = self.declaration.is_some();
+        self.declaration.get_or_insert(at);
+        if let Some(node) = var
+            && node.kind() == "variable_declarator"
+        {
+            let Some(range) = initialized_range(node) else {
+                if repeated {
+                    self.bare_redeclarations.push(at);
+                }
+                return;
+            };
             self.initializers.push(range);
         }
+        self.writes.push(at);
     }
 
     pub(super) fn restarts(&self, block: Node) -> bool {
@@ -40,7 +43,7 @@ impl Binding<'_> {
             return false;
         }
         // A hoisted function can read the binding before its position in the source.
-        if self.first_capture.is_some() {
+        if !self.captured_reads.is_empty() {
             return false;
         }
         // A read in a gap between initialized ranges can still see the incoming value.
@@ -66,19 +69,25 @@ impl Binding<'_> {
         if !restarted {
             return intersects(&self.reads, owner.byte_range());
         }
-        // The loop evaluates its iterable once, but destructuring defaults run on every pass.
-        let once = match owner.kind() {
-            "for_statement" => owner.child_by_field_name("initializer"),
-            "for_in_statement" => owner.child_by_field_name("right"),
-            _ => None,
-        };
-        let prefix = owner.start_byte()..block.start_byte();
-        match once {
-            Some(node) => {
-                intersects(&self.reads, prefix.start..node.start_byte())
-                    || intersects(&self.reads, node.end_byte()..prefix.end)
-            }
-            None => intersects(&self.reads, prefix),
+        repeats_before(&self.reads, owner, block)
+    }
+}
+
+pub(super) fn repeats_before(positions: &[usize], owner: Node, block: Node) -> bool {
+    // The loop evaluates its iterable once, but destructuring defaults run on every pass.
+    let once = match owner.kind() {
+        "for_statement" => owner
+            .child_by_field_name("initializer")
+            .or(owner.child_by_field_name("right")),
+        "for_in_statement" => owner.child_by_field_name("right"),
+        _ => None,
+    };
+    let prefix = owner.start_byte()..block.start_byte();
+    match once {
+        Some(node) => {
+            intersects(positions, prefix.start..node.start_byte())
+                || intersects(positions, node.end_byte()..prefix.end)
         }
+        None => intersects(positions, prefix),
     }
 }

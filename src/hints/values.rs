@@ -2,6 +2,7 @@
 //! Invariants: Resolve uses in source order. Names in disjoint scopes never share reads or writes.
 //! Verify: cargo test --locked --test hints
 
+mod captures;
 mod events;
 mod later;
 mod repeated;
@@ -16,14 +17,17 @@ use std::collections::{BTreeMap, BTreeSet};
 
 type Names = BTreeSet<String>;
 
+#[derive(Default)]
 pub(super) struct Binding<'a> {
     name: &'a str,
     declaration: Option<usize>,
     end: usize,
-    first_capture: Option<usize>,
+    captured_reads: Vec<usize>,
+    first_captured_write: Option<usize>,
     nonlocal_declarations: Vec<usize>,
     reads: Vec<usize>,
     writes: Vec<usize>,
+    bare_redeclarations: Vec<usize>,
     initializers: Vec<std::ops::Range<usize>>,
 }
 
@@ -35,15 +39,22 @@ fn intersects(positions: &[usize], range: std::ops::Range<usize>) -> bool {
 }
 
 impl Binding<'_> {
+    fn write(&mut self, pos: usize, captured: bool) {
+        self.writes.push(pos);
+        if captured {
+            self.first_captured_write.get_or_insert(pos);
+        }
+    }
+
     fn record(&mut self, target: Node, parent: Node, pos: usize, captured: bool) {
         if assignment(target, parent) {
-            self.writes.push(pos);
+            self.write(pos, captured);
             if has_operator(parent, &["=", ":="]) {
                 return;
             }
         }
         if captured {
-            self.first_capture.get_or_insert(pos);
+            self.captured_reads.push(pos);
         }
         self.reads.push(pos);
     }
@@ -83,16 +94,25 @@ impl Binding<'_> {
         }
         let later = matches!(self.reads.last(), Some(&pos) if pos >= block.end_byte());
         // A closure written before the block can run after it.
-        let earlier_capture = matches!(self.first_capture, Some(pos) if pos < block.start_byte());
+        let earlier_capture =
+            matches!(self.captured_reads.first(), Some(&pos) if pos < block.start_byte());
         later || earlier_capture || self.crosses_iteration(block, restarted)
     }
 }
 
-pub(super) fn interface(bindings: &[Binding], block: Node) -> (Names, Names) {
+pub(super) fn interface(
+    bindings: &[Binding],
+    block: Node,
+    language: &str,
+) -> Option<(Names, Names)> {
     let mut inputs = Names::new();
     let mut outputs = Names::new();
     for var in bindings {
-        let written = intersects(&var.writes, block.byte_range());
+        if var.capture_can_change(block, language) {
+            return None;
+        }
+        let written = intersects(&var.writes, block.byte_range())
+            || intersects(&var.bare_redeclarations, block.byte_range());
         let restarted = written && var.restarts(block);
         let output = var.output(block, written, restarted);
         if (!restarted || output) && var.input(block, written) {
@@ -102,7 +122,7 @@ pub(super) fn interface(bindings: &[Binding], block: Node) -> (Names, Names) {
             outputs.insert(var.name.to_owned());
         }
     }
-    (inputs, outputs)
+    Some((inputs, outputs))
 }
 
 fn field(n: Node, name: &str) -> bool {
@@ -331,11 +351,7 @@ impl<'a> Locals<'a> {
             name: key.0,
             declaration,
             end,
-            first_capture: None,
-            nonlocal_declarations: Vec::new(),
-            reads: Vec::new(),
-            writes: Vec::new(),
-            initializers: Vec::new(),
+            ..Binding::default()
         });
         i
     }
@@ -372,7 +388,9 @@ impl<'a> Locals<'a> {
                     .nonlocal_declarations
                     .push(at);
             }
-            Action::WriteNonlocal => self.binding(name, at, root.end_byte()).writes.push(at),
+            Action::WriteNonlocal { captured } => {
+                self.binding(name, at, root.end_byte()).write(at, captured);
+            }
             Action::Use {
                 target,
                 parent,

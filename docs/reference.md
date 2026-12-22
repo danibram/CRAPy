@@ -250,6 +250,8 @@ In Python, a closure that declares `nonlocal total` needs an enclosing binding f
 
 If a closure outside the proposed block reads a name the block changes, CRAPy lists that name as an output. The closure can run after the block even if you defined it earlier.
 
+In JavaScript, TypeScript, TSX and Python, CRAPy skips a block if a closure inside it reads a binding that the caller can change later. For example, if the block saves `() => late` and the caller then sets `late = 3`, passing `late` to a helper would leave the closure with the old value. CRAPy also checks for writes in other closures and on later iterations of an enclosing loop. An immediate read such as `use(late)` still counts as an input.
+
 CRAPy tries at most 20 candidates per function. It takes the longest complete statements that span at least three lines and contain control flow, skipping nested functions. For each candidate, CRAPy measures two versions of the source in memory. One version replaces the statement with `pass` in Python or `;` elsewhere. The other keeps only the statement in the body. Both versions must parse. If keeping the statement leaves the source byte for byte unchanged, CRAPy reuses the original measurements. CRAPy uses no AI model and leaves the file untouched.
 
 The helper must meet all three limits and have at most six inputs and one output. Its own cognitive complexity must reach at least three points and 15% of the original value. CRAPy prefers a proposal that brings both functions within limits. A partial proposal must cut the caller's cognitive complexity by at least five points.

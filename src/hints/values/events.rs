@@ -24,7 +24,9 @@ pub(super) enum Action<'tree> {
         var: Option<Node<'tree>>,
     },
     RequireNonlocal,
-    WriteNonlocal,
+    WriteNonlocal {
+        captured: bool,
+    },
     Use {
         target: Node<'tree>,
         parent: Node<'tree>,
@@ -244,7 +246,8 @@ impl<'code, 'tree> Walk<'code, 'tree> {
         var: Option<Node<'tree>>,
     ) {
         let (class, action) = if self.nonlocal.contains(&(function.node.id(), name)) {
-            (None, Action::WriteNonlocal)
+            let captured = function.captured(pos);
+            (None, Action::WriteNonlocal { captured })
         } else if function.node.kind() == "class_definition" {
             (function.class, Action::Declare { pos, end })
         } else if function.node != self.root {

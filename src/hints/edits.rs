@@ -142,18 +142,18 @@ impl Cut {
 // The engine visits functions in source order. Keep the cursor between functions
 // so reaching a method never requires a fresh search through earlier methods.
 pub(super) struct Path<'a> {
-    pub(super) python: bool,
+    pub(super) language: &'a str,
     cursor: TreeCursor<'a>,
     parents: Vec<Frame<'a>>,
 }
 
 impl<'a> Path<'a> {
-    pub(super) fn new(mut node: Node<'a>, python: bool) -> Self {
+    pub(super) fn new(mut node: Node<'a>, language: &'a str) -> Self {
         while let Some(parent) = node.parent() {
             node = parent;
         }
         Self {
-            python,
+            language,
             cursor: node.walk(),
             parents: Vec::new(),
         }
@@ -179,7 +179,7 @@ impl<'a> Path<'a> {
         let mut cuts = Vec::new();
         let mut child = root;
         for parent in self.parents.iter().rev() {
-            parent.cuts(child, self.python, &mut cuts);
+            parent.cuts(child, self.language == "python", &mut cuts);
             child = parent.node;
         }
         cuts.sort_unstable_by_key(Cut::start);
@@ -296,7 +296,7 @@ fn compact_preserves_the_newline_in_a_rust_doc_comment() {
     let ast = Ast::parse(Source::new(LANG::Rust, code.as_bytes())).unwrap();
     let root = ast.as_tree_sitter().root_node();
     let function = root.named_child(2).unwrap();
-    let source = compact(&mut Path::new(function, false), function, code).unwrap();
+    let source = compact(&mut Path::new(function, "rust"), function, code).unwrap();
     assert_eq!(source.code, "\nfn f() {}\n");
     assert_eq!(source.start, Point::new(1, 0));
     assert_eq!(
