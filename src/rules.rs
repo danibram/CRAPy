@@ -1,0 +1,375 @@
+//! Purpose: Find empty error handlers, stubs and casts to any during the file's syntax walk.
+//! Invariants: Only accepted files contribute diagnostics. Rules never affect scoring.
+//! Verify: cargo test --locked --test rules && cargo test --locked --lib rules
+
+use crate::{Policy, Summary, engine::Index, syntax};
+use big_code_analysis::tree_sitter::{Node, Point};
+use serde::{Deserialize, Deserializer, Serialize, de::IntoDeserializer};
+use std::collections::BTreeMap;
+
+mod stub;
+
+struct Rule {
+    id: &'static str,
+    message: &'static str,
+    supports: fn(&str) -> bool,
+    matches: fn(Node, &str) -> bool,
+}
+
+const SWALLOWED_ERROR: Rule = Rule {
+    id: "swallowed_error",
+    message: "Handle the error, rethrow it, or add a comment explaining why it can be ignored.",
+    supports: javascript_family,
+    matches: empty_handler,
+};
+
+const STUB: Rule = Rule {
+    id: "stub",
+    message: "Implement the function or remove the unused placeholder.",
+    supports: javascript_family,
+    matches: stub::is_stub,
+};
+
+const UNSAFE_CAST: Rule = Rule {
+    id: "unsafe_cast",
+    message: "Check the value's type before using it instead of casting it to any.",
+    supports: typescript,
+    matches: cast_to_any,
+};
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum RuleLevel {
+    #[default]
+    Off,
+    Warn,
+}
+
+impl RuleLevel {
+    fn off(&self) -> bool {
+        *self == Self::Off
+    }
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Rules {
+    #[serde(skip_serializing_if = "RuleLevel::off")]
+    pub swallowed_error: RuleLevel,
+    #[serde(skip_serializing_if = "RuleLevel::off")]
+    pub stub: RuleLevel,
+    #[serde(skip_serializing_if = "RuleLevel::off")]
+    pub unsafe_cast: RuleLevel,
+}
+
+// Serde also accepts positional arrays for structs and nested tables for enum variants.
+pub(crate) fn deserialize_table<'de, D: Deserializer<'de>>(input: D) -> Result<Rules, D::Error> {
+    let table = BTreeMap::<String, String>::deserialize(input)?;
+    Rules::deserialize(table.into_deserializer())
+}
+
+#[derive(Debug, Serialize)]
+pub struct Diagnostic {
+    pub rule: &'static str,
+    pub file: String,
+    pub function: Option<String>,
+    pub line: usize,
+    pub message: &'static str,
+    #[serde(skip)]
+    owner: Option<Point>,
+}
+
+impl crate::Report {
+    pub fn diagnostics_for(
+        &self,
+        file: &crate::FileReport,
+        function: &crate::Function,
+    ) -> Vec<&Diagnostic> {
+        let mut owned = Vec::new();
+        let Some((column, _)) = function.span_columns else {
+            return owned;
+        };
+        let start = Point::new(function.line - 1, column);
+        for diagnostic in self.diagnostics.iter().flatten() {
+            if diagnostic.file == file.path && diagnostic.owner == Some(start) {
+                owned.push(diagnostic);
+            }
+        }
+        owned
+    }
+}
+
+#[derive(Debug, Serialize)]
+pub struct UnavailableRule {
+    pub rule: &'static str,
+    pub language: String,
+}
+
+fn javascript_family(language: &str) -> bool {
+    matches!(language, "javascript" | "mozjs") || typescript(language)
+}
+
+fn typescript(language: &str) -> bool {
+    matches!(language, "typescript" | "tsx")
+}
+
+impl Rules {
+    fn configured(&self) -> [(RuleLevel, &'static Rule); 3] {
+        [
+            (self.swallowed_error, &SWALLOWED_ERROR),
+            (self.stub, &STUB),
+            (self.unsafe_cast, &UNSAFE_CAST),
+        ]
+    }
+
+    pub(crate) fn disabled(&self) -> bool {
+        self == &Self::default()
+    }
+
+    pub(crate) fn unavailable(&self, summary: &Summary) -> Vec<UnavailableRule> {
+        let mut missing = Vec::new();
+        for language in summary.languages.keys() {
+            for (level, rule) in self.configured() {
+                if level == RuleLevel::Warn && !(rule.supports)(language) {
+                    missing.push(UnavailableRule {
+                        rule: rule.id,
+                        language: language.clone(),
+                    });
+                }
+            }
+        }
+        missing
+    }
+}
+
+pub(crate) struct Checks<'tree> {
+    active: Vec<&'static Rule>,
+    sites: Vec<(&'static Rule, Node<'tree>)>,
+}
+
+impl<'tree> Checks<'tree> {
+    pub(crate) fn new(policy: Option<&Policy>, language: &str) -> Self {
+        let mut active = Vec::new();
+        if let Some(policy) = policy {
+            for (level, rule) in policy.rules.configured() {
+                if level == RuleLevel::Warn && (rule.supports)(language) {
+                    active.push(rule);
+                }
+            }
+        }
+        Self {
+            active,
+            sites: Vec::new(),
+        }
+    }
+
+    pub(crate) fn observe(&mut self, node: Node<'tree>, code: &str) {
+        for rule in &self.active {
+            if (rule.matches)(node, code) {
+                self.sites.push((rule, node));
+            }
+        }
+    }
+
+    pub(crate) fn finish(self, file: &str, index: &Index) -> Vec<Diagnostic> {
+        let mut diagnostics = Vec::with_capacity(self.sites.len());
+        for (rule, site) in self.sites {
+            let (function, owner) = index.enclosing_function(site).unzip();
+            diagnostics.push(Diagnostic {
+                rule: rule.id,
+                file: file.into(),
+                function: function.map(str::to_owned),
+                owner,
+                line: site.start_position().row + 1,
+                message: rule.message,
+            });
+        }
+        diagnostics
+    }
+}
+
+fn non_comment(node: &Node) -> bool {
+    !syntax::comment(*node)
+}
+
+fn cast_to_any(node: Node, code: &str) -> bool {
+    let target = match node.kind() {
+        "as_expression" => node
+            .named_children(&mut node.walk())
+            .filter(non_comment)
+            .nth(1),
+        "type_assertion" => first_expression(node).and_then(single_type),
+        "unary_expression" => return code[node.byte_range()].starts_with("<any>"),
+        _ => return false,
+    };
+    matches!(target, Some(ty) if ty.kind() == "predefined_type" && &code[ty.byte_range()] == "any")
+}
+
+fn single_type(arguments: Node) -> Option<Node> {
+    let mut cursor = arguments.walk();
+    let mut types = arguments.named_children(&mut cursor).filter(non_comment);
+    let first = types.next()?;
+    types.next().is_none().then_some(first)
+}
+
+fn empty_handler(node: Node, code: &str) -> bool {
+    let handler = match node.kind() {
+        "catch_clause" => Some(node),
+        "property_identifier" if code.get(node.byte_range()) == Some("catch") => {
+            catch_callback(node)
+        }
+        _ => None,
+    };
+    handler.is_some_and(empty_body)
+}
+
+fn empty_body(handler: Node) -> bool {
+    let Some(body) = handler.child_by_field_name("body") else {
+        return false;
+    };
+    body.kind() == "statement_block" && body.named_child_count() == 0
+}
+
+fn first_expression(node: Node) -> Option<Node> {
+    node.named_children(&mut node.walk()).find(non_comment)
+}
+
+fn first_argument(call: Node) -> Option<Node> {
+    unparenthesized(first_expression(call.child_by_field_name("arguments")?)?)
+}
+
+fn unparenthesized(mut node: Node) -> Option<Node> {
+    while node.kind() == "parenthesized_expression" {
+        node = first_expression(node)?;
+    }
+    Some(node)
+}
+
+fn catch_callback(property: Node) -> Option<Node> {
+    let member = property.parent()?;
+    let call = member.parent()?;
+    if member.kind() != "member_expression"
+        || call.kind() != "call_expression"
+        || call.child_by_field_name("function")? != member
+    {
+        return None;
+    }
+    let first = first_argument(call)?;
+    matches!(
+        first.kind(),
+        "arrow_function" | "function_expression" | "generator_function"
+    )
+    .then_some(first)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::engine::{Source, scan};
+
+    #[test]
+    fn rules_require_a_table_of_string_levels() {
+        for config in [
+            "rules = []",
+            "rules = ['warn']",
+            "[rules.swallowed_error.warn]",
+            "[rules]\nswallowed_error = { warn = {} }",
+        ] {
+            assert!(toml::from_str::<Policy>(config).is_err(), "{config}");
+        }
+    }
+
+    fn diagnostics(path: &str, code: &str) -> Vec<Diagnostic> {
+        let mut policy = Policy::default();
+        policy.rules.swallowed_error = RuleLevel::Warn;
+        policy.rules.stub = RuleLevel::Warn;
+        policy.rules.unsafe_cast = RuleLevel::Warn;
+        let source = Source {
+            path,
+            policy: Some(&policy),
+        };
+        scan(&source, code).unwrap().diagnostics
+    }
+
+    #[test]
+    fn ownership_follows_the_catch_site_even_on_a_shared_line() {
+        let code = "p.catch(function ignore() {});\n\
+            function outer() { const inner = () => { try {} catch {} }; p.catch(() => {}); }";
+        for path in ["a.js", "a.jsm", "a.ts", "a.tsx"] {
+            let hits = diagnostics(path, code);
+            assert_eq!(hits.len(), 3, "{path}");
+            assert_eq!(hits[0].function, None);
+            assert_eq!(hits[1].function.as_deref(), Some("inner"));
+            assert_eq!(hits[2].function.as_deref(), Some("outer"));
+        }
+    }
+
+    #[test]
+    fn only_the_first_argument_counts_and_chains_keep_source_order() {
+        let code = "p.catch(/* before */ (function () {}))
+            .catch(log, () => {})
+            .catch(() => { /* Optional write. */ })
+            .catch(() => ({}))
+            .catch(async () => {}, log);";
+        let hits = diagnostics("a.ts", code);
+        assert_eq!(hits.len(), 2);
+        assert_eq!(hits[0].line, 1);
+        assert_eq!(hits[1].line, 5);
+    }
+
+    #[test]
+    fn only_a_literal_error_message_can_mark_a_throw_as_a_stub() {
+        let code = "class A {
+            pay() { throw (Error(/* reason */ ('Not implemented'))); }
+            log() { throw new Error(`TODO: ${reason}`); }
+            save() { throw new Error('TODO' + reason); }
+            check() { throw new Error(reason, 'TODO'); }
+            fail() { throw new Error('Nothing to do'); }
+            read() { throw new Error('TODO'); retry(); }
+            write() { /* TODOS */ }
+        }";
+        let hits = diagnostics("a.ts", code);
+        assert_eq!(hits.len(), 1, "{hits:?}");
+        assert_eq!(hits[0].function.as_deref(), Some("pay"));
+    }
+
+    #[test]
+    fn casts_require_the_whole_target_and_keep_the_expression_line() {
+        let code = "function f(x: unknown) {
+            const a = x as any[], b = x as Array<any>, c = x as string | any;
+            const y = x as /* type */ any as any;
+            return (x
+                as unknown) as any;
+        }";
+        for path in ["a.ts", "a.tsx"] {
+            let hits = diagnostics(path, code);
+            assert_eq!(hits.len(), 3, "{hits:?}");
+            assert_eq!(hits[0].line, 3);
+            assert_eq!(hits[1].line, 3);
+            assert_eq!(hits[2].line, 4);
+        }
+        let hits = diagnostics(
+            "a.ts",
+            "const a = <any[]>x, b = <Array<any>>x, c = </*type*/ any>x;",
+        );
+        assert_eq!(hits.len(), 1);
+    }
+
+    #[test]
+    fn tsx_distinguishes_angle_assertions_from_jsx_tags() {
+        let code = "const element = <any>text</any>;
+            const f = (x: unknown) => <div>{<any>x}</div>;";
+        let hits = diagnostics("a.tsx", code);
+        assert_eq!(hits.len(), 1);
+        assert_eq!(hits[0].rule, "unsafe_cast");
+        assert_eq!(hits[0].function.as_deref(), Some("f"));
+        assert_eq!(hits[0].line, 2);
+
+        let hits = diagnostics(
+            "a.tsx",
+            "const value = <any>x; // <any>x\nconst text = '<any>x';",
+        );
+        assert_eq!(hits.len(), 1);
+        assert_eq!(hits[0].function, None);
+    }
+}

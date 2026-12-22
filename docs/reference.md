@@ -59,7 +59,7 @@ One function above an applicable maximum triggers `review`. A value equal to the
 
 ### Warning limits
 
-Only functions with a `continue` verdict get warnings. Warnings leave scores, flagged counts and exit codes unchanged.
+Only functions with a `continue` verdict get numeric warnings. Warnings leave scores, flagged counts and exit codes unchanged.
 
 | Metric | Warn above | TOML key |
 | --- | ---: | --- |
@@ -106,6 +106,33 @@ rust = { code_lines = 46 }
 
 See the [migration guide](migration.md#keep-the-earlier-crapy-limits) for changes to partial policies and Rust `Policy` literals.
 
+### Optional syntax rules
+
+All three rules are off by default. Add this table to `crapy.toml` and run `crapy src --config crapy.toml --json`. Omit a rule or set it to `"off"` to disable it. CRAPy rejects unknown rule names and levels other than `"warn"` and `"off"`.
+
+```toml
+[rules]
+swallowed_error = "warn"
+stub = "warn"
+unsafe_cast = "warn"
+```
+
+These rules run independently of the numeric `[warn]` limits, even on functions that already need review. They only warn and never change scores, verdicts or exit codes. We haven't measured their precision on real projects yet. [CR-034](plans/tickets.md#v04--ast) tracks that study.
+
+| Rule | Warns | No warning | Languages |
+| --- | --- | --- | --- |
+| `swallowed_error` | `try { write() } catch {}` | `try { write() } catch (e) { throw e }` | JavaScript, MozJS, TypeScript, TSX |
+| `stub` | `function pay() { throw new Error("Not implemented") }` | `function pay() { /* TODO: retry */ return charge() }` | JavaScript, MozJS, TypeScript, TSX |
+| `unsafe_cast` | `x as any` | `x as unknown` | TypeScript, TSX |
+
+- `swallowed_error` flags an empty `catch` block or an empty inline callback passed as the first argument to `.catch()`, such as `save().catch(() => {})`. A comment inside the block, a fallback return or any other statement prevents the warning. CRAPy does not check whether the receiver is a promise.
+- `stub` flags a function whose body contains only comments with a `TODO` or `FIXME` marker, or whose only statement throws an error with a literal placeholder message such as `"Not implemented"`. Empty bodies, abstract declarations and functions that return the string `"TODO"` pass.
+- `unsafe_cast` reports each assertion whose target is exactly `any`, including `<any>x`. It ignores `x as any[]`, type annotations, comments and strings.
+
+Look for `Rule` in text output. Each JSON diagnostic gives the `rule`, `file`, innermost `function` or `null` at file scope, original 1-based `line` and a suggested fix in `message`. Check `rules_unavailable` before interpreting an empty list. For example, CRAPy skips `unsafe_cast` in JavaScript.
+
+With `--diff`, the text report and `comparison.diagnostics` show only matches whose evidence line was added or changed. Read `candidate.diagnostics` for the whole working tree and `candidate.rules_unavailable` for gaps in language support.
+
 ## Understand structural health
 
 [CodeLore](https://github.com/emrecdr/codelore) inspired the choice of structural signals. The [v2 scoring code](../src/scoring.rs) scales each measurement against a fixed reference from the offline corpus. Small changes below the policy limits can change the score. Higher scores indicate simpler measured structure. They cannot establish correctness or predict a defect probability.
@@ -137,7 +164,9 @@ The text report shows counts, minima, means, 95th percentiles and maxima, follow
 | `verdict`, `policy`, `version`, `engine`, `health_model` | Decision, effective limits and versions |
 | `errors`, `findings` | Analysis failures and each violation with file, function, line, measured value and bound |
 | `hints` | [Extraction hints](#extraction-hints) for functions over a cognitive complexity, nesting or length limit. An empty list means no hints. |
-| `warnings` | Advice on passing functions in the same format as findings. An empty list means no warnings. |
+| `warnings` | Numeric warnings on passing functions in the same format as findings. |
+| `diagnostics` | Matches for [optional syntax rules](#optional-syntax-rules). CRAPy omits this field when all rules are off. |
+| `rules_unavailable` | Each enabled `rule` and `language` pair CRAPy could not check. CRAPy omits this field when the list is empty. |
 | `summary` | File and function counts, measured distributions, functions with coverage, duplicate functions and distinct flagged functions |
 | `files[].functions` | Per-function verdict, `structural_health`, `smells`, measurements and inclusive line ranges |
 | `files[].functions[].experimental` | Candidate measurements on supported grammars in v2 and v3. Use `--explain` for text |

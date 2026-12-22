@@ -6,7 +6,7 @@ use super::{
     ChangedHunk, ComparisonSide, FunctionLocation, FunctionMatch, TouchedFunctions,
     compare_function, identity::match_function_files, ranges::touched_file_pair,
 };
-use crate::{Bound, FileReport, Measurement, Report, health};
+use crate::{Bound, Diagnostic, FileReport, Measurement, Report, health};
 use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -100,6 +100,7 @@ pub struct ChangeReport<'a> {
     pub verdict: &'static str,
     pub errors: Vec<ComparisonError<'a>>,
     pub changes: Vec<MetricChange<'a>>,
+    pub diagnostics: Option<Vec<&'a Diagnostic>>,
 }
 
 fn comparison_path(path: &str, separator: char) -> Cow<'_, str> {
@@ -280,6 +281,38 @@ fn validate_hunk_sequence(
 
 type MembershipEdits<'a, 'b> = BTreeMap<&'a str, (&'b PathEdit<'b>, Option<&'a str>)>;
 
+fn changed_diagnostics<'a>(
+    candidate: &'a Report,
+    edits: &[PathEdit<'_>],
+    separator: char,
+) -> Option<Vec<&'a Diagnostic>> {
+    let diagnostics = candidate.diagnostics.as_ref()?;
+    // A base parse error can prevent function matching even when the candidate lines are known.
+    let mut hunks = BTreeMap::new();
+    for edit in edits {
+        if let Some(path) = edit.new_path {
+            hunks.insert(path, edit.hunks);
+        }
+    }
+    let mut changed = Vec::new();
+    for diagnostic in diagnostics {
+        let path = comparison_path(&diagnostic.file, separator);
+        let Some(&ranges) = hunks.get(path.as_ref()) else {
+            continue;
+        };
+        for hunk in ranges {
+            if hunk.new.start > diagnostic.line {
+                break;
+            }
+            if diagnostic.line - hunk.new.start < hunk.new.count {
+                changed.push(diagnostic);
+                break;
+            }
+        }
+    }
+    Some(changed)
+}
+
 fn membership_changed(
     pair: &FunctionMatch<'_>,
     old_edits: &MembershipEdits<'_, '_>,
@@ -436,13 +469,8 @@ pub fn compare_changes<'a>(
     compare_changes_with_separator(base, candidate, edits, std::path::MAIN_SEPARATOR)
 }
 
-fn compare_changes_with_separator<'a>(
-    base: Scan<'a>,
-    candidate: Scan<'a>,
-    edits: &[PathEdit<'_>],
-    separator: char,
-) -> ChangeReport<'a> {
-    let mut report = ChangeReport {
+fn initial_report<'a>(base: Scan<'a>, candidate: Scan<'a>) -> ChangeReport<'a> {
+    ChangeReport {
         base_revision: base.revision,
         candidate_revision: candidate.revision,
         base_verdict: base.report.verdict,
@@ -450,7 +478,17 @@ fn compare_changes_with_separator<'a>(
         verdict: "unverified",
         errors: Vec::new(),
         changes: Vec::new(),
-    };
+        diagnostics: None,
+    }
+}
+
+fn compare_changes_with_separator<'a>(
+    base: Scan<'a>,
+    candidate: Scan<'a>,
+    edits: &[PathEdit<'_>],
+    separator: char,
+) -> ChangeReport<'a> {
+    let mut report = initial_report(base, candidate);
     scan_errors(base, ComparisonSide::Base, &mut report.errors);
     scan_errors(candidate, ComparisonSide::Candidate, &mut report.errors);
     let scan_error_count = report.errors.len();
@@ -661,6 +699,7 @@ fn compare_changes_with_separator<'a>(
     {
         return report;
     }
+    report.diagnostics = changed_diagnostics(candidate.report, edits, separator);
     for (path, old) in &old_files {
         if !old_seen.contains(path.as_ref())
             && let Some(new) = new_files.get(path)

@@ -86,12 +86,12 @@ pub(super) fn valid(n: Node, pos: usize) -> bool {
     n.byte_range() == (pos..pos + 5) && n.kind().ends_with("identifier")
 }
 
-fn is_using_name(edit: &(usize, Change)) -> bool {
-    matches!(edit.1, Change::UsingName(_))
+fn needs_original_text(edit: &(usize, Change)) -> bool {
+    matches!(edit.1, Change::UsingName(_) | Change::TsxAny)
 }
 
 pub(super) fn restore(ast: Ast, code: &str, changes: &[(usize, Change)]) -> Result<Ast, String> {
-    if !changes.iter().any(is_using_name) {
+    if !changes.iter().any(needs_original_text) {
         return Ok(ast);
     }
     // Native function and scope names come from the AST's source buffer.

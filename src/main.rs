@@ -14,7 +14,7 @@ use crapy::{
     ChangeReport, Contribution, Estimate, Experimental, HealthModel, Measurement, Policy, Report,
     Scan, analyze_with_coverages, compare_changes,
 };
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 #[derive(Parser)]
@@ -226,6 +226,8 @@ fn print_report(report: &Report, details: bool, explain: bool) {
         print_functions(report, explain);
     }
     output::print_findings(report);
+    let diagnostics = report.diagnostics.iter().flatten();
+    output::print_rules(diagnostics, &report.rules_unavailable);
     for group in &report.clones {
         println!("Duplicate body  {}", group.join(" | "));
     }
@@ -265,7 +267,7 @@ fn scan_snapshots(
     cli: &Cli,
     reference: &str,
 ) -> Result<(crapy::git::Snapshots, Report, Report), String> {
-    let policy = load_policy(cli)?;
+    let policy = load_policy(cli.config.as_deref())?;
     let snapshots =
         crapy::git::read_snapshots(&cli.path, Some(reference), std::path::Path::new("."))?;
     reject_shared_reports(&cli.coverage, &cli.base_coverage)?;
@@ -282,6 +284,28 @@ fn scan_snapshots(
         cli.health_model,
     )?;
     Ok((snapshots, base, candidate))
+}
+
+fn comparison_json(
+    change: &ChangeReport,
+    groups: &[output::FunctionChange],
+    errors: &[String],
+    changes: Vec<serde_json::Value>,
+) -> serde_json::Value {
+    let mut comparison = serde_json::json!({
+        "base": change.base_revision,
+        "candidate": change.candidate_revision,
+        "base_verdict": change.base_verdict,
+        "candidate_verdict": change.candidate_verdict,
+        "verdict": change.verdict,
+        "errors": errors,
+        "changes": changes,
+        "hints": groups.iter().filter_map(output::FunctionChange::hint).collect::<Vec<_>>(),
+    });
+    if let Some(diagnostics) = &change.diagnostics {
+        comparison["diagnostics"] = serde_json::json!(diagnostics);
+    }
+    comparison
 }
 
 /// Scans both snapshots and returns the envelope plus its exit code.
@@ -346,19 +370,10 @@ fn run_diff(cli: &Cli, reference: &str) -> Result<(serde_json::Value, u8), Strin
             "diagnostics": churn.diagnostics,
         },
         "candidate": serde_json::to_value(&candidate).map_err(|e| e.to_string())?,
-        "comparison": {
-            "base": change.base_revision,
-            "candidate": change.candidate_revision,
-            "base_verdict": change.base_verdict,
-            "candidate_verdict": change.candidate_verdict,
-            "verdict": change.verdict,
-            "errors": errors,
-            "changes": changes,
-            "hints": groups.iter().filter_map(output::FunctionChange::hint).collect::<Vec<_>>(),
-        },
+        "comparison": comparison_json(&change, &groups, &errors, changes),
     });
     if !cli.json {
-        print_diff(&change, churn, &groups);
+        print_diff(&change, churn, &groups, &candidate);
     }
     Ok((envelope, code))
 }
@@ -376,8 +391,8 @@ fn reject_shared_reports(candidate: &[PathBuf], base: &[PathBuf]) -> Result<(), 
     }
 }
 
-fn load_policy(cli: &Cli) -> Result<Policy, String> {
-    match &cli.config {
+fn load_policy(config: Option<&Path>) -> Result<Policy, String> {
+    match config {
         None => Ok(Policy::default()),
         Some(path) => {
             let text =
@@ -404,7 +419,12 @@ fn run(cli: &Cli) -> Result<Report, String> {
     })
 }
 
-fn print_diff(change: &ChangeReport, churn: &crapy::git::Churn, groups: &[output::FunctionChange]) {
+fn print_diff(
+    change: &ChangeReport,
+    churn: &crapy::git::Churn,
+    groups: &[output::FunctionChange],
+    candidate: &Report,
+) {
     println!(
         "Diff {} -> {}  candidate {}  comparison {}",
         change.base_revision, change.candidate_revision, change.candidate_verdict, change.verdict
@@ -412,6 +432,8 @@ fn print_diff(change: &ChangeReport, churn: &crapy::git::Churn, groups: &[output
     for group in groups {
         group.print();
     }
+    let diagnostics = change.diagnostics.iter().flatten().copied();
+    output::print_rules(diagnostics, &candidate.rules_unavailable);
     for (path, commits) in churn.hotspots() {
         println!("  Churn {path}  {commits} commits");
     }
