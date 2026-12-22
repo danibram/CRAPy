@@ -113,23 +113,29 @@ impl<'code, 'tree> Walk<'code, 'tree> {
         function
     }
 
-    fn local(&mut self, function: Function, node: Node, name: &'code str, parent: Node) {
-        let pos = node.start_byte();
-        if parent.kind() == "for_in_clause" {
-            return self.comprehension(name, pos, parent);
+    fn local(
+        &mut self,
+        function: Function,
+        name: &'code str,
+        pos: usize,
+        target: Node,
+        pattern_parent: Node,
+    ) {
+        if pattern_parent.kind() == "for_in_clause" {
+            return self.comprehension(name, pos, pattern_parent);
         }
-        if is_var(parent) {
+        if is_var(pattern_parent) {
             return self.bind(function, name, pos, function.node.end_byte());
         }
-        let owner = scope(node, function.node);
-        let at = match parent.kind() {
+        let owner = scope(target, function.node);
+        let at = match pattern_parent.kind() {
             _ if pos < function.body => function.body,
             "let_declaration" | "short_var_declaration" | "var_spec" | "const_spec" => {
-                parent.end_byte()
+                pattern_parent.end_byte()
             }
             "variable_declarator"
                 if matches!(
-                    parent.parent().as_ref().map(Node::kind),
+                    pattern_parent.parent().as_ref().map(Node::kind),
                     Some("variable_declaration" | "lexical_declaration")
                 ) =>
             {
@@ -224,11 +230,11 @@ impl<'code, 'tree> Walk<'code, 'tree> {
         if self.python && self.python_local(function, name, target, parent) {
             return;
         }
+        let at = node.start_byte();
         if declaration(target, parent) {
-            self.local(function, node, name, parent);
+            self.local(function, name, at, target, parent);
             return;
         }
-        let at = node.start_byte();
         self.events.push(Event {
             at,
             name,
@@ -241,11 +247,11 @@ impl<'code, 'tree> Walk<'code, 'tree> {
     }
 }
 
-fn is_var(parent: Node) -> bool {
-    let kind = match parent.kind() {
-        "for_in_statement" => parent.child_by_field_name("kind"),
+fn is_var(pattern_parent: Node) -> bool {
+    let kind = match pattern_parent.kind() {
+        "for_in_statement" => pattern_parent.child_by_field_name("kind"),
         "variable_declarator" => {
-            let Some(decl) = parent.parent() else {
+            let Some(decl) = pattern_parent.parent() else {
                 return false;
             };
             decl.child(0)

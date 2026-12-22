@@ -97,6 +97,35 @@ fn javascript_functions_are_visible_before_their_declaration() {
 }
 
 #[test]
+fn destructured_var_names_survive_the_loop_or_branch() {
+    let pairs = "function f(pairs) {
+    if (ready()) {
+        for (var [k, v] of pairs) {
+            if (k) { run(v); }
+        }
+    }
+    return v;
+}";
+    let object = "function f(c, o) {
+    if (ready()) {
+        if (c) {
+            var {a} = o;
+            if (a) { run(a); }
+        }
+    }
+    return a;
+}";
+    for (code, output) in [(pairs, "v"), (object, "a")] {
+        let block = nested_extract("f.js", code);
+        assert_eq!(block.outputs, [output.to_owned()].into());
+        for kind in ["let", "const"] {
+            let block = nested_extract("f.js", &code.replace("var", kind));
+            assert!(block.outputs.is_empty(), "{kind} {output}");
+        }
+    }
+}
+
+#[test]
 fn a_var_loop_updates_the_binding_seen_by_an_earlier_closure() {
     for header in [
         "var x in items",
