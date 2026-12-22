@@ -337,6 +337,8 @@ Pass `--coverage` once per report. The alias `--lcov` also works. Each report mu
 
 With `--diff`, `--coverage` applies only to the candidate. Pass `--base-coverage` once per report for the base revision. CRAPy reads each side independently and never infers one side's coverage from the other. A report given as both `--coverage` and `--base-coverage` is an error, as is a base report that matches no measured function. If `max_crap` applies, both scans need complete coverage or the result is `unverified` (exit 2). `--base-coverage` requires `--diff`.
 
+Both sides match paths against the selected working tree folder. For example, when you scan `src`, a report can name `src/f.js` by its absolute path, by `src/f.js` or by `f.js` if that suffix is unique. The base can still match a file you deleted. Both sides use the nearest `go.mod` in the working tree for Go imports. On Unix, two hard links to the same report count as one file and cannot cover both sides.
+
 For a mixed source tree with reports in separate files, run the following command.
 
 ```sh

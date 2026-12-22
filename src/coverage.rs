@@ -1,3 +1,7 @@
+//! Purpose: Match coverage records to measured files and compute CRAP scores.
+//! Invariants: Report names refer to the working tree. Each match points to the file scanned.
+//! Verify: cargo test --locked --test cli
+
 mod go;
 use crate::FileReport;
 use std::{
@@ -12,6 +16,46 @@ struct Count {
 }
 
 type Lines = BTreeMap<usize, Count>;
+
+#[derive(Clone, Copy)]
+pub(crate) struct Snapshot<'a> {
+    pub root: &'a Path,
+    pub source: &'a Path,
+    pub module_root: Option<&'a Path>,
+}
+
+fn source_path(
+    file: PathBuf,
+    snapshot: Option<Snapshot<'_>>,
+) -> Result<(PathBuf, Option<&Path>), String> {
+    let Some(snapshot) = snapshot else {
+        return Ok((file, None));
+    };
+    // The base can contain files that no longer exist in the working tree.
+    let Ok(relative) = file.strip_prefix(snapshot.root) else {
+        return Err(format!("File outside snapshot: {}", file.display()));
+    };
+    Ok((snapshot.source.join(relative), snapshot.module_root))
+}
+
+fn normalize(key: PathBuf, lookup: &BTreeMap<PathBuf, Option<&PathBuf>>) -> PathBuf {
+    if !key.is_absolute() {
+        return key.strip_prefix(".").unwrap_or(&key).to_path_buf();
+    }
+    // A symlink in the working tree can replace a regular file from the base.
+    if lookup.contains_key(&key) {
+        return key;
+    }
+    // A deleted path can still have an existing prefix such as a checkout symlink.
+    for prefix in key.ancestors() {
+        if let Ok(real) = prefix.canonicalize()
+            && let Ok(rest) = key.strip_prefix(prefix)
+        {
+            return real.join(rest);
+        }
+    }
+    key
+}
 
 #[derive(serde::Deserialize)]
 struct IstanbulFile {
@@ -60,7 +104,11 @@ fn parse_line(entry: &str) -> Option<(usize, u64)> {
 }
 
 impl Coverage {
-    pub fn read(path: &Path, files: &[PathBuf]) -> Result<Self, String> {
+    fn read(
+        path: &Path,
+        files: &[PathBuf],
+        snapshot: Option<Snapshot<'_>>,
+    ) -> Result<Self, String> {
         let text = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
         let text = text.trim_start();
         let go_profile = text.starts_with("mode:");
@@ -77,7 +125,7 @@ impl Coverage {
         if data.records.values().all(Lines::is_empty) {
             return Err("Coverage report has no line or statement records".into());
         }
-        data.resolve(files, go_profile)
+        data.resolve(files, go_profile, snapshot)
     }
 
     fn python(files: BTreeMap<PathBuf, PythonFile>) -> Result<Self, String> {
@@ -154,10 +202,16 @@ impl Coverage {
         Ok(data)
     }
 
-    fn resolve(self, files: &[PathBuf], go_profile: bool) -> Result<Self, String> {
+    fn resolve(
+        self,
+        files: &[PathBuf],
+        go_profile: bool,
+        snapshot: Option<Snapshot<'_>>,
+    ) -> Result<Self, String> {
         let mut lookup: BTreeMap<PathBuf, Option<&PathBuf>> = BTreeMap::new();
         for file in files {
             let full = file.canonicalize().map_err(|e| e.to_string())?;
+            let (full, module_root) = source_path(full, snapshot)?;
             let mut register = |name| {
                 lookup
                     .entry(name)
@@ -170,7 +224,7 @@ impl Coverage {
             };
             if go_profile
                 && full.extension().is_some_and(|ext| ext == "go")
-                && let Some(alias) = go::module_path(&full)
+                && let Some(alias) = go::module_path(&full, module_root)
             {
                 register(alias);
             }
@@ -185,11 +239,7 @@ impl Coverage {
             ..Default::default()
         };
         for (key, lines) in self.records {
-            let normalized = if key.is_absolute() {
-                key.canonicalize().unwrap_or(key)
-            } else {
-                key.strip_prefix(".").unwrap_or(&key).to_path_buf()
-            };
+            let normalized = normalize(key, &lookup);
             let Some(entry) = lookup.get(&normalized) else {
                 continue;
             };
@@ -216,10 +266,14 @@ pub struct Reports<'a> {
 }
 
 impl<'a> Reports<'a> {
-    pub fn read(inputs: &'a [PathBuf], paths: &[PathBuf]) -> Result<Self, String> {
+    pub fn read(
+        inputs: &'a [PathBuf],
+        paths: &[PathBuf],
+        snapshot: Option<Snapshot<'_>>,
+    ) -> Result<Self, String> {
         let mut reports = Self::default();
         for input in inputs {
-            let data = Coverage::read(input, paths)?;
+            let data = Coverage::read(input, paths, snapshot)?;
             reports.unmatched.insert(input);
             for (file, lines) in data.records {
                 let record = FileCoverage {
@@ -275,5 +329,50 @@ impl<'a> Reports<'a> {
             }
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Coverage, Snapshot};
+    use std::fs;
+
+    fn check_base_record(name: &std::path::Path, snapshot: Snapshot<'_>) {
+        let report = format!("SF:{}\nDA:1,1\nend_of_record\n", name.display());
+        let files = [snapshot.root.join("gone/old.js")];
+        let resolved = Coverage::lcov(&report)
+            .unwrap()
+            .resolve(&files, false, Some(snapshot))
+            .unwrap();
+        assert_eq!(resolved.records[&files[0]][&1].hit, 1);
+    }
+
+    #[test]
+    fn absolute_base_records_follow_the_snapshot_when_sources_disappear() {
+        let temp = tempfile::tempdir().unwrap();
+        let dir = temp.path().canonicalize().unwrap();
+        let source = dir.join("src");
+        let root = dir.join("base");
+        fs::create_dir(&source).unwrap();
+        fs::create_dir_all(root.join("gone")).unwrap();
+        let old = source.join("gone/old.js");
+        fs::write(root.join("gone/old.js"), "function old() {}").unwrap();
+        let snapshot = Snapshot {
+            root: &root,
+            source: &source,
+            module_root: None,
+        };
+        check_base_record(&old, snapshot);
+
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::symlink;
+            symlink(&source, dir.join("alias")).unwrap();
+            check_base_record(&dir.join("alias/gone/old.js"), snapshot);
+            fs::create_dir(source.join("gone")).unwrap();
+            fs::write(source.join("gone/other.js"), "function other() {}").unwrap();
+            symlink("other.js", &old).unwrap();
+            check_base_record(&old, snapshot);
+        }
     }
 }

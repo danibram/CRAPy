@@ -626,10 +626,20 @@ pub fn analyze_with_coverages(
     coverage_paths: &[PathBuf],
     model: HealthModel,
 ) -> Result<Report, String> {
+    analyze_files(root, policy, coverage_paths, model, None)
+}
+
+fn analyze_files(
+    root: &Path,
+    policy: Policy,
+    coverage_paths: &[PathBuf],
+    model: HealthModel,
+    snapshot: Option<coverage::Snapshot<'_>>,
+) -> Result<Report, String> {
     policy.validate()?;
     let mut errors = Vec::new();
     let paths = discover(root, &mut errors);
-    let mut coverage = CoverageReports::read(coverage_paths, &paths)?;
+    let mut coverage = CoverageReports::read(coverage_paths, &paths, snapshot)?;
     let mut report = Report {
         engine: engine::ENGINE,
         health_model: model.id(),

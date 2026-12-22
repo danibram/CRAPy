@@ -11,8 +11,8 @@ mod output;
 
 use clap::Parser;
 use crapy::{
-    ChangeReport, Contribution, Estimate, Experimental, HealthModel, Measurement, Policy, Report,
-    Scan, analyze_with_coverages, compare_changes,
+    ChangeReport, ComparisonSide, Contribution, Estimate, Experimental, HealthModel, Measurement,
+    Policy, Report, Scan, analyze_with_coverages, compare_changes,
 };
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -271,22 +271,25 @@ fn diff_outcome(change: &ChangeReport<'_>, ratchet: bool) -> (&'static str, u8) 
 fn scan_snapshots(
     cli: &Cli,
     reference: &str,
+    module_root: Option<&Path>,
 ) -> Result<(crapy::git::Snapshots, Report, Report), String> {
     let policy = load_policy(cli.config.as_deref())?;
     let snapshots =
         crapy::git::read_snapshots(&cli.path, Some(reference), std::path::Path::new("."))?;
     reject_shared_reports(&cli.coverage, &cli.base_coverage)?;
-    let base = analyze_with_coverages(
-        snapshots.base_path(),
+    let base = snapshots.analyze(
+        ComparisonSide::Base,
         policy.clone(),
         &cli.base_coverage,
         cli.health_model,
+        module_root,
     )?;
-    let candidate = analyze_with_coverages(
-        snapshots.candidate_path(),
+    let candidate = snapshots.analyze(
+        ComparisonSide::Candidate,
         policy,
         &cli.coverage,
         cli.health_model,
+        module_root,
     )?;
     Ok((snapshots, base, candidate))
 }
@@ -317,8 +320,12 @@ fn comparison_json(
 }
 
 /// Scans both snapshots and returns the envelope plus its exit code.
-fn run_diff(cli: &Cli, reference: &str) -> Result<(serde_json::Value, u8), String> {
-    let (snapshots, base, candidate) = scan_snapshots(cli, reference)?;
+fn run_diff(
+    cli: &Cli,
+    reference: &str,
+    module_root: Option<&Path>,
+) -> Result<(serde_json::Value, u8), String> {
+    let (snapshots, base, candidate) = scan_snapshots(cli, reference, module_root)?;
     let scan = |revision, report| Scan {
         revision,
         scope: ".",
@@ -388,8 +395,19 @@ fn run_diff(cli: &Cli, reference: &str) -> Result<(serde_json::Value, u8), Strin
 
 /// One report file cannot describe both revisions.
 fn reject_shared_reports(candidate: &[PathBuf], base: &[PathBuf]) -> Result<(), String> {
+    #[cfg(unix)]
+    fn key(path: impl AsRef<Path>) -> Result<(u64, u64), PathBuf> {
+        use std::os::unix::fs::MetadataExt;
+        let path = path.as_ref();
+        match path.metadata() {
+            Ok(meta) => Ok((meta.dev(), meta.ino())),
+            Err(_) => Err(path.to_owned()),
+        }
+    }
+
+    #[cfg(not(unix))]
     let key = |p: &PathBuf| p.canonicalize().unwrap_or_else(|_| p.clone());
-    let candidate: Vec<PathBuf> = candidate.iter().map(key).collect();
+    let candidate: Vec<_> = candidate.iter().map(key).collect();
     match base.iter().find(|p| candidate.contains(&key(p))) {
         Some(p) => Err(format!(
             "{}: coverage report given as both --coverage and --base-coverage",
@@ -445,7 +463,7 @@ fn print_diff(change: &ChangeReport, churn: &crapy::git::Churn, groups: &[output
 
 fn execute(cli: &Cli) -> Result<u8, String> {
     if let Some(reference) = &cli.diff {
-        let (envelope, code) = run_diff(cli, reference)?;
+        let (envelope, code) = run_diff(cli, reference, None)?;
         if cli.json {
             println!("{envelope}");
         }

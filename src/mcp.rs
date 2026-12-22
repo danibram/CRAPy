@@ -352,7 +352,7 @@ fn compare_changes(root: &Path, args: &Value) -> Result<Value, String> {
         explain: false,
         context: false,
     };
-    Ok(match super::run_diff(&cli, base) {
+    Ok(match super::run_diff(&cli, base, Some(root)) {
         Ok((document, _)) => document,
         Err(error) => json!({"mode": "diff", "verdict": "unverified", "errors": [error]}),
     })

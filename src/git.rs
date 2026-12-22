@@ -16,6 +16,7 @@ type Result<T> = std::result::Result<T, String>;
 
 pub struct Snapshots {
     _storage: TempDir,
+    source: PathBuf,
     base: PathBuf,
     candidate: PathBuf,
     base_sha: String,
@@ -92,6 +93,28 @@ struct Edit {
 }
 
 impl Snapshots {
+    /// Scan one copy with coverage paths relative to the selected working directory.
+    /// Set `module_root` to a canonical directory to confine Go manifest reads to it.
+    pub fn analyze(
+        &self,
+        side: crate::ComparisonSide,
+        policy: crate::Policy,
+        coverage_paths: &[PathBuf],
+        model: crate::HealthModel,
+        module_root: Option<&Path>,
+    ) -> Result<crate::Report> {
+        let root = match side {
+            crate::ComparisonSide::Base => self.base_path(),
+            crate::ComparisonSide::Candidate => self.candidate_path(),
+        };
+        let snapshot = crate::coverage::Snapshot {
+            root,
+            source: &self.source,
+            module_root,
+        };
+        crate::analyze_files(root, policy, coverage_paths, model, Some(snapshot))
+    }
+
     pub fn base_path(&self) -> &Path {
         &self.base
     }
@@ -944,6 +967,7 @@ pub fn read_snapshots(repo: &Path, reference: Option<&str>, selection: &Path) ->
 
     Ok(Snapshots {
         _storage: storage,
+        source,
         base,
         candidate,
         base_sha,
