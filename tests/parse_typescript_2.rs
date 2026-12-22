@@ -90,7 +90,6 @@ fn cr068_text_can_hold_a_null_character() {
 #[test]
 fn cr068_as_can_be_a_variable() {
     adapted("a.ts", "let as = 1; as = 2;");
-    adapted("a.ts", "const as = who(); use(as, x as string);");
 }
 
 #[test]
@@ -99,7 +98,7 @@ fn cr068_a_comparison_with_a_negative_number_can_precede_a_comma() {
         "const r = { a: s !== 'x' && c < -12, b: 1 };",
         "const r = { a: c < -12, b: d > 1 };",
         "const r = [c < -12, d > 1];",
-        "f(c < -0.5, d > (1));",
+        "f(c < -0.5, d > 1);",
     ] {
         adapted("a.ts", code);
         adapted("a.tsx", code);
@@ -133,6 +132,9 @@ fn cr068_valid_code_is_left_alone() {
         "const m = import('x'); const g = f<-1, 2>(1);",
         "for (const k in b) { use(k); }",
         "interface P { in: V; as: V; out: V }",
+        "const as = who(); use(as, x as string);",
+        "f(c < -0.5, d > (1));",
+        "type T = Map<unique symbol, 1>; const b = i > unique.length;",
     ] {
         let report = accepted("a.ts", code);
         assert!(
@@ -156,4 +158,37 @@ fn cr068_broken_code_stays_unverified() {
         let report = scan(name, &format!("{code}\n{AFTER}"));
         assert_eq!(report["verdict"], "unverified", "{name}: {code}");
     }
+}
+
+#[test]
+fn cr068_a_type_query_import_needs_no_semicolon() {
+    for call in [
+        "f<typeof import('x')>()",
+        "f<import('x').T>(1)",
+        "f<typeof import('x')>(z)",
+    ] {
+        let code = format!("g(async (f) => {{\n  const m = await {call}\n  return {{ ...m }}\n}})");
+        adapted("a.ts", &code);
+        adapted("a.tsx", &code);
+    }
+}
+
+#[test]
+fn cr068_unique_can_be_a_variable_in_a_comparison() {
+    for code in [
+        "for (let i = 0; i < unique.length; i++) { g(i); }",
+        "const b = i < unique;",
+        "const b = i < unique[0] && unique.length < 2;",
+    ] {
+        adapted("a.ts", code);
+        adapted("a.tsx", code);
+    }
+}
+
+#[test]
+fn cr068_an_ampersand_can_share_its_text_with_parentheses() {
+    adapted(
+        "a.tsx",
+        "function x() {\n  return (\n    <m.div>\n      <div>\n        <aside>\n          x{y}\n          {z}\n          x<div>\n            <p>\n              a & b (c). d\n            </p>\n          </div>\n        </aside>\n      </div>\n    </m.div>\n  );\n}",
+    );
 }
