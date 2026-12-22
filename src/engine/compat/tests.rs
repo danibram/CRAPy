@@ -52,6 +52,15 @@ fn recovers_both_imports_when_the_error_follows_the_last_declarator() {
 }
 
 #[test]
+fn keeps_the_type_dependency_when_the_closing_bracket_starts_a_line() {
+    let code = "async function f(x) {\r\n\
+        return await load<import('./schema').Row\r\n    >(x)\r\n}";
+    let file = measure_source("a.cts", code).unwrap();
+    assert_eq!(file.imports, ["./schema".into()].into());
+    assert_eq!(file.functions[0].calls, 1);
+}
+
+#[test]
 fn keeps_runtime_comparisons_beside_an_awaited_type_query() {
     let code = "async function f(x) {\n\
         const a = await x < import('a').T > (1)\n\

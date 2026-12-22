@@ -105,7 +105,7 @@ fn awaited_call(expr: Node, code: &str) -> bool {
     }
     let rest = code[outer.end_byte()..].trim_start_matches([' ', '\t']);
     code[left.end_byte()..].starts_with('<')
-        && code[expr.end_byte()..].starts_with(">(")
+        && code[expr.end_byte()..].trim_start().starts_with(">(")
         && (rest.is_empty() || rest.starts_with(['\r', '\n']))
 }
 
