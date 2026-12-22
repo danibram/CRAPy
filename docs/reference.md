@@ -338,7 +338,7 @@ Add `--context` or call `Report::with_context()` after analysis to include two a
 - Duplicate detection groups whole function bodies within a language by a BLAKE3 fingerprint of syntax and tokens. It preserves identifiers and literals, includes nested bodies and ignores comments. The default `clone_min_tokens` is 40. Without context, `summary.duplicate_functions` is null.
 - JavaScript and TypeScript dependency analysis resolves local relative static imports and re-exports, including type-only edges. It reports fan-in, fan-out, instability and cyclic components. Dynamic imports, package aliases and runtime resolution fall outside this graph.
 
-In TypeScript and TSX, `import X = require('./x')`, `import type X = require('./x')`, `import('./x').T` in a type and `type X = typeof import('./x')` all add `./x` to `files[].imports`. The list also includes package names, which the graph skips. A runtime call such as `await import('./x')` and a namespace alias such as `import X = Space.Inner` add no dependency.
+In TypeScript and TSX, `import X = require('./x')`, `import type X = require('./x')`, `import('./x').T` in a type and `type X = typeof import('./x')` all add `./x` to `files[].imports`. CRAPy keeps the dependency even when the parser retries a call such as `original<typeof import('./x')>()`. The list also includes package names, which the graph skips. A runtime call such as `await import('./x')` and a namespace alias such as `import X = Space.Inner` add no dependency.
 
 For relative imports that end in `/` or have `.` or `..` as their last path component, CRAPy looks only for the folder's index. Otherwise it tries files first. If both `pkg.js` and `pkg/index.ts` exist, `./pkg` selects `pkg.js` and `./pkg/` selects `pkg/index.ts`.
 

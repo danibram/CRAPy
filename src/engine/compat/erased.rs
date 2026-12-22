@@ -12,6 +12,7 @@ use std::ops::{Range, RangeInclusive};
 pub(crate) struct Erased {
     tokens: BTreeMap<usize, Token>,
     pub(crate) comments: Vec<Range<usize>>,
+    pub(crate) imports: Vec<Range<usize>>,
 }
 
 pub(crate) struct Token {
@@ -37,31 +38,32 @@ impl Erased {
         let mut ranges = Vec::new();
         for &(pos, change) in changes {
             if let Some(range) = blank_range(retry, pos, change) {
-                ranges.push((range.start, range.end));
+                ranges.push((range, change));
             }
         }
-        ranges.sort_unstable();
+        ranges.sort_unstable_by_key(range_key);
         Self::from_ranges(original, &ranges)
     }
 
-    fn from_ranges(original: Node, mut remaining: &[(usize, usize)]) -> Self {
+    fn from_ranges(original: Node, mut remaining: &[(Range<usize>, Change)]) -> Self {
         let mut erased = Self::default();
         let mut stack = vec![original];
         while let Some(node) = stack.pop() {
-            while let Some((_, end)) = remaining.first()
-                && *end <= node.start_byte()
+            while let Some((range, _)) = remaining.first()
+                && range.end <= node.start_byte()
             {
                 remaining = &remaining[1..];
             }
-            let Some(&(start, end)) = remaining.first() else {
+            let Some((range, change)) = remaining.first() else {
                 break;
             };
-            if start >= node.end_byte() {
+            if range.start >= node.end_byte() {
                 continue;
             }
             if syntax::comment(node) || node.child_count() == 0 {
-                erased.record(node, start..end);
+                erased.record(node, range);
             } else {
+                erased.record_import(node, range, change);
                 let base = stack.len();
                 stack.extend(node.children(&mut node.walk()));
                 stack[base..].reverse();
@@ -70,7 +72,24 @@ impl Erased {
         erased
     }
 
-    fn record(&mut self, node: Node, range: Range<usize>) {
+    fn record_import(&mut self, node: Node, range: &Range<usize>, change: &Change) {
+        if node.kind() != "call_expression" || node.end_byte() > range.end {
+            return;
+        }
+        // Only an import type edit confirms a call the first tree read as a runtime import.
+        let source = match change {
+            Change::Fill(Fill::ImportType, _) => syntax::import_source(node),
+            Change::Fill(Fill::TaggedTemplate, _) => syntax::import_type_source(node),
+            _ => None,
+        };
+        if let Some(source) = source
+            && range.contains(&source.start_byte())
+        {
+            self.imports.push(source.byte_range());
+        }
+    }
+
+    fn record(&mut self, node: Node, range: &Range<usize>) {
         if node.start_byte() < range.start
             || node.end_byte() > range.end
             || node.byte_range().is_empty()
@@ -93,6 +112,10 @@ impl Erased {
     pub(crate) fn within(&self, root: Node) -> Cursor<'_> {
         Cursor(self.tokens.range(root.byte_range()).peekable())
     }
+}
+
+fn range_key((range, _): &(Range<usize>, Change)) -> (usize, usize) {
+    (range.start, range.end)
 }
 
 pub(crate) struct Cursor<'a>(Peekable<btree_map::Range<'a, usize, Token>>);

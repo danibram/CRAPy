@@ -431,12 +431,17 @@ fn is_export_specifier(node: Node) -> bool {
     node.kind() == "export_specifier"
 }
 
-fn import_type_source(call: Node) -> Option<Node> {
+pub(crate) fn import_type_source(call: Node) -> Option<Node> {
     // The TS and TSX grammars alias type queries to call_expression.
     // Runtime import() calls keep their original symbol.
-    if call.grammar_id() == call.kind_id()
-        || call.child_by_field_name("function")?.kind() != "import"
-    {
+    if call.grammar_id() == call.kind_id() {
+        return None;
+    }
+    import_source(call)
+}
+
+pub(crate) fn import_source(call: Node) -> Option<Node> {
+    if call.child_by_field_name("function")?.kind() != "import" {
         return None;
     }
     let args = call.child_by_field_name("arguments")?;
@@ -456,9 +461,20 @@ fn typescript_import<'a>(n: Node, code: &'a str) -> Option<&'a str> {
         "call_expression" => import_type_source(n)?,
         _ => return None,
     };
-    let literal = text(source, code);
+    module_name(text(source, code))
+}
+
+fn module_name(literal: &str) -> Option<&str> {
     let quote = literal.chars().next()?;
     literal.strip_prefix(quote)?.strip_suffix(quote)
+}
+
+fn record_erased_imports(erased: &Erased, code: &str, file: &mut FileReport) {
+    for range in &erased.imports {
+        if let Some(name) = module_name(&code[range.clone()]) {
+            file.imports.insert(name.to_owned());
+        }
+    }
 }
 
 fn metadata(n: Node, code: &str, file: &mut FileReport, erased_comments: &[Range<usize>]) {
@@ -506,8 +522,10 @@ pub fn inspect(
     root: Node,
     code: &str,
     file: &mut FileReport,
-    mut erased_comments: &[Range<usize>],
+    erased: &Erased,
 ) -> Result<(), String> {
+    record_erased_imports(erased, code, file);
+    let mut erased_comments = erased.comments.as_slice();
     let mut stack = vec![(root, 0)];
     while let Some((n, depth)) = stack.pop() {
         let line = n.start_position().row + 1;

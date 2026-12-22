@@ -15,6 +15,7 @@ fn keeps_runtime_imports_in_comparisons_and_indexed_accesses() {
     assert_eq!(file.syntax_adaptations, ["typescript_import_type"]);
     assert_eq!(file.functions[0].calls, 1);
     assert_eq!(file.functions[1].calls, 1);
+    assert_eq!(file.imports, ["x".into()].into());
 }
 
 #[test]
@@ -47,6 +48,7 @@ fn recovers_both_imports_when_the_error_follows_the_last_declarator() {
     let file = measure_source("a.ts", code).unwrap();
     assert_eq!(file.syntax_adaptations, ["typescript_import_type"]);
     assert_eq!(file.functions[0].calls, 2);
+    assert_eq!(file.imports, ["a".into(), "b".into()].into());
 }
 
 #[test]
