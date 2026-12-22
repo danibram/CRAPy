@@ -1,3 +1,7 @@
+//! Purpose: Select functions that overlap changed lines on each side of a diff.
+//! Invariants: Each side keeps its report order. Empty ranges select no functions.
+//! Verify: cargo test --locked --test compare
+
 use super::ComparisonSide;
 use crate::{FileReport, Function};
 use std::ops::RangeInclusive;
@@ -17,6 +21,7 @@ pub struct ChangedHunk {
 }
 
 #[derive(Debug)]
+#[non_exhaustive]
 pub struct TouchedFunctions<'a> {
     pub old: Vec<&'a Function>,
     pub new: Vec<&'a Function>,

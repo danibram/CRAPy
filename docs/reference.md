@@ -14,6 +14,8 @@ Minor releases can change measurements in `experimental`, the `v3` and `v3-langu
 
 Public Rust functions and types stay compatible throughout 1.x. You can read fields such as `report.verdict`, but you cannot construct `#[non_exhaustive]` results with struct literals because minor releases can add fields. Use `..Policy::default()` when building a custom `Policy`.
 
+In 1.x, a `match` on `Bound`, `ComparisonSide` or `Measurement` needs no `_` arm because each enum covers all cases.
+
 The [compatibility test](../tests/compatibility.rs) checks CLI options, exit codes and 13 JSON reports against [output from the published 0.2.1 binary](../tests/contracts/cli-0.2.1.json). It uses the [strict policy](migration.md#keep-the-earlier-crapy-limits) to reproduce the 0.2.1 limits.
 
 ## Run it
