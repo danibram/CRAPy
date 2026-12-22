@@ -50,6 +50,7 @@ pub(super) fn method_name(method: Node, code: &str) -> Option<String> {
 pub(super) struct Properties<'a> {
     keys: HashMap<usize, Option<MemberKey>>,
     patterns: HashMap<usize, Result<ObjectPattern<'a>, ()>>,
+    indexed_objects: HashSet<usize>,
     duplicates: HashSet<usize>,
 }
 
@@ -90,11 +91,8 @@ impl<'a> Properties<'a> {
         }
     }
 
-    pub(super) fn index_value(&mut self, owner: Node, code: &str) {
-        let Some(object) = owner.child_by_field_name("value") else {
-            return;
-        };
-        if object.kind() != "object" || object.named_child_count() < 2 {
+    pub(super) fn index_object(&mut self, object: Node, code: &str) {
+        if object.named_child_count() < 2 || !self.indexed_objects.insert(object.id()) {
             return;
         }
         let mut seen = HashMap::new();

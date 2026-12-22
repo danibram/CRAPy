@@ -446,6 +446,7 @@ fn collect_scope_parts(
             .child_by_field_name("key")
             .filter(|key| matches!(key.kind(), "property_identifier" | "string" | "number"))?,
         "object" if index.has_js_bindings => {
+            index.properties.index_object(ancestor, code);
             let parent = ancestor.parent()?;
             if !matches!(parent.kind(), "variable_declarator" | "pair")
                 || parent.child_by_field_name("value") != Some(ancestor)
@@ -481,12 +482,12 @@ impl AmbiguousOwners {
         let mut duplicates = HashSet::new();
         let mut hash = OwnerKey::default();
         for owner in std::mem::take(&mut nodes.owner_nodes) {
-            if nodes.has_js_bindings {
-                nodes.properties.index_value(owner, code);
-                // Each object counts its own static keys. Unsupported literals still use the full path.
-                if owner.kind() == "pair" && nodes.properties.member_key(owner, code).is_some() {
-                    continue;
-                }
+            // Each object counts its own static keys. Unsupported literals still use the full path.
+            if nodes.has_js_bindings
+                && owner.kind() == "pair"
+                && nodes.properties.member_key(owner, code).is_some()
+            {
+                continue;
             }
             hash.path.reset();
             if scope_evidence(owner, code, nodes, Scope::Owner(&mut hash)) {
@@ -723,6 +724,38 @@ mod tests {
         assert_eq!(report.functions.len(), 2);
         assert!(report.functions[0].ambiguous_owner);
         assert!(!report.functions[1].ambiguous_owner);
+    }
+
+    #[test]
+    fn duplicate_properties_do_not_depend_on_the_object_parent() {
+        for template in [
+            "module.exports = OBJECT;",
+            "export default defineConfig(OBJECT);",
+            "function make() { return OBJECT; }",
+            "const items = [OBJECT];",
+        ] {
+            let source = template.replace(
+                "OBJECT",
+                "{ slot: { run() {} }, slot: { run() {} }, other: { keep() {} }, other, safe() {} }",
+            );
+            let report = crate::measure_source("a.js", &source).unwrap();
+            let mut members = Vec::new();
+            for function in &report.functions {
+                if function.name != "make" {
+                    members.push((function.name.as_str(), function.ambiguous_owner));
+                }
+            }
+            assert_eq!(
+                members,
+                [
+                    ("run", true),
+                    ("run", true),
+                    ("keep", true),
+                    ("safe", false)
+                ],
+                "{source}"
+            );
+        }
     }
 
     #[test]
