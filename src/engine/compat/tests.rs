@@ -2,7 +2,7 @@
 //! Invariants: Only confirmed syntax adaptations may affect the measured tree.
 //! Verify: cargo test --locked --lib engine::compat
 
-use super::{LANG, parse};
+use super::{LANG, Parsed, parse};
 use crate::measure_source;
 
 #[test]
@@ -25,7 +25,7 @@ fn preserves_generic_calls_with_negative_type_arguments() {
     let file = measure_source("a.ts", code).unwrap();
     assert!(file.syntax_adaptations.is_empty());
     assert_eq!(file.functions[0].calls, 3);
-    let (ast, _) = parse("a.ts", code, LANG::Typescript).unwrap();
+    let Parsed { ast, .. } = parse("a.ts", code, LANG::Typescript).unwrap();
     assert_eq!(ast.source(), code.as_bytes());
 }
 
@@ -33,7 +33,7 @@ fn preserves_generic_calls_with_negative_type_arguments() {
 fn keeps_clean_names_and_type_arguments_during_a_comparison_retry() {
     let code = "type T = Map<unique symbol, 1>; const as = who();\n\
         function f(i, unique) { return i < unique.length - 1 && use(i < -1, T > (1)); }";
-    let (ast, labels) = parse("a.ts", code, LANG::Typescript).unwrap();
+    let Parsed { ast, labels, .. } = parse("a.ts", code, LANG::Typescript).unwrap();
     assert_eq!(labels, ["typescript_unique_name"]);
     assert_eq!(ast.source(), code.as_bytes());
     let file = measure_source("a.ts", code).unwrap();
@@ -55,7 +55,7 @@ fn keeps_runtime_comparisons_beside_an_awaited_type_query() {
         const a = await x < import('a').T > (1)\n\
         const b = await x<typeof import('b')>(1)\n\
         return { a, b }\n}";
-    let (ast, labels) = parse("a.ts", code, LANG::Typescript).unwrap();
+    let Parsed { ast, labels, .. } = parse("a.ts", code, LANG::Typescript).unwrap();
     assert_eq!(labels, ["typescript_import_type"]);
     assert_eq!(ast.source(), code.as_bytes());
     let tree = ast.as_tree_sitter().root_node();
@@ -87,14 +87,14 @@ fn restores_bindings_and_leaves_assertions_and_membership_tests_intact() {
     );
     assert_eq!(file.functions[0].name, "as");
     assert_eq!(file.functions[1].calls, 2);
-    let (ast, _) = parse("a.tsx", code, LANG::Tsx).unwrap();
+    let Parsed { ast, .. } = parse("a.tsx", code, LANG::Tsx).unwrap();
     assert_eq!(ast.source(), code.as_bytes());
 }
 
 #[test]
 fn restores_null_bytes_in_text() {
     let code = "/* a\0b */ function f(x) { return /[\0]/.test(`${x}\0`); }";
-    let (ast, labels) = parse("a.js", code, LANG::Javascript).unwrap();
+    let Parsed { ast, labels, .. } = parse("a.js", code, LANG::Javascript).unwrap();
     assert_eq!(labels, ["null_in_text"]);
     assert_eq!(ast.source(), code.as_bytes());
 }
@@ -133,7 +133,7 @@ fn recovers_consecutive_comparisons_in_one_array() {
 fn restores_go_calls_and_keeps_allocations_of_types() {
     let code = "package p\r\nfunc (a *A) pick[T any](x T) {\r\n\
         _ = new([]int)\r\n_ = new(f(1))\r\n}";
-    let (ast, labels) = parse("a.go", code, LANG::Go).unwrap();
+    let Parsed { ast, labels, .. } = parse("a.go", code, LANG::Go).unwrap();
     assert!(labels.contains(&"go_method_type_parameters"));
     assert!(labels.contains(&"go_new_expression"));
     assert_eq!(ast.source(), code.as_bytes());
@@ -152,7 +152,7 @@ fn keeps_rust_comparisons_and_restores_each_attribute() {
     let code = "fn f(#[first] #[second] x: i32) {\n\
         let S { #[cfg(test)] b, .. } = c;\n\
         if x < -1 { C::<i8, -2>::n(); }\n}";
-    let (ast, labels) = parse("a.rs", code, LANG::Rust).unwrap();
+    let Parsed { ast, labels, .. } = parse("a.rs", code, LANG::Rust).unwrap();
     assert!(labels.contains(&"rust_parameter_attributes"));
     assert!(labels.contains(&"rust_pattern_attributes"));
     assert!(labels.contains(&"rust_negative_const_argument"));
@@ -168,7 +168,7 @@ fn keeps_rust_comparisons_and_restores_each_attribute() {
 #[test]
 fn distinguishes_type_namespace_exports_from_star_exports() {
     let code = "export type * from 'a'; export type * as B from 'b';";
-    let (ast, labels) = parse("a.ts", code, LANG::Typescript).unwrap();
+    let Parsed { ast, labels, .. } = parse("a.ts", code, LANG::Typescript).unwrap();
     assert!(labels.contains(&"typescript_type_export"));
     assert!(labels.contains(&"typescript_type_namespace_export"));
     assert_eq!(ast.source(), code.as_bytes());

@@ -4,6 +4,7 @@
 
 mod attributes;
 mod comparison;
+mod erased;
 mod go;
 mod jsx;
 mod names;
@@ -13,10 +14,10 @@ mod using_name;
 mod variance;
 
 use big_code_analysis::{Ast, LANG, Source, tree_sitter::Node};
+pub(crate) use erased::Erased;
 
 #[derive(Clone, Copy)]
 enum Change {
-    TsxAny,
     Variance { spaces: &'static str, name: usize },
     Name(names::Name),
     Signature,
@@ -32,7 +33,6 @@ impl Change {
 
     fn label(self) -> &'static str {
         match self {
-            Self::TsxAny => "tsx_angle_assertion",
             Self::Variance { .. } => "typescript_variance",
             Self::Name(name) => name.label(),
             Self::Signature => "typescript_call_signatures",
@@ -44,7 +44,6 @@ impl Change {
 
     fn replacement(&self) -> &str {
         match self {
-            Self::TsxAny => "!    ",
             Self::Variance { spaces, .. } => spaces,
             Self::Name(name) => name.replacement(),
             Self::Signature => ";",
@@ -74,7 +73,6 @@ impl Change {
             return false;
         };
         match self {
-            Self::TsxAny => valid_tsx_assertion(n, pos),
             Self::Variance { name, .. } => variance::valid(n, pos, name),
             Self::Name(name) => name.valid(n, pos),
             Self::Fill(kind, len) => kind.valid(root, n, pos, len),
@@ -210,30 +208,6 @@ fn valid_macro_token(n: Node) -> bool {
     n.kind() == "@" && in_macro(n)
 }
 
-// TSX parses <any> as an opening tag. Retry only unmatched tags inside a parse error.
-// A unary operator keeps the operand and all original byte offsets in the retry.
-fn tsx_assertions(root: Node, code: &str, changes: &mut Vec<(usize, Change)>) {
-    for (pos, _) in code.match_indices("<any>") {
-        let Some(tag) = root.descendant_for_byte_range(pos, pos + 5) else {
-            continue;
-        };
-        if tag.kind() == "jsx_opening_element" && tag.parent().as_ref().is_some_and(Node::is_error)
-        {
-            changes.push((pos, Change::TsxAny));
-        }
-    }
-}
-
-fn valid_tsx_assertion(n: Node, pos: usize) -> bool {
-    // After the first unmatched tag, JSX recovery can read literal text as more tags.
-    if crate::syntax::comment(n) || n.kind() == "string_fragment" {
-        return true;
-    }
-    n.kind() == "unary_expression"
-        && n.start_byte() == pos
-        && n.child_by_field_name("operator").as_ref().map(Node::kind) == Some("!")
-}
-
 fn valid_type_export(n: Node, kind: &str) -> bool {
     n.kind() == "export_statement"
         && n.child_by_field_name("source").is_some()
@@ -270,7 +244,7 @@ fn signatures(root: Node, code: &str, changes: &mut Vec<(usize, Change)>) {
     }
 }
 
-fn typescript_recovery(root: Node, code: &str, lang: LANG, changes: &mut Vec<(usize, Change)>) {
+fn typescript_recovery(root: Node, code: &str, changes: &mut Vec<(usize, Change)>) {
     names::as_bindings(root, code, changes);
     names::unique_comparisons(root, code, changes);
     comparison::collect(root, code, changes);
@@ -278,9 +252,6 @@ fn typescript_recovery(root: Node, code: &str, lang: LANG, changes: &mut Vec<(us
     signatures(root, code, changes);
     using_name::collect(root, code, changes);
     names::in_properties(root, code, changes);
-    if lang == LANG::Tsx {
-        tsx_assertions(root, code, changes);
-    }
 }
 
 fn rejected(n: Node) -> bool {
@@ -342,7 +313,7 @@ fn edits(root: Node, code: &str, lang: LANG) -> Vec<(usize, Change)> {
         pending.extend(n.children(&mut n.walk()).filter(|c| c.has_error()));
     }
     if unresolved_typescript_error {
-        typescript_recovery(root, code, lang, &mut changes);
+        typescript_recovery(root, code, &mut changes);
     }
     changes
 }
@@ -411,28 +382,45 @@ fn script_edits(root: Node, code: &str, lang: LANG, changes: &mut Vec<(usize, Ch
     }
 }
 
-pub(super) fn parse(
-    name: &str,
-    code: &str,
-    lang: LANG,
-) -> Result<(Ast, Vec<&'static str>), String> {
+pub(super) struct Parsed {
+    pub ast: Ast,
+    pub labels: Vec<&'static str>,
+    pub erased: Erased,
+}
+
+impl Parsed {
+    fn original(ast: Ast) -> Self {
+        Self {
+            ast,
+            labels: Vec::new(),
+            erased: Erased::default(),
+        }
+    }
+}
+
+pub(super) fn parse(name: &str, code: &str, lang: LANG) -> Result<Parsed, String> {
     let parse =
         |text: &str| Ast::parse(Source::new(lang, text.as_bytes()).with_name(Some(name.into())));
     let original = parse(code).map_err(|e| e.to_string())?;
     let root = original.as_tree_sitter().root_node();
     let changes = collect(root, code, lang);
     if changes.is_empty() {
-        return Ok((original, Vec::new()));
+        return Ok(Parsed::original(original));
     }
     let (adjusted, labels) = apply(code, &changes);
     if let Ok(retry) = parse(&adjusted) {
         let tree = retry.as_tree_sitter().root_node();
         if !tree.has_error() && changes.iter().all(|&(pos, change)| change.valid(tree, pos)) {
             let ast = using_name::restore(retry, code, &changes)?;
-            return Ok((ast, labels));
+            let erased = Erased::collect(root, ast.as_tree_sitter().root_node(), &changes);
+            return Ok(Parsed {
+                ast,
+                labels,
+                erased,
+            });
         }
     }
-    Ok((original, Vec::new()))
+    Ok(Parsed::original(original))
 }
 
 #[cfg(test)]

@@ -8,6 +8,7 @@ use crate::{FileReport, Function, Policy, ScopeEvidence, ScopePart, hints, synta
 use big_code_analysis::tree_sitter::{Node, Point};
 use big_code_analysis::{Ast, FuncSpace, LANG, Metric, MetricsOptions, SpaceKind, get_from_ext};
 use big_code_analysis_ast::{self as tags, Checker, Getter, Search};
+pub(crate) use compat::Erased;
 use std::collections::{BTreeSet, HashMap, HashSet, VecDeque};
 use std::path::Path;
 
@@ -47,6 +48,7 @@ pub(crate) struct Index<'a> {
     sibling_owners: HashMap<usize, Vec<SiblingOwner>>,
     pub boundaries: HashSet<usize>,
     pub calls: HashSet<usize>,
+    pub(crate) erased: Erased,
 }
 
 fn declaration_owner(node: Node, code: &[u8], lang: LANG) -> Option<Option<ScopePart>> {
@@ -175,7 +177,7 @@ fn index<'a, C: Checker + Getter>(ast: &'a Ast) -> Index<'a> {
     nodes
 }
 
-fn classify(ast: &Ast) -> Index<'_> {
+fn classify(ast: &Ast, erased: Erased) -> Index<'_> {
     macro_rules! dispatch {
         ($($lang:ident => $tag:ident),+ $(,)?) => {
             match ast.language() {
@@ -183,7 +185,7 @@ fn classify(ast: &Ast) -> Index<'_> {
             }
         };
     }
-    dispatch! {
+    let mut nodes = dispatch! {
         Javascript => JavascriptCode, Mozjs => MozjsCode, Java => JavaCode, Go => GoCode,
         Kotlin => KotlinCode, Lua => LuaCode, Rust => RustCode, Tcl => TclCode, Irules => IrulesCode,
         C => CCode, Cpp => CppCode, Mozcpp => MozcppCode, Objc => ObjcCode,
@@ -191,7 +193,9 @@ fn classify(ast: &Ast) -> Index<'_> {
         Tsx => TsxCode, Typescript => TypescriptCode, Bash => BashCode,
         Ccomment => CcommentCode, Preproc => PreprocCode, Perl => PerlCode,
         Php => PhpCode, Ruby => RubyCode, Groovy => GroovyCode,
-    }
+    };
+    nodes.erased = erased;
+    nodes
 }
 
 fn finite(v: f64) -> Option<f64> {
@@ -272,7 +276,7 @@ fn scope_evidence(node: Node, code: &str, index: &Index<'_>) -> ScopeEvidence {
             {
                 parts.push(ScopePart::Container(
                     ancestor.kind(),
-                    syntax::fingerprint(target, code),
+                    syntax::fingerprint_tree(target, code, None, &index.erased),
                 ));
             }
         }
@@ -416,11 +420,11 @@ pub(crate) fn measure_edit(
     code: &str,
 ) -> Option<hints::Measures> {
     let lang = language(Path::new(&hint.file))?;
-    let (ast, _) = compat::parse(&hint.file, code, lang).ok()?;
+    let compat::Parsed { ast, erased, .. } = compat::parse(&hint.file, code, lang).ok()?;
     if ast.as_tree_sitter().root_node().has_error() {
         return None;
     }
-    let nodes = classify(&ast);
+    let nodes = classify(&ast, erased);
     let raw = ast
         .metrics(MetricsOptions::default().with_only(&[Metric::Cognitive]))
         .ok()?;
@@ -479,7 +483,11 @@ pub(crate) struct ScannedFile {
 pub(crate) fn scan(source: &Source, code: &str) -> Result<ScannedFile, String> {
     let name = source.path;
     let lang = language(Path::new(name)).ok_or("Unsupported extension")?;
-    let (ast, syntax_adaptations) = compat::parse(name, code, lang)?;
+    let compat::Parsed {
+        ast,
+        labels: syntax_adaptations,
+        erased,
+    } = compat::parse(name, code, lang)?;
     let mut file = FileReport {
         path: name.to_string(),
         language: lang.name().into(),
@@ -496,11 +504,16 @@ pub(crate) fn scan(source: &Source, code: &str) -> Result<ScannedFile, String> {
         bca: None,
         objective_estimates: vec![],
     };
-    syntax::inspect(ast.as_tree_sitter().root_node(), code, &mut file)?;
+    syntax::inspect(
+        ast.as_tree_sitter().root_node(),
+        code,
+        &mut file,
+        &erased.comments,
+    )?;
     let raw = ast
         .metrics(MetricsOptions::default())
         .map_err(|e| e.to_string())?;
-    let mut nodes = classify(&ast);
+    let mut nodes = classify(&ast, erased);
     flatten(&raw, &mut nodes, code, &mut file.functions, &file.language)?;
     if nodes.functions.len() != file.functions.len() {
         return Err("Missing engine metrics for recognized functions".into());

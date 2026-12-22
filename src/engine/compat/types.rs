@@ -279,14 +279,14 @@ fn is_abstract(node: Node) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::super::{LANG, parse};
+    use super::super::{LANG, Parsed, parse};
     use super::template_at;
     use crate::measure_source;
 
     #[test]
     fn keeps_comparisons_beside_an_array_tag_with_member_access() {
         let code = "const check = a < b[0] > `x`; const rows = sql<Row[]>`y`.rows;";
-        let (ast, labels) = parse("a.ts", code, LANG::Typescript).unwrap();
+        let Parsed { ast, labels, .. } = parse("a.ts", code, LANG::Typescript).unwrap();
         assert_eq!(labels, ["typescript_tagged_template"]);
         assert_eq!(ast.source(), code.as_bytes());
         let root = ast.as_tree_sitter().root_node();

@@ -76,7 +76,7 @@ pub(super) fn valid(n: Node, pos: usize) -> bool {
 }
 
 fn needs_original_text(edit: &(usize, Change)) -> bool {
-    matches!(edit.1, Change::Name(_) | Change::TsxAny | Change::Fill(..))
+    matches!(edit.1, Change::Name(_) | Change::Fill(..))
 }
 
 pub(super) fn restore(ast: Ast, code: &str, changes: &[(usize, Change)]) -> Result<Ast, String> {
@@ -97,7 +97,7 @@ pub(super) fn restore(ast: Ast, code: &str, changes: &[(usize, Change)]) -> Resu
 
 #[cfg(test)]
 mod tests {
-    use super::super::{apply, edits, parse};
+    use super::super::{Parsed, apply, edits, parse};
     use crate::measure_source;
     use big_code_analysis::{Ast, LANG, Source};
 
@@ -118,7 +118,11 @@ mod tests {
             adjusted,
             code.replace("using:", "_0002:").replace("using;", "_0002;")
         );
-        let (accepted, labels) = parse("a.ts", code, lang).unwrap();
+        let Parsed {
+            ast: accepted,
+            labels,
+            ..
+        } = parse("a.ts", code, lang).unwrap();
         assert_eq!(labels, ["typescript_using_name"]);
         assert_eq!(accepted.source(), code.as_bytes());
     }
@@ -141,7 +145,7 @@ mod tests {
     fn combines_with_variance_and_keeps_template_text() {
         let code = "interface A<out T> { using?: T }\n\
             function f(using: A<string>) { return `using ${using.using} using ${using}`; }";
-        let (ast, labels) = parse("a.tsx", code, LANG::Tsx).unwrap();
+        let Parsed { ast, labels, .. } = parse("a.tsx", code, LANG::Tsx).unwrap();
         assert_eq!(labels, ["typescript_variance", "typescript_using_name"]);
         assert_eq!(ast.source(), code.as_bytes());
     }
