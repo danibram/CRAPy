@@ -51,13 +51,14 @@ class Order(Repository):
         self.commit()
         self.write("a.js", padding + block.replace("return 1", "return 2") * 2)
         code, change = self.report(".", "--diff", "--ratchet", "--functions")
-        self.assertEqual((code, change["verdict"]), (2, "unverified"))
+        self.assertEqual((code, change["verdict"]), (0, "continue"))
         self.assertEqual(change["candidate"]["errors"], [])
         functions = change["candidate"]["files"][0]["functions"]
         self.assertEqual([f["name"] for f in functions], names * 2)
-        self.assertEqual(change["errors"], change["comparison"]["errors"])
+        self.assertEqual(change["errors"], [])
+        unmatched = change["comparison"]["unmatched"]
         actual = []
-        for message in change["errors"]:
+        for message in unmatched:
             match = re.match(r"a\.js:(\d+) The function (\w+) in the (base|candidate) has 2 possible matches", message)
             self.assertIsNotNone(match, message)
             line, name, side = match.groups()
@@ -66,7 +67,7 @@ class Order(Repository):
         base = [("base", f["line"] - shift, f["name"]) for f in functions]
         candidate = [("candidate", f["line"], f["name"]) for f in functions]
         self.assertEqual(actual, base + candidate)
-        return change["errors"]
+        return unmatched
 
     def test_enclosing_function_precedes_its_child(self):
         block = "function outer() { function inner() { return 1; }\n return inner();\n}\n"
@@ -86,9 +87,9 @@ class Order(Repository):
 
     def test_distinct_lines_keep_candidate_locations_in_order(self):
         block = "function outer() {\n function inner() { return 1; }\n return inner();\n}\n"
-        errors = self.compare(block, ["outer", "inner"])
-        self.assertIn("a.js:1, a.js:5", errors[0])
-        self.assertIn("a.js:2, a.js:6", errors[1])
+        places = self.compare(block, ["outer", "inner"])
+        self.assertIn("a.js:1, a.js:5", places[0])
+        self.assertIn("a.js:2, a.js:6", places[1])
 
     def test_unique_nested_functions_still_match(self):
         block = "function outer() { function inner() { return 1; }\n return inner();\n}\n"

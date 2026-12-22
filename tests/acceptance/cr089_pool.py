@@ -1,5 +1,5 @@
 # Purpose: Check that only functions the change touches can explain an added, edited or removed function.
-# Invariants: Standard library, Git and the built CLI only. Real ties stay unverified.
+# Invariants: Standard library, Git and the built CLI only. Every repository is temporary.
 # Verify: cargo build --locked --bins && python3 -I tests/acceptance/cr089_pool.py -v
 """Compare small changes in a repository full of untouched functions that look alike."""
 
@@ -48,6 +48,7 @@ class Pool(unittest.TestCase):
             run = subprocess.run([CRAPY, ".", "--diff", "--ratchet", "--json"], cwd=root, capture_output=True, text=True)
         report = json.loads(run.stdout)
         worse = {(row["path"], row["line"]) for row in report["comparison"]["changes"] if row["worsened"]}
+        self.unmatched = report["comparison"]["unmatched"]
         return run.returncode, report["verdict"], report["errors"], sorted(worse)
 
     def test_a_removed_callback_is_removed(self):
@@ -79,11 +80,10 @@ class Pool(unittest.TestCase):
         self.assertEqual(self.compare({"a.ts": old}, {"a.ts": 'on("new", () => 9);\n' + old}), (0, "continue", [], []))
 
     def places(self, before, after):
-        """Return the places listed as possible matches for each function that stays unverified."""
-        code, verdict, errors, _ = self.compare(before, after)
-        self.assertEqual((code, verdict), (2, "unverified"), errors)
+        """Check that the change is new debt and return the possible matches of each function."""
+        self.assertEqual(self.compare(before, after)[:3], (1, "review", []))
         found = {}
-        for error in errors:
+        for error in self.unmatched:
             match = re.match(r"(\S+:\d+) The .* in the (base|candidate) has (\d+) possible match(?:es)? in the \w+(?: at|, including) (.*)\.$", error)
             self.assertTrue(match, error)
             places = match[4].split(", ")
@@ -99,7 +99,7 @@ class Pool(unittest.TestCase):
         after = {"a.ts": "start();\nstop();\n", "b.ts": f"begin();\non('load', {DEEP});\n"}
         self.assertEqual(self.places({"a.ts": EDITED, "b.ts": "begin();\n"}, after).get(("candidate", "b.ts:2")), ["a.ts:2"])
 
-    def test_two_edited_callbacks_stay_tied(self):
+    def test_two_edited_callbacks_list_each_other(self):
         before = 'on("a", (x) => x * 2);\non("b", (x) => x * 3);\n'
         after = f"on('a', {DEEP});\non('b', {DEEP.replace('return 1', 'return 7')});\n"
         found = self.places({"a.ts": before}, {"a.ts": after})

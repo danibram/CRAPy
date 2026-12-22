@@ -60,16 +60,25 @@ With `--json`, the result includes `mode`, `verdict`, `errors`, the full `candid
 
 For JavaScript and TypeScript objects and classes, CRAPy compares `slot() {}`, `'slot'() {}` and `['slot']() {}` under the same name, `slot`. A dynamic key such as `[slot]` keeps its source spelling.
 
-CRAPy reports both `get slot()` and `set slot(v)` as `slot`. It first pairs methods that share a key and the same `static`, `get` or `set` modifiers. If one method with that key remains on each side, CRAPy pairs them too. Adding `static` to a lone method keeps its existing debt. Functions inside a method follow that match. If several pairings remain possible, CRAPy reports the comparison as `unverified`.
+CRAPy reports both `get slot()` and `set slot(v)` as `slot`. It first pairs methods that share a key and the same `static`, `get` or `set` modifiers. If one method with that key remains on each side, CRAPy pairs them too. Adding `static` to a lone method keeps its existing debt. Functions inside a method follow that match.
 
 In `{ slot: { run() {} }, slot }`, the shorthand `slot` defines a second property with the same name, so CRAPy reports edits to `run` as ambiguous. CRAPy skips the prototype setter `__proto__: value` even when you quote the key. It counts `['__proto__']: value`, shorthand `__proto__` and the method `__proto__() {}` as properties.
 
 With `--diff`, CRAPy pairs untouched functions across file renames and line shifts before listing possible matches. If you add a copy of an existing callback, CRAPy checks the copy for new violations and leaves the original out of the list.
 
-If CRAPy cannot pair a function with confidence, it reports the file, first line, name and side. The message gives the total number of possible matches on the other side and lists up to three locations in source order. Text output, both JSON error lists and the MCP `compare_changes` tool use the same message.
+When CRAPy cannot pair a touched function with confidence, it checks the candidate as if it were new. If the function meets every applicable limit, no possible match can turn it into a regression. CRAPy lists these candidates and all uncertain base functions in `comparison.unmatched`, even when a base function exceeds a limit. They leave the verdict unchanged.
+
+If the candidate violates a limit as a new function, CRAPy checks whether the violation worsens against every possible base. For example, with a nesting limit of 4 and possible bases at depths 3 and 5, depth 6 triggers `review`. Depth 5 leaves the verdict `unverified` because the deeper base could explain it.
+
+One violation that worsens against every possible base is enough for `review`. CRAPy lists the candidate in `comparison.unmatched` and adds a row to `comparison.changes` for each such violation. The row gives the candidate's measurement and limit with `status: "unmatched"`, `before: null` and `worsened: true`.
+
+An over-limit candidate stays `unverified` if every violation has a possible explanation or if CRAPy has more than 20 possible matches to check. A missing required measurement also blocks the comparison. CRAPy lists the unresolved candidate in both `errors` and `comparison.errors`. These errors and scan errors on either side take precedence over `review`. The report still includes confirmed regressions in other functions.
+
+The CLI with `--json` and the MCP `compare_changes` tool always include `unmatched` in the comparison. The list starts with base functions, then candidate functions, in source order on each side. Each message gives the function's location, name, side, total possible matches and up to three locations on the other side. Text output shows one count when the list has entries and prints each blocking error separately.
 
 ```text
-Unverified  a.js:1 The unnamed function in the base has 2 possible matches in the candidate at a.js:1, a.js:2.
+Unmatched  2 functions  See --json for details.
+Unverified  a.js:1 The unnamed function in the candidate has 2 possible matches in the base at a.js:1, a.js:2.
 ```
 
 Use `--functions` or `--explain` to print the candidate's function details after the comparison header. With `--context`, the candidate includes the same duplicate groups and module analysis as a scan of the working directory. Closing the output pipe early keeps the verdict's exit code.
@@ -278,7 +287,7 @@ Follow a hint only if you can give the helper a meaningful name. CRAPy infers in
 
 ## Call CRAPy from Rust
 
-Use `Display` to print a `ComparisonError` from `compare_changes`. In `ComparisonError::Ambiguous`, `total` counts all distinct possible matches. The `candidates` vector holds the first 20 in source order, or all of them when `total` is 20 or less. Use `match_functions` if you need every location.
+Use `Display` to print a `ComparisonError` from `compare_changes`. Read `ChangeReport.errors` for blocking errors and `ChangeReport.unmatched` for nonblocking instances of `ComparisonError::Ambiguous`. In both lists, `total` counts all distinct possible matches. The `candidates` vector holds the first 20 in source order, or all of them when `total` is 20 or less. Use `match_functions` if you need every location.
 
 For a function in `report.files[i].functions`, `report.findings_for(function)` and `report.warnings_for(function)` return `Vec<&Finding>` in the current order of each vector. `report.hint_for(function)` returns `Option<&Hint>`. You can sort, filter or clear the rows. A function from a separate scan of the same source gets empty vectors and no hint.
 

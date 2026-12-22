@@ -237,10 +237,7 @@ fn cr004_ambiguity_only_affects_touched_functions() {
         "cost.ts",
         &base_source.replacen("return x;", "return -x;", 1),
     );
-    for (candidate, range, verdict) in [
-        (&debt_edit, (1, 1), "continue"),
-        (&overload_edit, (2, 1), "unverified"),
-    ] {
+    for (candidate, range, count) in [(&debt_edit, (1, 1), 0), (&overload_edit, (2, 1), 2)] {
         let report = compare(
             &base,
             candidate,
@@ -250,19 +247,18 @@ fn cr004_ambiguity_only_affects_touched_functions() {
                 hunks: &[hunk(range, range)],
             }],
         );
-        assert_eq!(report.verdict, verdict);
-        if range.0 == 2 {
-            assert_eq!(report.errors.len(), 2);
-            for error in &report.errors {
-                let ComparisonError::Ambiguous {
-                    candidates, total, ..
-                } = error
-                else {
-                    panic!("{error}");
-                };
-                assert_eq!(*total, 1);
-                assert!(matches!(candidates.as_slice(), [peer] if peer.function.line == 2));
-            }
+        assert_eq!(report.verdict, "continue");
+        assert!(report.errors.is_empty());
+        assert_eq!(report.unmatched.len(), count);
+        for message in &report.unmatched {
+            let ComparisonError::Ambiguous {
+                candidates, total, ..
+            } = message
+            else {
+                panic!("{message}");
+            };
+            assert_eq!(*total, 1);
+            assert!(matches!(candidates.as_slice(), [peer] if peer.function.line == 2));
         }
     }
 }
@@ -767,9 +763,10 @@ fn cr089_a_gap_inside_a_callback_keeps_its_other_side_available() {
             candidate,
             &[first_line_edit(&[hunk((2, counts.0), (2, counts.1))])],
         );
-        assert_eq!(report.verdict, "unverified");
+        assert_eq!(report.verdict, "continue");
+        assert!(report.errors.is_empty());
         assert!(matches!(
-            report.errors.as_slice(),
+            report.unmatched.as_slice(),
             [ComparisonError::Ambiguous { side: actual, function, candidates, total: 1 }]
                 if *actual == side && function.function.line == 1
                     && matches!(candidates.as_slice(), [peer] if peer.function.line == 1)
@@ -968,13 +965,9 @@ fn cr004_ambiguity_retains_confirmed_regression() {
             hunks: &[hunk((1, 2), (1, 2))],
         }],
     );
-    assert_eq!(report.verdict, "unverified");
-    assert!(
-        report
-            .errors
-            .iter()
-            .any(|error| matches!(error, ComparisonError::Ambiguous { .. }))
-    );
+    assert_eq!(report.verdict, "review");
+    assert!(report.errors.is_empty());
+    assert_eq!(report.unmatched.len(), 2);
     assert!(report.changes.iter().any(|row| {
         row.status == ChangeStatus::Matched
             && row.metric == "parameters"
@@ -1426,33 +1419,65 @@ fn cr004_b26_move_requires_intact_declaration_to_resolve_competition() {
                 continue;
             }
 
-            assert_eq!(
-                report.verdict, "unverified",
-                "{name}({parameters}), reverse={reverse}"
-            );
-            assert!(report.changes.is_empty());
-            assert_eq!(report.errors.len(), 3);
-            let (a_side, b_side) = if reverse {
-                (ComparisonSide::Candidate, ComparisonSide::Base)
-            } else {
-                (ComparisonSide::Base, ComparisonSide::Candidate)
-            };
-            for (line, origin) in [(1, name), (2, "cost")] {
-                assert!(report.errors.iter().any(|error| matches!(error,
-                    ComparisonError::Ambiguous { side, function, candidates, .. }
-                        if *side == a_side && function.path == "a.ts"
-                            && function.function.line == line && function.function.name == origin
-                            && matches!(candidates.as_slice(), [peer] if peer.path == "b.ts")
-                )));
-            }
-            assert!(report.errors.iter().any(|error| matches!(error,
-                ComparisonError::Ambiguous { side, function, candidates, .. }
-                    if *side == b_side && function.path == "b.ts"
-                        && candidates.iter().map(|peer| (peer.path, peer.function.line))
-                            .eq([("a.ts", 1), ("a.ts", 2)])
-            )));
+            assert_competing_moves(&report, reverse, name, parameters);
         }
     }
+}
+
+fn assert_parameter_growth(report: &ChangeReport<'_>, name: &str) {
+    assert_eq!(report.verdict, "review");
+    assert!(report.errors.is_empty());
+    assert_eq!(report.unmatched.len(), 3);
+    let [row] = report.changes.as_slice() else {
+        panic!("Expected one parameter violation");
+    };
+    assert_eq!(row.location.function.name, name);
+    assert_eq!(row.location.path, "a.ts");
+    assert_eq!(row.line, 1);
+    assert_eq!(row.status, ChangeStatus::Unmatched);
+    assert!(row.base_location.is_none());
+    assert_eq!(row.metric, "parameters");
+    assert_eq!(row.before, None);
+    assert_eq!(row.after, Some(Measurement::Count(7)));
+    assert_eq!(row.limit, Measurement::Count(5));
+    assert!(row.worsened);
+}
+
+fn assert_competing_moves(report: &ChangeReport<'_>, reverse: bool, name: &str, parameters: &str) {
+    use ComparisonSide::{Base, Candidate};
+
+    let over_limit = if reverse && parameters == "a,b,c,d,e,f,g" {
+        assert_parameter_growth(report, name);
+        &report.unmatched
+    } else {
+        assert_eq!(
+            report.verdict, "unverified",
+            "{name}({parameters}), reverse={reverse}"
+        );
+        assert!(report.changes.is_empty());
+        assert_eq!(report.errors.len(), 1);
+        assert_eq!(report.unmatched.len(), 2);
+        &report.errors
+    };
+    let (a_side, b_side, first_a, first_b) = if reverse {
+        (Candidate, Base, over_limit, &report.unmatched)
+    } else {
+        (Base, Candidate, &report.unmatched, over_limit)
+    };
+    for (line, origin, messages) in [(1, name, first_a), (2, "cost", &report.unmatched)] {
+        assert!(messages.iter().any(|message| matches!(message,
+            ComparisonError::Ambiguous { side, function, candidates, .. }
+                if (*side, function.path, function.function.line, function.function.name.as_str())
+                    == (a_side, "a.ts", line, origin)
+                    && matches!(candidates.as_slice(), [peer] if peer.path == "b.ts")
+        )));
+    }
+    assert!(first_b.iter().any(|message| matches!(message,
+        ComparisonError::Ambiguous { side, function, candidates, .. }
+            if (*side, function.path) == (b_side, "b.ts")
+                && candidates.iter().map(|peer| (peer.path, peer.function.line))
+                    .eq([("a.ts", 1), ("a.ts", 2)])
+    )));
 }
 
 #[test]
@@ -1543,7 +1568,7 @@ fn cr004_b26_intact_inner_move_requires_same_external_owner() {
                     (a_side, "a.ts", 2, &[("b.ts", 1)][..]),
                     (b_side, "b.ts", 1, &[("a.ts", 1), ("a.ts", 2)][..]),
                 ] {
-                    assert!(report.errors.iter().any(|error| matches!(error,
+                    assert!(report.errors.iter().chain(&report.unmatched).any(|message| matches!(message,
                         ComparisonError::Ambiguous { side: actual, function, candidates, .. }
                             if *actual == side && function.path == path
                                 && function.function.line == line && function.function.name == "inner"
@@ -1650,23 +1675,16 @@ fn check_multiline_owner_edits(wrapper: &str) {
         let renamed = review_scan("cost.ts", &renamed);
         let report = compare(&base, &renamed, &[edit]);
         assert_eq!(report.verdict, "unverified", "{wrapper}, {declaration}");
-        assert_eq!(report.errors.len(), 4, "{declaration}");
+        assert_eq!(report.errors.len(), 2, "{declaration}");
+        assert_eq!(report.unmatched.len(), 2, "{declaration}");
         assert!(report.changes.is_empty(), "{declaration}");
-        for side in [ComparisonSide::Base, ComparisonSide::Candidate] {
-            for line in [2 + offset, 4 + offset] {
-                assert!(
-                    report.errors.iter().any(|error| matches!(error,
-                        ComparisonError::Ambiguous { side: actual, function, candidates, .. }
-                            if *actual == side && function.path == "cost.ts"
-                                && function.function.line == line
-                                && candidates.iter().map(|peer| (peer.path, peer.function.line))
-                                    .eq([("cost.ts", 2 + offset), ("cost.ts", 4 + offset)])
-                    )),
-                    "{declaration}, {side:?}, line {line}: {:?}",
-                    report.errors
-                );
-            }
-        }
+        assert_owner_ambiguities(
+            &report,
+            "cost.ts",
+            [2 + offset, 4 + offset],
+            None,
+            declaration,
+        );
     }
 }
 
@@ -1759,8 +1777,9 @@ fn cr004_b27_unresolved_binding_target_edits_preserve_ambiguity() {
             ] {
                 let report = compare(&base, candidate, &[edits]);
                 if spacing_only && prefix.starts_with("function outer") {
+                    assert!(report.errors.is_empty());
                     assert!(
-                        report.errors.iter().all(|error| matches!(error,
+                        report.unmatched.iter().all(|message| matches!(message,
                             ComparisonError::Ambiguous { function, .. }
                                 if function.function.name == "outer"
                         )),
@@ -1790,26 +1809,66 @@ fn cr004_b27_unresolved_binding_target_edits_preserve_ambiguity() {
             };
             assert_eq!(report.verdict, "unverified", "{context}");
             if !prefix.starts_with("function outer") {
-                assert_eq!(report.errors.len(), 4, "{context}");
+                assert_eq!(report.errors.len(), 2, "{context}");
+                assert_eq!(report.unmatched.len(), 2, "{context}");
             }
             assert!(report.changes.is_empty(), "{context}");
-            for side in [ComparisonSide::Base, ComparisonSide::Candidate] {
-                for line in [3, 6] {
-                    assert!(
-                        report.errors.iter().any(|error| matches!(error,
-                            ComparisonError::Ambiguous { side: actual, function, candidates, .. }
-                                if *actual == side && function.path == path
-                                    && function.function.name == function_name
-                                    && function.function.line == line
-                                    && candidates.iter().all(|peer| peer.function.name == function_name)
-                                    && candidates.iter().map(|peer| (peer.path, peer.function.line))
-                                        .eq([(path.as_str(), 3), (path.as_str(), 6)])
-                        )),
-                        "{context}, {side:?}, line {line}: {:?}",
-                        report.errors
-                    );
-                }
-            }
+            assert_owner_ambiguities(&report, &path, [3, 6], Some(function_name), &context);
+        }
+    }
+}
+
+fn assert_owner_ambiguities(
+    report: &ChangeReport<'_>,
+    path: &str,
+    lines: [usize; 2],
+    name: Option<&str>,
+    context: &str,
+) {
+    for (side, messages) in [
+        (ComparisonSide::Base, &report.unmatched),
+        (ComparisonSide::Candidate, &report.errors),
+    ] {
+        for line in lines {
+            assert!(
+                messages.iter().any(|message| matches!(message,
+                    ComparisonError::Ambiguous { side: actual, function, candidates, .. }
+                        if *actual == side && function.path == path && function.function.line == line
+                            && name.is_none_or(|n| function.function.name == n
+                                && candidates.iter().all(|peer| peer.function.name == n))
+                            && candidates.iter().map(|peer| (peer.path, peer.function.line))
+                                .eq(lines.map(|line| (path, line)))
+                )),
+                "{context}, {side:?}, line {line}: {messages:?}"
+            );
+        }
+    }
+}
+
+fn assert_binding_comparison(
+    report: &ChangeReport<'_>,
+    verdict: &str,
+    path: &str,
+    line: usize,
+    context: &str,
+) {
+    assert_eq!(report.verdict, verdict, "{context}: {:?}", report.errors);
+    assert!(report.changes.is_empty(), "{context}");
+    for (side, messages) in [
+        (ComparisonSide::Base, &report.unmatched),
+        (ComparisonSide::Candidate, &report.errors),
+    ] {
+        if verdict == "continue" {
+            assert!(messages.is_empty(), "{context}: {messages:?}");
+        } else {
+            assert!(
+                matches!(
+                    messages.as_slice(),
+                    [ComparisonError::Ambiguous { side: actual, function, .. }]
+                        if *actual == side && function.path == path && function.function.line == line
+                ),
+                "{context}, {side:?}: {messages:?}"
+            );
         }
     }
 }
@@ -2014,24 +2073,8 @@ fn cr004_b27_rhs_destructuring_selects_the_function_binding() {
                     let context = format!(
                         "{path}, {opening}, {binding}, {function}, {prefix}{sibling}, {local}"
                     );
-                    assert_eq!(report.verdict, verdict, "{context}: {:?}", report.errors);
-                    assert!(report.changes.is_empty(), "{context}");
-                    if verdict == "continue" {
-                        assert!(report.errors.is_empty(), "{context}");
-                    } else {
-                        assert_eq!(report.errors.len(), 2, "{context}");
-                        for side in [ComparisonSide::Base, ComparisonSide::Candidate] {
-                            assert!(
-                                report.errors.iter().any(|error| matches!(error,
-                                    ComparisonError::Ambiguous { side: actual, function, .. }
-                                        if *actual == side && function.path == path
-                                            && function.function.line == 5 + initializer.matches('\n').count()
-                                )),
-                                "{context}, {side:?}: {:?}",
-                                report.errors
-                            );
-                        }
-                    }
+                    let function_line = 5 + initializer.matches('\n').count();
+                    assert_binding_comparison(&report, verdict, &path, function_line, &context);
                 }
             }
         }
@@ -2155,10 +2198,10 @@ fn cr004_b27_initializer_functions_project_through_defaults() {
                 )
             };
             let base = scan(&format!("{target} = 1"));
-            for (binding, verdict, errors) in [
-                (format!("{target} = 2"), "continue", 0),
-                (target.to_owned(), "continue", 0),
-                (format!("{renamed} = 1"), "unverified", 2),
+            for (binding, verdict) in [
+                (format!("{target} = 2"), "continue"),
+                (target.to_owned(), "continue"),
+                (format!("{renamed} = 1"), "unverified"),
             ] {
                 let candidate = scan(&binding);
                 let report = compare(
@@ -2171,22 +2214,7 @@ fn cr004_b27_initializer_functions_project_through_defaults() {
                     }],
                 );
                 let context = format!("{path}, {opening}, {target}, {binding}");
-                assert_eq!(report.verdict, verdict, "{context}: {:?}", report.errors);
-                assert!(report.changes.is_empty(), "{context}");
-                assert_eq!(report.errors.len(), errors, "{context}");
-                if errors > 0 {
-                    for side in [ComparisonSide::Base, ComparisonSide::Candidate] {
-                        assert!(
-                            report.errors.iter().any(|error| matches!(error,
-                                ComparisonError::Ambiguous { side: actual, function, .. }
-                                    if *actual == side && function.path == path
-                                        && function.function.line == 4
-                            )),
-                            "{context}: {:?}",
-                            report.errors
-                        );
-                    }
-                }
+                assert_binding_comparison(&report, verdict, &path, 4, &context);
             }
         }
     }
@@ -2271,14 +2299,8 @@ fn cr004_b27_static_property_key_spellings() {
                     hunks: &[hunk((line, 1), (line, 1))],
                 }],
             );
-            let context = (path, sibling_key, pattern_key, method_key, line);
-            assert_eq!(report.verdict, verdict, "{context:?}: {:?}", report.errors);
-            assert!(report.changes.is_empty(), "{context:?}");
-            assert_eq!(
-                report.errors.len(),
-                if verdict == "continue" { 0 } else { 2 },
-                "{context:?}"
-            );
+            let context = format!("{path}, {sibling_key}, {pattern_key}, {method_key}, {line}");
+            assert_binding_comparison(&report, verdict, path, 5, &context);
         }
     }
 }
@@ -2342,17 +2364,18 @@ fn cr075_coverage_pairs_preserve_ambiguity_for_edited_callbacks() {
         &candidate,
         &[first_line_edit(&[hunk((1, 1), (1, 1))])],
     );
-    assert_eq!(report.verdict, "unverified");
-    assert_eq!(report.errors.len(), 2);
-    for error in &report.errors {
+    assert_eq!(report.verdict, "review");
+    assert!(report.errors.is_empty());
+    assert_eq!(report.unmatched.len(), 2);
+    for message in &report.unmatched {
         let ComparisonError::Ambiguous {
             function,
             candidates,
             total,
             ..
-        } = error
+        } = message
         else {
-            panic!("{error}");
+            panic!("{message}");
         };
         assert_eq!(function.function.line, 1);
         assert_eq!(*total, 1);

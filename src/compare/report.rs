@@ -3,7 +3,7 @@
 //! Verify: cargo test --locked --test compare
 
 use super::{
-    ChangedHunk, ComparisonSide, FunctionLocation, FunctionMatch, compare_function,
+    ChangedHunk, ComparisonSide, FunctionLocation, FunctionMatch, RuleWorsening, compare_function,
     identity::match_function_files, ranges::touched_file_pair,
 };
 use crate::{Bound, FileReport, Measurement, Report, health};
@@ -40,6 +40,8 @@ pub enum ChangeStatus {
     Matched,
     Added,
     Removed,
+    /// The same limit worsened against every possible base and as a new function.
+    Unmatched,
 }
 
 #[derive(Debug)]
@@ -108,6 +110,8 @@ pub struct ChangeReport<'a> {
     pub candidate_verdict: &'static str,
     pub verdict: &'static str,
     pub errors: Vec<ComparisonError<'a>>,
+    /// Ambiguous matches that cannot change the verdict, in source order on each side.
+    pub unmatched: Vec<ComparisonError<'a>>,
     pub changes: Vec<MetricChange<'a>>,
 }
 
@@ -416,6 +420,26 @@ fn membership_changed_on_side(
     })
 }
 
+fn worsening_row<'a>(
+    location: FunctionLocation<'a>,
+    base_location: Option<FunctionLocation<'a>>,
+    status: ChangeStatus,
+    rule: RuleWorsening,
+) -> MetricChange<'a> {
+    MetricChange {
+        location,
+        base_location,
+        status,
+        metric: rule.metric,
+        before: rule.before,
+        after: Some(rule.after),
+        bound: rule.bound,
+        limit: rule.limit,
+        line: rule.line,
+        worsened: true,
+    }
+}
+
 fn coverage_change<'a>(
     pair: FunctionMatch<'a>,
     policy: &crate::Policy,
@@ -430,21 +454,65 @@ fn coverage_change<'a>(
         .expect("comparison policy was validated");
     for rule in comparison.worsenings {
         if rule.metric == "crap" {
-            return Some(MetricChange {
-                location: new,
-                base_location: Some(old),
-                status: ChangeStatus::Matched,
-                metric: rule.metric,
-                before: rule.before,
-                after: Some(rule.after),
-                bound: rule.bound,
-                limit: rule.limit,
-                line: rule.line,
-                worsened: true,
-            });
+            return Some(worsening_row(new, Some(old), ChangeStatus::Matched, rule));
         }
     }
     None
+}
+
+fn verified_worsenings(
+    base: Option<&crate::Function>,
+    candidate: &crate::Function,
+    policy: &crate::Policy,
+) -> Option<Vec<RuleWorsening>> {
+    let result =
+        compare_function(base, candidate, policy).expect("comparison policy was validated");
+    result.errors.is_empty().then_some(result.worsenings)
+}
+
+fn shared_worsenings(
+    common: Vec<RuleWorsening>,
+    against_base: &[RuleWorsening],
+) -> Vec<RuleWorsening> {
+    let mut shared = Vec::new();
+    for rule in common {
+        for other in against_base {
+            if rule.metric == other.metric {
+                shared.push(rule);
+                break;
+            }
+        }
+    }
+    shared
+}
+
+// None means the verdict still depends on the match or on missing measurements.
+fn unmatched_worsenings(
+    side: ComparisonSide,
+    location: FunctionLocation<'_>,
+    candidates: &[FunctionLocation<'_>],
+    total: usize,
+    policy: &crate::Policy,
+) -> Option<Vec<RuleWorsening>> {
+    if side == ComparisonSide::Base {
+        return Some(Vec::new());
+    }
+    // A candidate that passes as a new function passes with any base.
+    let mut common = verified_worsenings(None, location.function, policy)?;
+    if common.is_empty() {
+        return Some(common);
+    }
+    if candidates.len() != total {
+        return None;
+    }
+    for base in candidates {
+        let worse = verified_worsenings(Some(base.function), location.function, policy)?;
+        common = shared_worsenings(common, &worse);
+        if common.is_empty() {
+            return None;
+        }
+    }
+    Some(common)
 }
 
 fn collect_pair<'a>(
@@ -469,12 +537,26 @@ fn collect_pair<'a>(
             function,
             candidates,
         } => {
-            report.errors.push(ComparisonError::Ambiguous {
+            let worsenings = unmatched_worsenings(side, function, &candidates, total, policy);
+            let ambiguity = ComparisonError::Ambiguous {
                 side,
                 function,
                 candidates,
                 total,
-            });
+            };
+            if let Some(worsenings) = worsenings {
+                for rule in worsenings {
+                    report.changes.push(worsening_row(
+                        function,
+                        None,
+                        ChangeStatus::Unmatched,
+                        rule,
+                    ));
+                }
+                report.unmatched.push(ambiguity);
+            } else {
+                report.errors.push(ambiguity);
+            }
         }
     }
 }
@@ -536,9 +618,10 @@ fn collect_changes<'a>(
 }
 
 /// Compares touched functions using the policy shared by both scans.
-/// Each enabled review limit contributes raw evidence, including equal values.
+/// For matched, added and removed functions, each enabled review limit contributes raw evidence, including equal values.
 /// Untouched matches contribute only new or worsened CRAP violations.
-/// Scan errors and unresolved identities take precedence over worsening limits.
+/// Scan errors and candidates whose verdict depends on the match take precedence over worsening limits.
+/// Other unresolved identities appear in `unmatched` with rows only for limits that always worsen.
 pub fn compare_changes<'a>(
     base: Scan<'a>,
     candidate: Scan<'a>,
@@ -555,6 +638,7 @@ fn initial_report<'a>(base: Scan<'a>, candidate: Scan<'a>) -> ChangeReport<'a> {
         candidate_verdict: candidate.report.verdict,
         verdict: "unverified",
         errors: Vec::new(),
+        unmatched: Vec::new(),
         changes: Vec::new(),
     }
 }
