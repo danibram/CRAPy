@@ -16,7 +16,9 @@ Comments run on same-repository `pull_request` events. Forks and Dependabot get 
 
 The second report links to the previous commit and shows changes in either direction. For example, [adding discount tests](https://github.com/danibram/CRAPy/pull/2#issuecomment-7838296875) brought CRAP from 12 to 3. [Grouping the address fields](https://github.com/danibram/CRAPy/pull/4#issuecomment-7838296341) reduced the parameter count from 6 to 4.
 
-The action compares CRAP, line coverage, cyclomatic complexity, parameter count and identical branches. It also compares warning counts and, when both scans include context, import cycle counts. Missing measurements appear as `n/a`. The current policy determines the verdict independently of these changes.
+The published `action-v1.1.0` compares CRAP, line coverage, cyclomatic complexity, parameter count and identical branches. It also compares warning counts and, when both scans include context, import cycle counts. Missing measurements appear as `n/a`. The current policy determines the verdict independently of these changes.
+
+The unreleased action shows cognitive complexity in the function table and tracks changes in cognitive complexity, nesting and code lines. On open PRs, the first run after upgrading from `action-v1.1.0` sets a new baseline. The bot compares the next commit against that baseline.
 
 The bot reads the last report it posted on the same PR for the same source path and comment mode. A hidden section of the comment stores measurements and hashed file and function identifiers for up to 100 functions, prioritizing those that need review or lack data. A rerun keeps the original comparison. A truncated or missing hidden section only drops the comparison. It never changes the verdict or the exit code.
 

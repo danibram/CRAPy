@@ -22,6 +22,8 @@ The new defaults focus on maintainability. In the [second recalibration round](.
 | `parameters` | Never | Above 5 |
 | `max_boolean_operators` | Never | Above 3 per expression |
 
+In the [Python demo](https://github.com/danibram/CRAPy/pull/4#issuecomment-7838256289), CRAPy 0.2.1 blocked the sixth parameter of `invoice`, while the 1.0 defaults only warn and [`examples/strict.toml`](../examples/strict.toml) keeps the five-parameter limit.
+
 Partial TOML files inherit the new defaults for omitted keys. Keep any top-level limits you already enforce. For example, `parameters = 5` still blocks a sixth parameter. If you set `code_lines = 60`, add `code_lines_min_cognitive = 0` to enforce it on every function. A `[warn]` table replaces the [built-in warning list](reference.md#try-a-limit-without-changing-the-verdict).
 
 In Rust `Policy` literals, `cyclomatic`, `parameters` and `max_boolean_operators` now take `Option<usize>`. Use `Some(limit)` to enforce a limit. The `warn` field takes `Some(map)` for custom warnings or `None` for built-in warnings. Use `..Policy::strict()` to inherit the previous limits, including `code_lines_min_cognitive = 0`.

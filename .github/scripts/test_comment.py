@@ -1,3 +1,7 @@
+# Purpose: Test pull request comments and comparisons across commits.
+# Invariants: Tests simulate GitHub API calls and keep comment history in memory.
+# Verify: python3 -m unittest discover -s .github/scripts
+
 import json
 import os
 import unittest
@@ -67,7 +71,10 @@ class CommentTests(unittest.TestCase):
     def report_for(self, risk, coverage, line=1):
         function = {
             "name": "discount",
+            "cognitive": 2,
             "cyclomatic": 3,
+            "nesting": 1,
+            "code_lines": 3,
             "parameters": 2,
             "line": line,
             "crap": risk,
@@ -101,6 +108,29 @@ class CommentTests(unittest.TestCase):
             if operation == "PATCH":
                 self.assertIn("issues/comments/", api.call_args.args[0])
             return api.call_args.kwargs["body"]
+
+    def test_function_table_and_structural_changes(self):
+        report = self.report_for(3, 100)
+        first = self.send("per-commit", "aaaaaaa", report, [], "POST")
+        self.assertIn("| Cognitive | Cyclomatic |", first)
+        self.assertIn("| 2 | 3 | 2 | 100% | 3.00 |", first)
+        report["files"][0]["functions"][0].update(cognitive=8, nesting=3, code_lines=12)
+        second = self.send("per-commit", "bbbbbbb", report, [first], "POST")
+        self.assertIn("Cognitive complexity **2 → 8**", second)
+        self.assertIn("Nesting **1 → 3**", second)
+        self.assertIn("Code lines **3 → 12**", second)
+
+    def test_five_value_history_starts_a_new_comparison(self):
+        before = self.report_for(12, 0)
+        after = self.report_for(3, 100)
+        old_metrics = dict(list(comment.METRICS.items())[:5])
+        with patch.object(comment, "METRICS", old_metrics):
+            old = self.send("per-commit", "aaaaaaa", before, [], "POST")
+        first = self.send("per-commit", "bbbbbbb", after, [old], "POST")
+        self.assertNotIn("Changes since", first)
+        second = self.send("per-commit", "ccccccc", before, [old, first], "POST")
+        self.assertIn("Changes since [bbbbbbb]", second)
+        self.assertIn("CRAP **3 → 12**", second)
 
     def test_comparison_survives_reruns_in_both_modes(self):
         for mode in ("true", "per-commit"):

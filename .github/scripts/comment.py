@@ -1,3 +1,7 @@
+# Purpose: Publish the check result and metric changes on a pull request.
+# Invariants: Saved function values follow METRICS order. Incompatible history only skips the comparison.
+# Verify: python3 -m unittest discover -s .github/scripts
+
 """Publish a short report for the PR revision that triggered the check."""
 
 import hashlib
@@ -20,6 +24,9 @@ METRICS = {
     "cyclomatic": "Cyclomatic complexity",
     "parameters": "Parameters",
     "identical_branches": "Identical branches",
+    "cognitive": "Cognitive complexity",
+    "nesting": "Nesting",
+    "code_lines": "Code lines",
 }
 STATE = "<!-- crapy-metrics-v1 "
 
@@ -166,7 +173,7 @@ def render(report, source, repo, sha, run, changes=()):
             coverage = "n/a" if coverage is None else f"{coverage:.0f}%"
             risk = "n/a" if f["crap"] is None else f"{f['crap']:.2f}"
             rows.append(
-                f"| {code(f['name'])} | {link(file['path'], f['line'])} | "
+                f"| {code(f['name'])} | {link(file['path'], f['line'])} | {f['cognitive']} | "
                 f"{f['cyclomatic']} | {f['parameters']} | {coverage} | {risk} | {code(f['verdict'])} |"
             )
             if len(rows) == 10:
@@ -177,8 +184,8 @@ def render(report, source, repo, sha, run, changes=()):
         lines.extend(
             [
                 "",
-                "| Function | Location | Cyclomatic | Parameters | Lines covered | CRAP | Verdict |",
-                "| --- | --- | ---: | ---: | ---: | ---: | --- |",
+                "| Function | Location | Cognitive | Cyclomatic | Parameters | Lines covered | CRAP | Verdict |",
+                "| --- | --- | ---: | ---: | ---: | ---: | ---: | --- |",
                 *rows,
             ]
         )

@@ -6,7 +6,7 @@ Opus and Astra reviewed each function independently. They agreed that 58 were ac
 
 ## What the 73 covers
 
-We reserved ten projects for this check, two per language, before [recalibration](recalibration.md). We drew the sample before CR-052, which leaves the analysis unchanged.
+We reserved ten projects for this check, two per language, before we began the [CR-034 study of opt-in rules](rules.md) and the [CR-032 study of near-clones](near-clones.md). We drew the sample before CR-052, which leaves the analysis unchanged.
 
 | Language | Eligible files parsed | Sampled functions judged actionable |
 | --- | ---: | ---: |
