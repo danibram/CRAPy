@@ -165,6 +165,7 @@ impl Policy {
 }
 
 #[derive(Default, Debug, Serialize)]
+#[non_exhaustive]
 pub struct Function {
     pub verdict: &'static str,
     #[serde(serialize_with = "serialize_health")]
@@ -264,6 +265,7 @@ impl Function {
 }
 
 #[derive(Debug, Serialize)]
+#[non_exhaustive]
 pub struct FileReport {
     pub path: String,
     pub language: String,
@@ -287,6 +289,7 @@ pub struct FileReport {
 }
 
 #[derive(Debug, Serialize)]
+#[non_exhaustive]
 pub struct Finding {
     pub file: String,
     pub line: usize,
@@ -298,6 +301,7 @@ pub struct Finding {
 }
 
 #[derive(Default, Debug, Serialize)]
+#[non_exhaustive]
 pub struct Summary {
     pub languages: BTreeMap<String, usize>,
     pub files: usize,
@@ -311,6 +315,7 @@ pub struct Summary {
 }
 
 #[derive(Debug, Serialize)]
+#[non_exhaustive]
 pub struct Distribution {
     pub measured: usize,
     pub mean: f64,
@@ -320,6 +325,7 @@ pub struct Distribution {
 }
 
 #[derive(Debug, Serialize)]
+#[non_exhaustive]
 pub struct Report {
     pub engine: &'static str,
     pub health_model: &'static str,

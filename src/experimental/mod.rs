@@ -1,3 +1,7 @@
+//! Purpose: Measure control flow, expressions and local variables in each function.
+//! Invariants: An unsupported path or overflow leaves NPath unavailable.
+//! Verify: cargo test --locked --test experimental
+
 mod paths;
 mod variables;
 
@@ -11,6 +15,7 @@ use std::collections::BTreeSet;
 use variables::Variables;
 
 #[derive(Default, Debug, Serialize)]
+#[non_exhaustive]
 pub struct Experimental {
     pub cognitive_density: Option<f64>,
     pub nesting_area: usize,

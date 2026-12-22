@@ -15,6 +15,7 @@ use std::cmp::Reverse;
 use std::collections::BTreeSet;
 
 #[derive(Debug, Serialize)]
+#[non_exhaustive]
 pub struct Hint {
     #[serde(skip)]
     pub(crate) function_index: usize,
@@ -28,6 +29,7 @@ pub struct Hint {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[non_exhaustive]
 pub struct Measures {
     pub cognitive: usize,
     pub code_lines: usize,
@@ -54,6 +56,7 @@ impl Measures {
 }
 
 #[derive(Debug, Serialize)]
+#[non_exhaustive]
 pub struct Hotspot {
     pub line: usize,
     pub end: usize,
@@ -61,6 +64,7 @@ pub struct Hotspot {
 }
 
 #[derive(Debug, Serialize)]
+#[non_exhaustive]
 pub struct Extract {
     pub line: usize,
     pub end: usize,

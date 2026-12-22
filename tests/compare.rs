@@ -3,8 +3,8 @@
 //! Verify: cargo test --locked --test compare
 
 use crapy::{
-    Bound, ComparisonSide, Function, Measurement, MissingMeasurement, Policy, RuleWorsening,
-    analyze, compare_function,
+    Bound, ComparisonSide, Function, Measurement, MissingMeasurement, Policy, analyze,
+    compare_function,
 };
 use std::fs;
 
@@ -14,6 +14,14 @@ fn function(parameters: usize) -> Function {
     f.line = 10;
     f.parameters = parameters;
     f
+}
+
+fn assert_missing(errors: &[MissingMeasurement], expected: &[(ComparisonSide, &str)]) {
+    assert_eq!(errors.len(), expected.len());
+    for (error, &(side, metric)) in errors.iter().zip(expected) {
+        assert_eq!(error.side, side);
+        assert_eq!(error.metric, metric);
+    }
 }
 
 #[test]
@@ -36,17 +44,14 @@ fn cr001_analyzed_pair_worsens_at_candidate_line() {
     .unwrap();
     assert_eq!(result.verdict, "review");
     assert!(result.errors.is_empty());
-    assert_eq!(
-        result.worsenings,
-        [RuleWorsening {
-            metric: "parameters",
-            before: Some(Measurement::Count(5)),
-            after: Measurement::Count(6),
-            limit: Measurement::Count(5),
-            bound: Bound::Max,
-            line: 2,
-        }]
-    );
+    assert_eq!(result.worsenings.len(), 1);
+    let worsening = &result.worsenings[0];
+    assert_eq!(worsening.metric, "parameters");
+    assert_eq!(worsening.before, Some(Measurement::Count(5)));
+    assert_eq!(worsening.after, Measurement::Count(6));
+    assert_eq!(worsening.limit, Measurement::Count(5));
+    assert_eq!(worsening.bound, Bound::Max);
+    assert_eq!(worsening.line, 2);
 }
 
 #[test]
@@ -79,17 +84,14 @@ fn cr001_improvement_cannot_cancel_another_rule() {
 
     let result = compare_function(Some(&base), &candidate, &Policy::default()).unwrap();
     assert_eq!(result.verdict, "review");
-    assert_eq!(
-        result.worsenings,
-        [RuleWorsening {
-            metric: "identical_branches",
-            before: Some(Measurement::Count(0)),
-            after: Measurement::Count(1),
-            limit: Measurement::Count(0),
-            bound: Bound::Max,
-            line: 14,
-        }]
-    );
+    assert_eq!(result.worsenings.len(), 1);
+    let worsening = &result.worsenings[0];
+    assert_eq!(worsening.metric, "identical_branches");
+    assert_eq!(worsening.before, Some(Measurement::Count(0)));
+    assert_eq!(worsening.after, Measurement::Count(1));
+    assert_eq!(worsening.limit, Measurement::Count(0));
+    assert_eq!(worsening.bound, Bound::Max);
+    assert_eq!(worsening.line, 14);
 }
 
 #[test]
@@ -111,17 +113,14 @@ fn cr001_minimum_uses_raw_values() {
         let result = compare_function(Some(&base), &candidate, &policy).unwrap();
         assert_eq!(result.verdict, verdict, "{before} to {after}");
         if verdict == "review" {
-            assert_eq!(
-                result.worsenings,
-                [RuleWorsening {
-                    metric: "maintainability",
-                    before: Some(Measurement::Value(before)),
-                    after: Measurement::Value(after),
-                    limit: Measurement::Value(80.0),
-                    bound: Bound::Min,
-                    line: candidate.line,
-                }]
-            );
+            assert_eq!(result.worsenings.len(), 1);
+            let worsening = &result.worsenings[0];
+            assert_eq!(worsening.metric, "maintainability");
+            assert_eq!(worsening.before, Some(Measurement::Value(before)));
+            assert_eq!(worsening.after, Measurement::Value(after));
+            assert_eq!(worsening.limit, Measurement::Value(80.0));
+            assert_eq!(worsening.bound, Bound::Min);
+            assert_eq!(worsening.line, candidate.line);
         } else {
             assert!(result.worsenings.is_empty());
         }
@@ -136,14 +135,12 @@ fn cr001_missing_required_data_takes_precedence_on_either_side() {
     };
     let mut base = function(5);
     let mut candidate = function(6);
-    for (before, after, sides) in [
-        (None, Some(9.0), &[ComparisonSide::Base][..]),
-        (Some(4.0), None, &[ComparisonSide::Candidate][..]),
-        (
-            None,
-            None,
-            &[ComparisonSide::Base, ComparisonSide::Candidate][..],
-        ),
+    let missing_base = (ComparisonSide::Base, "crap");
+    let missing_candidate = (ComparisonSide::Candidate, "crap");
+    for (before, after, expected) in [
+        (None, Some(9.0), &[missing_base][..]),
+        (Some(4.0), None, &[missing_candidate][..]),
+        (None, None, &[missing_base, missing_candidate][..]),
     ] {
         base.crap = before;
         candidate.crap = after;
@@ -151,14 +148,7 @@ fn cr001_missing_required_data_takes_precedence_on_either_side() {
         assert_eq!(result.verdict, "unverified");
         assert_eq!(result.worsenings.len(), 1);
         assert_eq!(result.worsenings[0].metric, "parameters");
-        let errors = sides
-            .iter()
-            .map(|&side| MissingMeasurement {
-                side,
-                metric: "crap",
-            })
-            .collect::<Vec<_>>();
-        assert_eq!(result.errors, errors);
+        assert_missing(&result.errors, expected);
     }
 }
 
@@ -177,13 +167,7 @@ fn cr001_nonfinite_base_measurement_is_missing() {
         let result = compare_function(Some(&base), &candidate, &policy).unwrap();
         assert_eq!(result.verdict, "unverified", "base CRAP {value}");
         assert!(result.worsenings.is_empty());
-        assert_eq!(
-            result.errors,
-            [MissingMeasurement {
-                side: ComparisonSide::Base,
-                metric: "crap",
-            }]
-        );
+        assert_missing(&result.errors, &[(ComparisonSide::Base, "crap")]);
     }
 }
 
@@ -202,13 +186,7 @@ fn cr001_nonfinite_candidate_measurement_is_missing() {
         let result = compare_function(Some(&base), &candidate, &policy).unwrap();
         assert_eq!(result.verdict, "unverified", "candidate CRAP {value}");
         assert!(result.worsenings.is_empty());
-        assert_eq!(
-            result.errors,
-            [MissingMeasurement {
-                side: ComparisonSide::Candidate,
-                metric: "crap",
-            }]
-        );
+        assert_missing(&result.errors, &[(ComparisonSide::Candidate, "crap")]);
     }
 }
 
@@ -227,12 +205,12 @@ fn cr001_nonfinite_measurements_on_both_sides_take_precedence() {
     assert_eq!(result.verdict, "unverified");
     assert_eq!(result.worsenings.len(), 1);
     assert_eq!(result.worsenings[0].metric, "parameters");
-    assert_eq!(
-        result.errors,
-        [ComparisonSide::Base, ComparisonSide::Candidate].map(|side| MissingMeasurement {
-            side,
-            metric: "crap",
-        })
+    assert_missing(
+        &result.errors,
+        &[
+            (ComparisonSide::Base, "crap"),
+            (ComparisonSide::Candidate, "crap"),
+        ],
     );
 }
 
@@ -247,15 +225,11 @@ fn cr001_new_function_reports_nonfinite_optional_measurements_as_missing() {
     };
     let mut candidate = function(5);
     let expected_errors = [
-        "maintainability",
-        "halstead_volume",
-        "halstead_difficulty",
-        "crap",
-    ]
-    .map(|metric| MissingMeasurement {
-        side: ComparisonSide::Candidate,
-        metric,
-    });
+        (ComparisonSide::Candidate, "maintainability"),
+        (ComparisonSide::Candidate, "halstead_volume"),
+        (ComparisonSide::Candidate, "halstead_difficulty"),
+        (ComparisonSide::Candidate, "crap"),
+    ];
 
     for value in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
         candidate.maintainability = Some(value);
@@ -266,7 +240,7 @@ fn cr001_new_function_reports_nonfinite_optional_measurements_as_missing() {
         let result = compare_function(None, &candidate, &policy).unwrap();
         assert_eq!(result.verdict, "unverified", "new measurements {value}");
         assert!(result.worsenings.is_empty());
-        assert_eq!(result.errors, expected_errors);
+        assert_missing(&result.errors, &expected_errors);
     }
 }
 
@@ -286,29 +260,20 @@ fn cr001_new_function_starts_with_zero_excess() {
     candidate.crap = Some(5.25);
     let result = compare_function(None, &candidate, &policy).unwrap();
     assert_eq!(result.verdict, "review");
-    assert_eq!(
-        result.worsenings,
-        [RuleWorsening {
-            metric: "crap",
-            before: None,
-            after: Measurement::Value(5.25),
-            limit: Measurement::Value(5.0),
-            bound: Bound::Max,
-            line: candidate.line,
-        }]
-    );
+    assert_eq!(result.worsenings.len(), 1);
+    let worsening = &result.worsenings[0];
+    assert_eq!(worsening.metric, "crap");
+    assert_eq!(worsening.before, None);
+    assert_eq!(worsening.after, Measurement::Value(5.25));
+    assert_eq!(worsening.limit, Measurement::Value(5.0));
+    assert_eq!(worsening.bound, Bound::Max);
+    assert_eq!(worsening.line, candidate.line);
     assert!(result.errors.is_empty());
 
     candidate.crap = None;
     let result = compare_function(None, &candidate, &policy).unwrap();
     assert_eq!(result.verdict, "unverified");
-    assert_eq!(
-        result.errors,
-        [MissingMeasurement {
-            side: ComparisonSide::Candidate,
-            metric: "crap",
-        }]
-    );
+    assert_missing(&result.errors, &[(ComparisonSide::Candidate, "crap")]);
 }
 
 #[test]

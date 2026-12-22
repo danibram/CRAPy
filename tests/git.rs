@@ -1109,22 +1109,34 @@ fn cr009_ranks_by_churn_without_changing_verdicts() {
     assert_eq!(one["comparison"]["changes"], two["comparison"]["changes"]);
 
     // Negative control: ranking is stable for any input order.
-    let counts = [("x.ts", 2), ("b.ts", 5), ("a.ts", 5), ("m.ts", 0)];
-    let files: Vec<_> = counts
-        .iter()
-        .map(|(path, n)| crapy::git::FileChurn {
-            path: (*path).into(),
-            base_path: None,
-            commits: Some(*n),
-        })
-        .collect();
+    let snapshots = read_snapshots(forward.path(), None, Path::new(".")).unwrap();
+    let files = &snapshots.churn().files;
+    assert_eq!(
+        files
+            .iter()
+            .map(|file| (file.path.as_str(), file.base_path.as_deref(), file.commits))
+            .collect::<Vec<_>>(),
+        [
+            ("added.ts", None, Some(0)),
+            ("a.ts", Some("a.ts"), Some(1)),
+            ("b.ts", Some("b.ts"), Some(3)),
+            ("c.ts", Some("c.ts"), Some(3)),
+            ("d.ts", Some("d.ts"), Some(2)),
+        ]
+    );
     let mut flipped = files.clone();
     flipped.reverse();
-    let ranked = crapy::git::rank_hotspots(&files);
+    let ranked = crapy::git::rank_hotspots(files);
     assert_eq!(ranked, crapy::git::rank_hotspots(&flipped));
     assert_eq!(
         ranked,
-        vec![("a.ts", 5), ("b.ts", 5), ("x.ts", 2), ("m.ts", 0)]
+        [
+            ("b.ts", 3),
+            ("c.ts", 3),
+            ("d.ts", 2),
+            ("a.ts", 1),
+            ("added.ts", 0)
+        ]
     );
 }
 

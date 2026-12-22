@@ -11,12 +11,14 @@ pub enum ComparisonSide {
 }
 
 #[derive(Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct MissingMeasurement {
     pub side: ComparisonSide,
     pub metric: &'static str,
 }
 
 #[derive(Debug, PartialEq)]
+#[non_exhaustive]
 pub struct RuleWorsening {
     pub metric: &'static str,
     pub before: Option<Measurement>,
@@ -27,6 +29,7 @@ pub struct RuleWorsening {
 }
 
 #[derive(Debug)]
+#[non_exhaustive]
 pub struct FunctionComparison {
     pub verdict: &'static str,
     pub worsenings: Vec<RuleWorsening>,
