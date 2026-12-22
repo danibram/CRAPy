@@ -29,9 +29,10 @@ METRICS = {
     "code_lines": "Code lines",
 }
 STATE = "<!-- crapy-metrics-v1 "
+SNAPSHOT_VERSION = 2
 
 
-def snapshot(report, source, sha):
+def unique_functions(report, source):
     entries = {}
     for file in report.get("files", []):
         path = file["path"] if source.is_dir() else os.path.relpath(source)
@@ -40,9 +41,15 @@ def snapshot(report, source, sha):
             entries[key] = None if key in entries else f
     unique = [(k, f) for k, f in entries.items() if f is not None]
     unique.sort(key=lambda pair: pair[1]["verdict"] == "continue")
+    return unique
+
+
+def snapshot(report, source, sha):
+    unique = unique_functions(report, source)
     data = {
+        "version": SNAPSHOT_VERSION,
         "sha": sha,
-        "warnings": len(report.get("warnings", [])),
+        "warnings": len(report["warnings"]) if "warnings" in report else None,
         "cycles": len(report["modules"]["cycles"]) if "modules" in report else None,
         "functions": {
             key: [f.get(field) for field in METRICS] for key, f in unique[:100]
@@ -51,6 +58,24 @@ def snapshot(report, source, sha):
     return data, {
         key: (f["name"], [f.get(field) for field in METRICS]) for key, f in unique
     }
+
+
+def valid_metrics(values):
+    return len(values) == len(METRICS) and all(
+        v is None or isinstance(v, (int, float)) for v in values
+    )
+
+
+def valid_snapshot(data):
+    if data.get("version") != SNAPSHOT_VERSION:
+        return False
+    if not re.fullmatch(r"[a-f0-9]{7,64}", data["sha"]):
+        return False
+    for key in ("warnings", "cycles"):
+        count = data[key]
+        if count is not None and (type(count) is not int or count < 0):
+            return False
+    return all(valid_metrics(values) for values in data["functions"].values())
 
 
 def read_state(body):
@@ -62,20 +87,9 @@ def read_state(body):
         if not isinstance(pair, list) or len(pair) != 2:
             return None, None
         for data in pair:
-            if data is None:
-                continue
-            if not re.fullmatch(r"[a-f0-9]{7,64}", data["sha"]):
+            if data is not None and not valid_snapshot(data):
                 return None, None
-            if not isinstance(data["warnings"], int) or not isinstance(
-                data["cycles"], (int, type(None))
-            ):
-                return None, None
-            for values in data["functions"].values():
-                if len(values) != len(METRICS) or not all(
-                    v is None or isinstance(v, (int, float)) for v in values
-                ):
-                    return None, None
-        return pair
+        return tuple(pair)
     except (ValueError, KeyError, TypeError, AttributeError):
         return None, None
 

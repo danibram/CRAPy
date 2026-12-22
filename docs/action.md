@@ -12,6 +12,18 @@ The README uses `danibram/CRAPy@action-v1.1.0`, which runs CLI 0.2.1. The earlie
 
 Comments run on same-repository `pull_request` events. Forks and Dependabot get checks only. The comment links to the commit and shows up to ten findings, warnings, errors or cycles and the first ten functions. Use the JSON output for the full list.
 
+With `comment: true`, add this block alongside `runs-on` in the job that posts the comment.
+
+```yaml
+concurrency:
+  group: crapy-latest-${{ github.event.pull_request.number }}-${{ matrix.path || 'src' }}
+  cancel-in-progress: true
+```
+
+Use one group per PR and source path, even across workflows. Replace `src` with the action's `path` input. If you scan several paths in a matrix, use `${{ matrix.path }}` for the action's `path` too. This lets each path run independently.
+
+When a new push starts a check in the same group, GitHub cancels the older job to prevent competing updates. The script checks the PR head before writing, but an update already in flight can still overwrite a newer result.
+
 ## What changed since the previous check
 
 The second report links to the previous commit and shows changes in either direction. For example, [adding discount tests](https://github.com/danibram/CRAPy/pull/2#issuecomment-7838296875) brought CRAP from 12 to 3. [Grouping the address fields](https://github.com/danibram/CRAPy/pull/4#issuecomment-7838296341) reduced the parameter count from 6 to 4.
@@ -19,6 +31,8 @@ The second report links to the previous commit and shows changes in either direc
 The published `action-v1.1.0` compares CRAP, line coverage, cyclomatic complexity, parameter count and identical branches. It also compares warning counts and, when both scans include context, import cycle counts. Missing measurements appear as `n/a`. The current policy determines the verdict independently of these changes.
 
 The unreleased action shows cognitive complexity in the function table and tracks changes in cognitive complexity, nesting and code lines. On open PRs, the first run after upgrading from `action-v1.1.0` sets a new baseline. The bot compares the next commit against that baseline.
+
+The bot now compares warning counts only when both reports include them. An empty warning list counts as zero. A configuration error that prevents the scan leaves the count unknown.
 
 The bot reads the last report it posted on the same PR for the same source path and comment mode. A hidden section of the comment stores measurements and hashed file and function identifiers for up to 100 functions, prioritizing those that need review or lack data. A rerun keeps the original comparison. A truncated or missing hidden section only drops the comparison. It never changes the verdict or the exit code.
 

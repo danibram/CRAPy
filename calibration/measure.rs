@@ -1,8 +1,23 @@
-use crapy::{Policy, measure_source};
+//! Purpose: Measure source files for the calibration study.
+//! Invariants: Both modes emit the published study header before any measurements.
+//! Verify: cargo build --locked --example measure && python3 -I tests/acceptance/cr077_study.py
+
+use crapy::measure_source;
+use serde::Deserialize;
 use serde_json::{Value, json};
 use std::io::{self, BufRead, Write};
 
-const MEASUREMENT_VERSION: &str = "0.2.0";
+fn write_header(out: &mut impl Write) -> io::Result<()> {
+    #[derive(Deserialize)]
+    struct StudyReport {
+        header: Value,
+    }
+
+    let study: StudyReport =
+        serde_json::from_str(include_str!("../research/threshold-results.json"))?;
+    writeln!(out, "{}", study.header)?;
+    out.flush()
+}
 
 fn measure(line: &str, experimental: bool) -> Result<Value, String> {
     let (path, code): (String, String) = serde_json::from_str(line).map_err(|e| e.to_string())?;
@@ -42,12 +57,7 @@ fn measure(line: &str, experimental: bool) -> Result<Value, String> {
 fn main() -> io::Result<()> {
     let experimental = std::env::args().nth(1).as_deref() == Some("--experimental");
     let mut out = io::stdout().lock();
-    writeln!(
-        out,
-        "{}",
-        json!({"version":MEASUREMENT_VERSION,"policy":Policy::default()})
-    )?;
-    out.flush()?;
+    write_header(&mut out)?;
     for line in io::stdin().lock().lines() {
         let line = line?;
         let result = std::panic::catch_unwind(|| measure(&line, experimental))

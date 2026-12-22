@@ -48,9 +48,13 @@ These references describe observed counts. They do not establish desirable limit
 
 ## Reproduce the results
 
-Use Python 3.13, uv, curl and the pinned Rust toolchain from the CRAPy root. The first run downloads pinned archives into `target/calibration`. The scripts check their hashes and parse the source without running it. The scale command rewrites the reference report and profile. Rebuild the binaries after any profile change.
+The results on this page come from CRAPy 0.2.1. CRAPy 1.0 measures some functions differently, even with the study's original limits. Start at the repository root and run the comparison in a separate worktree with Python 3.13, uv, curl and the pinned Rust toolchain.
+
+The first run downloads pinned archives into `target/calibration`. The scripts check their hashes and parse the source without running it. The scale command rewrites the reference report and profile. Rebuild the binaries after any profile change.
 
 ```sh
+git worktree add --detach ../crapy-study-v3 v0.2.1
+cd ../crapy-study-v3
 P=target/calibration/env/bin/python
 test -x "$P" || uv venv --python 3.13 target/calibration/env
 uv pip install --python "$P" -r calibration/requirements.txt

@@ -273,10 +273,16 @@ fn computed_prefix<'a>(before: &str, after: &'a str) -> Option<&'a str> {
         return None;
     }
     let args = skip_trivia(after)?.strip_prefix('(')?;
-    argument_prefix(skip_trivia(args)?)
+    let mut args = skip_trivia(args)?;
+    let mut depth = 0;
+    while let Some(inner) = args.strip_prefix('(') {
+        args = skip_trivia(inner)?;
+        depth += 1;
+    }
+    argument_prefix(args, depth)
 }
 
-fn argument_prefix(args: &str) -> Option<&str> {
+fn argument_prefix(args: &str, depth: usize) -> Option<&str> {
     let quote = match args.chars().next()? {
         ')' => return None,
         quote @ ('\'' | '"' | '`') => quote,
@@ -289,5 +295,34 @@ fn argument_prefix(args: &str) -> Option<&str> {
     {
         return Some(prefix);
     }
-    (!skip_trivia(tail)?.starts_with([')', ','])).then_some(value)
+    let tail = after_grouping(tail, depth)?;
+    (!tail.starts_with([')', ','])).then_some(value)
+}
+
+fn after_grouping(tail: &str, depth: usize) -> Option<&str> {
+    let mut tail = skip_trivia(tail)?;
+    for _ in 0..depth {
+        let Some(rest) = tail.strip_prefix(')') else {
+            break;
+        };
+        tail = skip_trivia(rest)?;
+    }
+    Some(tail)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::computed_prefix;
+
+    #[test]
+    fn grouping_the_prefix_preserves_the_computed_path() {
+        let call = "((/* folder */ ('../rates/') /* suffix */) + name)";
+        assert_eq!(computed_prefix("", call), Some("../rates/"));
+    }
+
+    #[test]
+    fn grouping_a_literal_keeps_it_static() {
+        assert_eq!(computed_prefix("", "(('./a.js')) + name"), None);
+        assert_eq!(computed_prefix("", "(('./a.js'), options)"), None);
+    }
 }

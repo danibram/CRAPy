@@ -326,6 +326,8 @@ Add `--context` or call `Report::with_context()` after analysis to include two a
 - Duplicate detection groups whole function bodies within a language by a BLAKE3 fingerprint of syntax and tokens. It preserves identifiers and literals, includes nested bodies and ignores comments. The default `clone_min_tokens` is 40. Without context, `summary.duplicate_functions` is null.
 - JavaScript and TypeScript dependency analysis resolves local relative static imports and re-exports, including type-only edges. It reports fan-in, fan-out, instability and cyclic components. Dynamic imports, package aliases and runtime resolution fall outside this graph.
 
+For relative imports that end in `/` or have `.` or `..` as their last path component, CRAPy looks only for the folder's index. Otherwise it tries files first. If both `pkg.js` and `pkg/index.ts` exist, `./pkg` selects `pkg.js` and `./pkg/` selects `pkg/index.ts`.
+
 ### Possible orphan modules
 
 For directory scans, `modules.possible_orphans` lists JavaScript and TypeScript modules that export something and have no incoming graph edge or mention in another project file. Text output prints `Possible orphan` and the path relative to the scanned directory. JSON omits the list when empty. A single-file scan never produces it. This check says nothing about unused functions or other individual exports.
@@ -334,7 +336,7 @@ CRAPy recognizes ES exports and assignments to `module.exports` or `exports.name
 
 CRAPy searches the enclosing Git repository or, outside Git, the scanned directory. It applies the scan exclusions but reads other text formats too, including HTML, JSON and Vue. It skips binary files and files over 2 MiB. A read failure suppresses the list. A mention anywhere in another file counts, even in a comment. For example, `old-parser.ts` matches `./old-parser.js` but not `old-parser-v2`. Letters, numbers, `_`, `-` and `$` count as part of the name.
 
-For a computed `import()` or `require()`, CRAPy excludes the directory in the fixed path prefix and its descendants. It resolves that directory relative to the caller and uses the caller's directory when there's no fixed prefix. Check runtime loading and external consumers before deleting a module.
+For a computed `import()` or `require()`, CRAPy excludes the directory in the fixed path prefix and its descendants. For example, `require(('../rates/') + name)` protects `../rates/` relative to the caller. When there's no fixed prefix, CRAPy uses the caller's directory. Check runtime loading and external consumers before deleting a module.
 
 ## Migrate from CRAPy 0.1
 

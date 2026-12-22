@@ -22,6 +22,15 @@ class CommentTests(unittest.TestCase):
         self.pr = {"number": 7, "head": {"sha": "abc1234"}}
         self.source = Path("src")
         self.report = {"verdict": "continue", "files": []}
+        self.warning = {
+            "function": "f",
+            "file": "a.ts",
+            "line": 1,
+            "metric": "cyclomatic",
+            "value": 3,
+            "bound": "max",
+            "limit": 2,
+        }
 
     def test_links_and_limits(self):
         finding = {
@@ -51,17 +60,7 @@ class CommentTests(unittest.TestCase):
     def test_cycles_and_warnings_are_visible_on_passing_checks(self):
         self.report.update(
             modules={"cycles": [["a.ts", "b.ts"]]},
-            warnings=[
-                {
-                    "function": "f",
-                    "file": "a.ts",
-                    "line": 1,
-                    "metric": "cyclomatic",
-                    "value": 3,
-                    "bound": "max",
-                    "limit": 2,
-                }
-            ],
+            warnings=[self.warning],
         )
         body = comment.render(self.report, self.source, "repo", "abc", "run")
         self.assertIn("Passed", body)
@@ -118,6 +117,21 @@ class CommentTests(unittest.TestCase):
         self.assertIn("Cognitive complexity **2 → 8**", second)
         self.assertIn("Nesting **1 → 3**", second)
         self.assertIn("Code lines **3 → 12**", second)
+
+    def test_failed_scan_from_action_v1_1_0_starts_a_new_baseline(self):
+        failed = {"verdict": "unverified", "errors": ["Invalid policy"]}
+        body = self.send("true", "aaaaaaa", failed, [], "POST")
+        legacy = body.split(comment.STATE)[0] + (
+            '<!-- crapy-metrics-v1 [{"sha":"aaaaaaa","warnings":0,'
+            '"cycles":null,"functions":{}},null] -->'
+        )
+        measured = self.report | {"warnings": [self.warning]}
+        first = self.send("true", "bbbbbbb", measured, [legacy], "PATCH")
+        self.assertNotIn("Changes since", first)
+        self.assertIsNone(comment.read_state(first)[1])
+        clean = self.report | {"warnings": []}
+        second = self.send("true", "ccccccc", clean, [first], "PATCH")
+        self.assertIn("Warnings **1 → 0**", second)
 
     def test_five_value_history_starts_a_new_comparison(self):
         before = self.report_for(12, 0)
@@ -210,6 +224,18 @@ class CommentTests(unittest.TestCase):
         lines = comment.comparison(prior, now, {}, "repo")
         self.assertIn("- Warnings **1 → 0**", lines)
         self.assertIn("- Import cycles **1 → 0**", lines)
+
+    def test_missing_warning_count_preserves_other_comparisons(self):
+        before = self.report_for(12, 0)
+        after = self.report_for(3, 100)
+        after["warnings"] = []
+        first = self.send("true", "aaaaaaa", before, [], "POST")
+        second = self.send("true", "bbbbbbb", after, [first], "PATCH")
+        current, previous = comment.read_state(second)
+        self.assertIsNone(previous["warnings"])
+        self.assertEqual(current["warnings"], 0)
+        self.assertNotIn("Warnings", second)
+        self.assertIn("CRAP **12 → 3**", second)
 
     def test_existing_reports_and_invalid_history(self):
         first = self.send("per-commit", "aaaaaaa", self.report, [], "POST")
