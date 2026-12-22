@@ -106,7 +106,7 @@ pub(crate) fn collect(
     let Some(&first) = index.functions.front() else {
         return hints;
     };
-    let mut path = edits::Path::new(first, file.language == "python");
+    let mut path = edits::Path::new(first, &file.language);
     for (function_index, (f, &root)) in file.functions.iter().zip(&index.functions).enumerate() {
         let measures = Measures::from(f);
         if measures.passes(policy) {
@@ -148,7 +148,7 @@ impl Hint {
         index: &Index,
         policy: &Policy,
     ) {
-        let python = path.python;
+        let python = path.language == "python";
         let Some(body) = root.child_by_field_name("body") else {
             return;
         };
@@ -183,7 +183,8 @@ impl Hint {
         let bindings = values::bindings(root, code, index, python);
         let mut choices = Vec::new();
         for candidate in candidates {
-            if let Some(choice) = candidate.proposal(&bindings, code, index, policy) {
+            if let Some(choice) = candidate.proposal(&bindings, code, index, policy, path.language)
+            {
                 choices.push(choice);
             }
         }
@@ -210,12 +211,13 @@ impl Candidate<'_> {
         code: &str,
         index: &Index,
         policy: &Policy,
+        language: &str,
     ) -> Option<Extract> {
         if blocks::starts_on_else_if(self.block) {
             return None;
         }
         let returns = blocks::returns(self.block, code, index)?;
-        let (inputs, outputs) = values::interface(bindings, self.block);
+        let (inputs, outputs) = values::interface(bindings, self.block, language)?;
         if inputs.len() > 6 || outputs.len() > 1 {
             return None;
         }

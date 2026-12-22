@@ -2,6 +2,7 @@
 //! Invariants: Fixtures use the same policy and source path for the original and both edits.
 //! Verify: cargo test --locked --lib hints
 
+mod captures;
 mod closures;
 mod names;
 

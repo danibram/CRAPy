@@ -2,7 +2,7 @@
 //! Invariants: Each function owns its parameters and locals. Python defaults see the enclosing scope.
 //! Verify: cargo build --locked --bins && python3 -I tests/acceptance/cr078_closures.py
 
-use super::{declaration, field, pattern, python_binding_end, scope, variable};
+use super::{declaration, field, has_operator, pattern, python_binding_end, scope, variable};
 use crate::{engine::Index, hints::blocks::nested};
 use big_code_analysis::tree_sitter::Node;
 use std::collections::BTreeSet;
@@ -24,7 +24,9 @@ pub(super) enum Action<'tree> {
         var: Option<Node<'tree>>,
     },
     RequireNonlocal,
-    WriteNonlocal,
+    WriteNonlocal {
+        captured: bool,
+    },
     Use {
         target: Node<'tree>,
         parent: Node<'tree>,
@@ -50,6 +52,7 @@ fn owns_this(node: Node) -> bool {
             | "generator_function"
             | "generator_function_declaration"
             | "method_definition"
+            | "class_static_block"
     )
 }
 
@@ -62,7 +65,11 @@ impl<'tree> Function<'tree> {
             Some(outer) if node.kind() == "class_definition" => {
                 (Some(node.id()), outer.capture_start)
             }
-            Some(outer) if outer.captured(node.start_byte()) => (outer.class, outer.capture_start),
+            Some(outer)
+                if node.kind() == "class_static_block" || outer.captured(node.start_byte()) =>
+            {
+                (outer.class, outer.capture_start)
+            }
             Some(outer) => (outer.class, Some(parameter_start)),
         };
         Self {
@@ -90,6 +97,7 @@ fn parameter_scope_start(node: Node, body: Node) -> usize {
 }
 
 struct Walk<'code, 'tree> {
+    root: Node<'tree>,
     code: &'code str,
     python: bool,
     nonlocal: BTreeSet<(usize, &'code str)>,
@@ -106,15 +114,19 @@ impl<'code, 'tree> Walk<'code, 'tree> {
         });
     }
 
+    fn declare_this(&mut self, node: Node) {
+        self.declare(
+            "this",
+            node.start_byte(),
+            node.start_byte(),
+            node.end_byte(),
+        );
+    }
+
     fn enter(&mut self, node: Node<'tree>, outer: Function<'tree>) -> Function<'tree> {
         let function = Function::new(node, Some(outer));
         if owns_this(node) {
-            self.declare(
-                "this",
-                node.start_byte(),
-                node.start_byte(),
-                node.end_byte(),
-            );
+            self.declare_this(node);
         }
         if let Some(id) = node.child_by_field_name("name") {
             let name = &self.code[id.byte_range()];
@@ -234,10 +246,11 @@ impl<'code, 'tree> Walk<'code, 'tree> {
         var: Option<Node<'tree>>,
     ) {
         let (class, action) = if self.nonlocal.contains(&(function.node.id(), name)) {
-            (None, Action::WriteNonlocal)
+            let captured = function.captured(pos);
+            (None, Action::WriteNonlocal { captured })
         } else if function.node.kind() == "class_definition" {
             (function.class, Action::Declare { pos, end })
-        } else if function.capture_start.is_some() {
+        } else if function.node != self.root {
             return self.declare(name, pos, function.body, end);
         } else {
             (None, Action::BindLocal { end, var })
@@ -333,10 +346,23 @@ fn is_var(pattern_parent: Node) -> bool {
 }
 
 fn child_scope<'tree>(
+    walk: &mut Walk,
     function: Function<'tree>,
     node: Node<'tree>,
     child: Node<'tree>,
 ) -> Function<'tree> {
+    if matches!(node.kind(), "field_definition" | "public_field_definition")
+        && node.child_by_field_name("value") == Some(child)
+    {
+        walk.declare_this(child);
+        if has_operator(node, &["static"]) {
+            return function;
+        }
+        return Function {
+            capture_start: Some(child.start_byte()),
+            ..function
+        };
+    }
     if node.kind() == "class_definition" && child.kind() == "block" {
         // The class body runs immediately. Only its methods introduce closures.
         Function::new(node, Some(function))
@@ -358,6 +384,7 @@ pub(super) fn collect<'code, 'tree>(
     python: bool,
 ) -> Vec<Event<'code, 'tree>> {
     let mut walk = Walk {
+        root,
         code,
         python,
         nonlocal: BTreeSet::new(),
@@ -384,7 +411,7 @@ pub(super) fn collect<'code, 'tree>(
         }
         for i in (0..node.child_count()).rev() {
             let child = node.child(i as u32).unwrap();
-            stack.push((child, child_scope(function, node, child)));
+            stack.push((child, child_scope(&mut walk, function, node, child)));
         }
     }
     // A Python parameter starts shadowing at the body, even when its default reads the same name.

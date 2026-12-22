@@ -234,6 +234,8 @@ In Python, JavaScript, TypeScript and TSX, `_` can be an input or output. For ex
 
 A Python `for` target or a JavaScript `var` declared in a loop can be an output if the caller reads it after the loop. JavaScript `let` and `const` declarations in the loop header stay inside the loop.
 
+In JavaScript, TypeScript and TSX, `var i;` inside a loop keeps the previous value. If a block runs `log(i); var i = x;`, CRAPy lists `i` as both an input and an output so the next iteration can read it. If each iteration starts with `var i = 0;`, that initializer replaces the value before the read. The block still needs `i` as an input, but it can omit the output if no later code reads it.
+
 In JavaScript, TypeScript and TSX, a repeated `var` can stay local to the helper. For example, `for (var i = 0; i < n; i++)` sets `i` before the first test. CRAPy omits `i` from both lists if every read in the block follows the initializer and no later code needs the value. It keeps both the input and the output if the caller, a later loop iteration or a closure outside the block can read the result.
 
 In JavaScript, TypeScript and TSX, CRAPy skips a block that needs a `let`, `const` or `class` declared later in an enclosing scope. Even if a closure reads the value later, the caller cannot pass it to the helper yet. CRAPy considers the other candidates. A later function declaration can still supply an input.
@@ -242,11 +244,15 @@ CRAPy counts the names a closure reads or changes in the surrounding function. P
 
 JavaScript and TypeScript evaluate defaults at call time. In `(value = total) => value`, the default can read a later change to `total`. Parameter names hide outer names throughout the parameter list, even before initialization. Variables declared in the body do not hide names in defaults. An arrow function inherits `this` and an ordinary function has its own `this`.
 
+In JavaScript, TypeScript and TSX, `class View { value = total; }` reads `total` each time you create an instance. If the proposed block changes `total` after the class definition, CRAPy lists it as an output. Static field initializers, static blocks and computed keys run when you define the class.
+
 Python evaluates defaults in the enclosing scope when it defines the function. In `lambda total=total: total`, the default reads the current outer value. A class body and its method defaults can read earlier class attributes. A bare name in a method body skips the class attributes and can refer to a variable in the enclosing function.
 
 In Python, a closure that declares `nonlocal total` needs an enclosing binding for `total`. A `for total in items:` statement in that closure writes to the enclosing binding. A comprehension such as `[total for total in items]` keeps its own loop variable.
 
 If a closure outside the proposed block reads a name the block changes, CRAPy lists that name as an output. The closure can run after the block even if you defined it earlier.
+
+In JavaScript, TypeScript, TSX and Python, CRAPy skips a block if a closure inside it reads a binding that the caller can change later. For example, if the block saves `() => late` and the caller then sets `late = 3`, passing `late` to a helper would leave the closure with the old value. CRAPy also checks for writes in other closures and on later iterations of an enclosing loop. An immediate read such as `use(late)` still counts as an input.
 
 CRAPy tries at most 20 candidates per function. It takes the longest complete statements that span at least three lines and contain control flow, skipping nested functions. For each candidate, CRAPy measures two versions of the source in memory. One version replaces the statement with `pass` in Python or `;` elsewhere. The other keeps only the statement in the body. Both versions must parse. If keeping the statement leaves the source byte for byte unchanged, CRAPy reuses the original measurements. CRAPy uses no AI model and leaves the file untouched.
 
