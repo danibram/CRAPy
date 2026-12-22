@@ -85,13 +85,7 @@ fn direct_call<'tree, 'a>(call: Node<'tree>, code: &'a str) -> Option<(&'a str, 
 }
 
 fn module_exports(node: Node, code: &str) -> bool {
-    let (Some(object), Some(property)) = (
-        node.child_by_field_name("object"),
-        node.child_by_field_name("property"),
-    ) else {
-        return false;
-    };
-    identifier(object, code) == Some("module") && &code[property.byte_range()] == "exports"
+    crate::syntax::member_name(node, code) == Some(("module", "exports"))
 }
 
 fn declaration_scope(function: Node) -> Option<(Node, Node)> {

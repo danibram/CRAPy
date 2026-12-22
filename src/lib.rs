@@ -277,6 +277,8 @@ pub struct FileReport {
     pub syntax_adaptations: Vec<&'static str>,
     pub lines: usize,
     pub imports: BTreeSet<String>,
+    #[serde(skip)]
+    exports: bool,
     pub cohesion: Vec<cohesion::Cohesion>,
     pub todo_comments: usize,
     pub functions: Vec<Function>,
@@ -340,6 +342,8 @@ pub struct Report {
     pub clones: Vec<Vec<String>>,
     #[serde(skip_serializing_if = "graph::Modules::is_empty")]
     pub modules: graph::Modules,
+    #[serde(skip)]
+    scan_root: Option<PathBuf>,
     pub errors: Vec<String>,
     pub files: Vec<FileReport>,
 }
@@ -358,7 +362,7 @@ impl Report {
     }
 
     pub fn with_context(mut self) -> Self {
-        self.modules = graph::analyze(&self.files);
+        self.modules = graph::analyze(&self.files, self.scan_root.as_deref());
         self.clones = clone_groups(&self.files, &self.policy);
         self.summary.duplicate_functions = Some(self.clones.iter().map(Vec::len).sum());
         self
@@ -622,6 +626,7 @@ pub fn analyze_with_coverages(
         warnings: vec![],
         clones: vec![],
         modules: graph::Modules::default(),
+        scan_root: std::path::absolute(root).ok(),
         errors,
         files: vec![],
     };

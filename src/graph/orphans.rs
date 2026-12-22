@@ -1,0 +1,244 @@
+//! Purpose: Find exporting modules with no inbound edge or other project reference.
+//! Invariants: Paths in the report stay scan-relative. Incomplete searches yield no candidates.
+//! Verify: cargo test --locked --test orphans --test cli
+
+use super::{Modules, relative_path};
+use crate::{FileReport, discovery_walker, engine};
+use std::collections::{BTreeSet, HashMap};
+use std::path::{Path, PathBuf};
+use std::{fs, io};
+
+const MAX_BYTES: u64 = 2 * 1024 * 1024;
+
+fn project_root(root: &Path) -> Option<&Path> {
+    if !root.is_dir() {
+        return None;
+    }
+    for parent in root.ancestors() {
+        if parent.join(".git").try_exists().ok()? {
+            return Some(parent);
+        }
+    }
+    Some(root)
+}
+
+fn entry_point(path: &Path) -> bool {
+    const FOLDERS: &[&str] = &[
+        "test",
+        "tests",
+        "__tests__",
+        "e2e",
+        "scripts",
+        "bin",
+        "examples",
+        "fixtures",
+        "benchmark",
+        "benchmarks",
+        "bench",
+        "pages",
+        "routes",
+        "api",
+        "app",
+    ];
+    let Some(name) = path.file_name().and_then(std::ffi::OsStr::to_str) else {
+        return true;
+    };
+    if matches!(
+        path.file_stem().and_then(std::ffi::OsStr::to_str),
+        Some("index" | "main")
+    ) {
+        return true;
+    }
+    for part in [".config.", ".test.", ".spec.", ".stories.", ".bench."] {
+        if name.contains(part) {
+            return true;
+        }
+    }
+    for folder in path.ancestors().skip(1).filter_map(Path::file_name) {
+        if FOLDERS.contains(&folder.to_str().unwrap_or_default()) {
+            return true;
+        }
+    }
+    false
+}
+
+fn separator(c: char) -> bool {
+    !name_char(c)
+}
+
+fn name_char(c: char) -> bool {
+    c.is_alphanumeric() || matches!(c, '_' | '-' | '$')
+}
+
+struct Candidate<'a> {
+    display: &'a str,
+    path: PathBuf,
+    stem: &'a str,
+    mentioned: bool,
+}
+
+#[derive(Default)]
+struct Search<'a> {
+    by_first_word: HashMap<&'a str, Vec<Candidate<'a>>>,
+    protected: BTreeSet<PathBuf>,
+}
+
+impl<'a> Search<'a> {
+    fn add(&mut self, display: &'a str, path: PathBuf) -> Option<()> {
+        let stem = Path::new(display).file_stem()?.to_str()?;
+        let first = stem.split(separator).next()?;
+        self.by_first_word
+            .entry(first)
+            .or_default()
+            .push(Candidate {
+                display,
+                path,
+                stem,
+                mentioned: false,
+            });
+        Some(())
+    }
+
+    fn mentions(&mut self, file: &Path, text: &str) {
+        // A stem can contain punctuation, as in "old.parser.ts".
+        let mut rest = text;
+        for part in text.split_inclusive(separator) {
+            let word = part.trim_end_matches(separator);
+            if let Some(group) = self.by_first_word.get_mut(word) {
+                for candidate in group {
+                    if candidate.path != file
+                        && let Some(tail) = rest.strip_prefix(candidate.stem)
+                        && !tail.starts_with(name_char)
+                    {
+                        candidate.mentioned = true;
+                    }
+                }
+            }
+            rest = &rest[part.len()..];
+        }
+    }
+
+    fn inspect(&mut self, project: &Path, path: &Path) -> Option<()> {
+        let Some(text) = read_text(path).ok()? else {
+            return Some(());
+        };
+        let file = path.strip_prefix(project).ok()?;
+        self.mentions(file, &text);
+        for name in ["import", "require"] {
+            for (start, _) in text.match_indices(name) {
+                if let Some(prefix) = computed_prefix(&text[..start], &text[start + name.len()..]) {
+                    let folder = prefix.rsplit_once('/').unwrap_or(("", "")).0;
+                    self.protected
+                        .insert(relative_path(file.to_str()?, folder)?);
+                }
+            }
+        }
+        Some(())
+    }
+
+    fn finish(self) -> Vec<String> {
+        let mut paths = Vec::new();
+        for candidate in self.by_first_word.into_values().flatten() {
+            if !candidate.mentioned && !protected(&candidate.path, &self.protected) {
+                paths.push(candidate.display.to_owned());
+            }
+        }
+        paths.sort();
+        paths
+    }
+}
+
+fn protected(path: &Path, folders: &BTreeSet<PathBuf>) -> bool {
+    for dir in path.ancestors() {
+        if folders.contains(dir) {
+            return true;
+        }
+    }
+    false
+}
+
+fn read_text(path: &Path) -> io::Result<Option<String>> {
+    if !engine::project_file(path) || fs::metadata(path)?.len() > MAX_BYTES {
+        return Ok(None);
+    }
+    let bytes = fs::read(path)?;
+    if bytes.contains(&0) {
+        return Ok(None);
+    }
+    Ok(String::from_utf8(bytes).ok())
+}
+
+fn candidates<'a>(base: &Path, files: &'a [FileReport], modules: &Modules) -> Option<Search<'a>> {
+    let mut search = Search::default();
+    for file in files {
+        if !file.exports {
+            continue;
+        }
+        let Some(deps) = modules.javascript_and_typescript.get(&file.path) else {
+            continue;
+        };
+        let path = base.join(&file.path);
+        if deps.fan_in == 0 && !entry_point(&path) {
+            search.add(&file.path, path)?;
+        }
+    }
+    (!search.by_first_word.is_empty()).then_some(search)
+}
+
+pub(super) fn find(root: &Path, files: &[FileReport], modules: &Modules) -> Option<Vec<String>> {
+    let root = root.canonicalize().ok()?;
+    let project = project_root(&root)?;
+    let mut search = candidates(root.strip_prefix(project).ok()?, files, modules)?;
+    search_project(project, &mut search)?;
+    Some(search.finish())
+}
+
+fn search_project(project: &Path, search: &mut Search) -> Option<()> {
+    for entry in discovery_walker(project).build() {
+        let entry = entry.ok()?;
+        if entry.error().is_some() {
+            return None;
+        }
+        if entry.file_type()?.is_file() {
+            search.inspect(project, entry.path())?;
+        }
+    }
+    Some(())
+}
+
+fn skip_trivia(mut text: &str) -> Option<&str> {
+    loop {
+        text = text.trim_start();
+        if let Some(comment) = text.strip_prefix("/*") {
+            text = comment.split_once("*/")?.1;
+        } else if let Some(comment) = text.strip_prefix("//") {
+            text = comment.split_once('\n')?.1;
+        } else {
+            return Some(text);
+        }
+    }
+}
+
+fn computed_prefix<'a>(before: &str, after: &'a str) -> Option<&'a str> {
+    if before.ends_with(name_char) {
+        return None;
+    }
+    let args = skip_trivia(after)?.strip_prefix('(')?;
+    argument_prefix(skip_trivia(args)?)
+}
+
+fn argument_prefix(args: &str) -> Option<&str> {
+    let quote = match args.chars().next()? {
+        ')' => return None,
+        quote @ ('\'' | '"' | '`') => quote,
+        _ => return Some(""),
+    };
+    let literal = &args[1..];
+    let (value, tail) = literal.split_once(quote)?;
+    if quote == '`'
+        && let Some((prefix, _)) = value.split_once("${")
+    {
+        return Some(prefix);
+    }
+    (!skip_trivia(tail)?.starts_with([')', ','])).then_some(value)
+}

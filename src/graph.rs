@@ -1,3 +1,9 @@
+//! Purpose: Report local JS and TS dependencies and possible orphan modules.
+//! Invariants: Only context requests inspect the project. Graph evidence never changes a verdict.
+//! Verify: cargo test --locked --test orphans --test cli
+
+mod orphans;
+
 use crate::FileReport;
 use petgraph::{Direction, algo::kosaraju_scc, graphmap::DiGraphMap};
 use serde::Serialize;
@@ -8,6 +14,8 @@ use std::path::{Component, Path, PathBuf};
 pub struct Modules {
     pub javascript_and_typescript: BTreeMap<String, Dependencies>,
     pub cycles: Vec<Vec<String>>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub possible_orphans: Vec<String>,
 }
 
 impl Modules {
@@ -67,7 +75,7 @@ fn resolve<'a>(file: &str, import: &str, paths: &BTreeSet<&'a str>) -> Option<&'
         .find_map(|candidate| paths.get(candidate.as_str()).copied())
 }
 
-pub fn analyze(files: &[FileReport]) -> Modules {
+pub fn analyze(files: &[FileReport], root: Option<&Path>) -> Modules {
     let mut graph = DiGraphMap::<&str, ()>::new();
     let mut result = Modules::default();
     let sources = files
@@ -107,5 +115,8 @@ pub fn analyze(files: &[FileReport]) -> Modules {
         }
     }
     result.cycles.sort();
+    if let Some(root) = root {
+        result.possible_orphans = orphans::find(root, files, &result).unwrap_or_default();
+    }
     result
 }
