@@ -1,7 +1,10 @@
-//! Purpose: Retry rejected TypeScript, TSX and Rust syntax once.
+//! Purpose: Retry rejected TypeScript, JavaScript, JSX, TSX and Rust syntax once.
 //! Invariants: Edits preserve byte offsets and must match the expected nodes in a clean tree.
-//! Verify: cargo test --locked --test type_variance --test cli
+//! Verify: cargo test --locked --test parse_typescript --test type_variance --test cli
 
+mod attributes;
+mod jsx;
+mod types;
 mod using_name;
 mod variance;
 
@@ -9,11 +12,11 @@ use big_code_analysis::{Ast, LANG, Source, tree_sitter::Node};
 
 #[derive(Clone, Copy)]
 enum Change {
-    TypeExport,
     TsxAny,
     Variance { spaces: &'static str, name: usize },
     UsingName([u8; 5]),
     Signature,
+    Fill(Fill, usize),
     MacroToken,
     MacroSpace(usize),
 }
@@ -21,11 +24,11 @@ enum Change {
 impl Change {
     fn label(self) -> &'static str {
         match self {
-            Self::TypeExport => "typescript_type_export",
             Self::TsxAny => "tsx_angle_assertion",
             Self::Variance { .. } => "typescript_variance",
             Self::UsingName(_) => "typescript_using_name",
             Self::Signature => "typescript_call_signatures",
+            Self::Fill(kind, _) => kind.label(),
             Self::MacroToken => "rust_macro_punctuation",
             Self::MacroSpace(_) => "rust_macro_spacing",
         }
@@ -33,13 +36,21 @@ impl Change {
 
     fn replacement(&self) -> &str {
         match self {
-            Self::TypeExport => "    ",
             Self::TsxAny => "!    ",
             Self::Variance { spaces, .. } => spaces,
             Self::UsingName(name) => str::from_utf8(name).expect("ASCII identifier"),
             Self::Signature => ";",
             Self::MacroToken => "@",
-            Self::MacroSpace(_) => " ",
+            Self::Fill(Fill::ImportType, _) => "_",
+            Self::Fill(Fill::JsxAmpersand, _) => "+",
+            Self::MacroSpace(_) | Self::Fill(..) => " ",
+        }
+    }
+
+    fn len(self) -> usize {
+        match self {
+            Self::Fill(_, len) => len,
+            _ => self.replacement().len(),
         }
     }
 
@@ -52,14 +63,14 @@ impl Change {
 
     fn valid(self, root: Node, pos: usize) -> bool {
         let pos = self.target_position(pos);
-        let Some(n) = root.descendant_for_byte_range(pos, pos + self.replacement().len()) else {
+        let Some(n) = root.descendant_for_byte_range(pos, pos + self.len()) else {
             return false;
         };
         match self {
-            Self::TypeExport => valid_type_export(n),
             Self::TsxAny => valid_tsx_assertion(n, pos),
             Self::Variance { name, .. } => variance::valid(n, pos, name),
             Self::UsingName(_) => using_name::valid(n, pos),
+            Self::Fill(kind, len) => kind.valid(root, n, pos, len),
             Self::Signature => {
                 n.kind() == ";"
                     && n.parent()
@@ -75,6 +86,40 @@ impl Change {
                         matches!(p.kind(), "token_binding_pattern" | "token_repetition")
                     })
             }
+        }
+    }
+}
+
+#[derive(Clone, Copy)]
+enum Fill {
+    TypeExport,
+    ImportType,
+    TaggedTemplate,
+    ExportAttributes(usize),
+    AbstractOverride,
+    JsxAmpersand,
+}
+
+impl Fill {
+    fn label(self) -> &'static str {
+        match self {
+            Self::TypeExport => "typescript_type_export",
+            Self::ImportType => "typescript_import_type",
+            Self::TaggedTemplate => "typescript_tagged_template",
+            Self::ExportAttributes(_) => "export_attributes",
+            Self::AbstractOverride => "typescript_abstract_override",
+            Self::JsxAmpersand => "jsx_ampersand",
+        }
+    }
+
+    fn valid(self, root: Node, n: Node, pos: usize, len: usize) -> bool {
+        match self {
+            Self::TypeExport => valid_type_export(n),
+            Self::ImportType => types::valid_import(n, pos..pos + len),
+            Self::TaggedTemplate => types::valid_tag(n, pos..pos + len),
+            Self::ExportAttributes(source_end) => attributes::valid(root, source_end),
+            Self::AbstractOverride => types::valid_field(n, pos),
+            Self::JsxAmpersand => jsx::valid(n),
         }
     }
 }
@@ -141,6 +186,7 @@ fn signatures(root: Node, code: &str, changes: &mut Vec<(usize, Change)>) {
 }
 
 fn typescript_recovery(root: Node, code: &str, lang: LANG, changes: &mut Vec<(usize, Change)>) {
+    types::collect(root, code, changes);
     signatures(root, code, changes);
     using_name::collect(root, code, changes);
     if lang == LANG::Tsx {
@@ -165,7 +211,7 @@ fn edits(root: Node, code: &str, lang: LANG) -> Vec<(usize, Change)> {
                 && n.prev_sibling().is_some_and(|s| s.kind() == "export")
                 && n.next_sibling().is_some_and(|s| s.kind() == "*")
             {
-                changes.push((n.start_byte(), Change::TypeExport));
+                changes.push((n.start_byte(), Change::Fill(Fill::TypeExport, 4)));
             } else if typescript {
                 unresolved_typescript_error = true;
             } else if text == "$"
@@ -195,20 +241,57 @@ fn edits(root: Node, code: &str, lang: LANG) -> Vec<(usize, Change)> {
     changes
 }
 
+fn fill(bytes: &mut [u8], replacement: u8) {
+    for b in bytes {
+        if !matches!(b, b'\r' | b'\n') {
+            *b = replacement;
+        }
+    }
+}
+
 fn apply(code: &str, changes: &[(usize, Change)]) -> (String, Vec<&'static str>) {
-    let mut adjusted = code.to_owned();
+    let mut adjusted = code.as_bytes().to_vec();
     let mut labels = Vec::new();
     for &(pos, change) in changes {
         let text = change.replacement();
-        adjusted.replace_range(pos..pos + text.len(), text);
+        let bytes = &mut adjusted[pos..pos + change.len()];
+        if matches!(change, Change::Fill(..)) {
+            fill(bytes, text.as_bytes()[0]);
+        } else {
+            bytes.copy_from_slice(text.as_bytes());
+        }
         if let Change::MacroSpace(offset) = change {
-            adjusted.replace_range(pos + offset..pos + offset + 1, "$");
+            adjusted[pos + offset] = b'$';
         }
         if !labels.contains(&change.label()) {
             labels.push(change.label());
         }
     }
-    (adjusted, labels)
+    (
+        String::from_utf8(adjusted).expect("edits cover whole tokens"),
+        labels,
+    )
+}
+
+fn collect(root: Node, code: &str, lang: LANG) -> Vec<(usize, Change)> {
+    let mut changes = Vec::new();
+    if matches!(lang, LANG::Typescript | LANG::Tsx) {
+        types::nested_tags(root, code, &mut changes);
+    }
+    if !root.has_error() {
+        return changes;
+    }
+    match lang {
+        LANG::Rust => return edits(root, code, lang),
+        LANG::Typescript | LANG::Tsx => changes.extend(edits(root, code, lang)),
+        LANG::Javascript | LANG::Mozjs => {}
+        _ => return changes,
+    }
+    attributes::collect(root, code, &mut changes);
+    if lang != LANG::Typescript {
+        jsx::collect(root, code, &mut changes);
+    }
+    changes
 }
 
 pub(super) fn parse(
@@ -220,10 +303,7 @@ pub(super) fn parse(
         |text: &str| Ast::parse(Source::new(lang, text.as_bytes()).with_name(Some(name.into())));
     let original = parse(code).map_err(|e| e.to_string())?;
     let root = original.as_tree_sitter().root_node();
-    if !root.has_error() || !matches!(lang, LANG::Typescript | LANG::Tsx | LANG::Rust) {
-        return Ok((original, Vec::new()));
-    }
-    let changes = edits(root, code, lang);
+    let changes = collect(root, code, lang);
     if changes.is_empty() {
         return Ok((original, Vec::new()));
     }

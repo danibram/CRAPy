@@ -87,7 +87,10 @@ pub(super) fn valid(n: Node, pos: usize) -> bool {
 }
 
 fn needs_original_text(edit: &(usize, Change)) -> bool {
-    matches!(edit.1, Change::UsingName(_) | Change::TsxAny)
+    matches!(
+        edit.1,
+        Change::UsingName(_) | Change::TsxAny | Change::Fill(..)
+    )
 }
 
 pub(super) fn restore(ast: Ast, code: &str, changes: &[(usize, Change)]) -> Result<Ast, String> {
