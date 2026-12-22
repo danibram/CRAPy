@@ -13,6 +13,7 @@ The CLI and Rust library use Big Code Analysis and default to `crapy-structural-
 
 ## Review decisions
 
+- In the [E8 feedback study](feedback.md), two models preferred code written with CRAPy's findings over code written with test results alone on all 12 Python and TypeScript tasks. Adding extraction hints lost 9 of 12 tasks against findings alone. A sentence asking for maintainable code did about as well as the hints.
 - [Published human judgments](published-reviews.md) cover method length in JavaScript and Python and review comments across all five languages. Lowering the limit to 40 lines flagged four more JavaScript methods without catching any more that reviewers labeled long.
 - [Review decision calibration](review.md) compares 720 functions in JavaScript, TypeScript, Go, Python and Rust against PR decisions and inline comments. The default flagged 90 of 206 functions linked to structural requests. The [follow-up study](review-signals.md) tests extra checks and prepares a blind comparison of 15 pairs in Python and TypeScript.
 
