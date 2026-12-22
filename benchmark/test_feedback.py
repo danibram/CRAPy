@@ -141,6 +141,17 @@ class FeedbackTests(unittest.TestCase):
             self.assertEqual((record["tests_pass"], record["hidden_pass"]), (False, False))
             self.assertIsNone(record["cognitive_after"])
 
+    def test_a_warning_is_shown_but_does_not_fail_the_check(self):
+        # The first loop alone passes the limits and stays above the warning level.
+        second = BASE.index("    for item in items:\n        if item[\"kind\"] == \"food\" and")
+        for name in ("py-a", "py-b"):
+            path = self.root / "tasks" / name / "repo/bill.py"
+            path.write_text(BASE[:second] + "    return total\n")
+        records, calls = self.run_study(DONE, "warned", "--repeats", "1"), self.calls()
+        for record, call in zip(records, calls):
+            self.assertEqual(call["code"], 0)
+            self.assertEqual("Warning  bill.py:1 bill" in call["check"], record["arm"] != "none")
+
     def test_an_interrupted_study_resumes_without_repeating_a_trial(self):
         self.run_study()
         path = self.root / "out/records.jsonl"
