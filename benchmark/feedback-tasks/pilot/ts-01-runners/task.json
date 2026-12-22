@@ -1,0 +1,8 @@
+{
+  "id": "ts-01-runners",
+  "language": "typescript",
+  "file": "runners.ts",
+  "function": "selectRunner",
+  "request": "In selectRunner, reserve a runner for specific projects when any of its labels starts with the literal prefix 'reserved:'. At least one such label must have a nonempty suffix equal to the full job project, with exact case and no trimming. A bare 'reserved:' restricts the runner but grants no access. Apply this rule to trusted and untrusted jobs even if the job requests no labels. Keep all existing eligibility checks, including required labels and isolation. A matching reservation gives no score bonus. Keep fleet order for ties and return null if no runner qualifies.",
+  "test": "node --test"
+}
