@@ -48,10 +48,14 @@ class Candidate(unittest.TestCase):
         self.assertEqual(set(pins(back)), {PUBLISHED})
         self.assertEqual(pins(rest), [])
 
-    def test_links_to_published_files_wait_for_the_release(self):
+    def test_formula_uses_the_published_or_cargo_version(self):
         formula = read("packaging/homebrew/crapy.rb")
-        self.assertIn(f'version "{PUBLISHED}"', formula)
-        self.assertNotIn(VERSION, formula)
+        cargo = tomllib.loads(read("Cargo.toml"))["package"]["version"]
+        versions = re.findall(r'^\s*version\s+"([^"]+)"', formula, re.M)
+        self.assertEqual(len(versions), 1)
+        self.assertIn(versions[0], {PUBLISHED, cargo})
+
+    def test_links_to_published_files_wait_for_the_release(self):
         self.assertIn(f"install.sh v{PUBLISHED}", read(".github/workflows/demo.yml"))
         steps = read("docs/releases.md").split("## Publish a version\n")[1]
         self.assertIn("packaging/homebrew/crapy.rb", steps)

@@ -20,6 +20,35 @@ fn javascript(body: &str, policy: &Policy) -> Hint {
     result.remove(0)
 }
 
+#[test]
+fn hints_follow_same_line_callbacks_after_edits_to_the_report() {
+    let dir = tempfile::tempdir().unwrap();
+    let callback = "(x) => { if (x) { return 1; } }";
+    let code = format!("call({callback}, {callback});");
+    std::fs::write(dir.path().join("a.js"), code).unwrap();
+    let policy = Policy {
+        hints: true,
+        cognitive: 0,
+        ..Policy::default()
+    };
+    let mut report = crate::analyze(dir.path(), policy.clone(), None).unwrap();
+    let other = crate::analyze(dir.path(), policy, None).unwrap();
+    let functions = &report.files[0].functions;
+    let (first, second) = (&functions[0], &functions[1]);
+    assert_eq!((&first.name, first.line), (&second.name, second.line));
+    assert!(other.hint_for(first).is_none());
+
+    report.hints.as_mut().unwrap().reverse();
+    let hints = report.hints.as_ref().unwrap();
+    assert!(std::ptr::eq(report.hint_for(first).unwrap(), &hints[1]));
+    assert!(std::ptr::eq(report.hint_for(second).unwrap(), &hints[0]));
+    report.hints.as_mut().unwrap().remove(0);
+    assert!(report.hint_for(second).is_none());
+    assert!(report.hint_for(first).is_some());
+    report.hints.as_mut().unwrap().clear();
+    assert!(report.hint_for(first).is_none());
+}
+
 fn review_nested(body: &str) -> Option<Extract> {
     let policy = Policy {
         nesting: 3,

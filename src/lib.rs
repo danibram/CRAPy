@@ -34,6 +34,7 @@ use ignore::WalkBuilder;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
@@ -164,9 +165,21 @@ impl Policy {
     }
 }
 
+// Each function and its rows keep the same allocation alive, even across vector moves.
+#[derive(Clone, Debug, Default)]
+struct FunctionId(Arc<()>);
+
+impl PartialEq for FunctionId {
+    fn eq(&self, other: &Self) -> bool {
+        Arc::ptr_eq(&self.0, &other.0)
+    }
+}
+
 #[derive(Default, Debug, Serialize)]
 #[non_exhaustive]
 pub struct Function {
+    #[serde(skip)]
+    id: FunctionId,
     pub verdict: &'static str,
     #[serde(serialize_with = "serialize_health")]
     pub structural_health: f64,
@@ -244,6 +257,16 @@ fn serialize_health<S: serde::Serializer>(value: &f64, serializer: S) -> Result<
 }
 
 impl Function {
+    fn select_rows<'a>(&self, rows: &'a [Finding]) -> Vec<&'a Finding> {
+        let mut selected = Vec::new();
+        for row in rows {
+            if row.owner == self.id {
+                selected.push(row);
+            }
+        }
+        selected
+    }
+
     fn lexical_scope(&self) -> Option<&[ScopePart]> {
         self.scope_evidence
             .complete
@@ -291,6 +314,8 @@ pub struct FileReport {
 #[derive(Debug, Serialize)]
 #[non_exhaustive]
 pub struct Finding {
+    #[serde(skip)]
+    owner: FunctionId,
     pub file: String,
     pub line: usize,
     pub function: String,
@@ -359,16 +384,47 @@ impl Report {
         file
     }
 
+    /// Returns this function's hint if it remains in the report.
     pub fn hint_for(&self, function: &Function) -> Option<&hints::Hint> {
-        self.hints.as_ref()?.get(function.hint_index?)
+        let hints = self.hints.as_ref()?;
+        let original = function.hint_index?;
+        for index in std::iter::once(original).chain(0..hints.len()) {
+            if let Some(hint) = hints.get(index)
+                && hint.owner == function.id
+            {
+                return Some(hint);
+            }
+        }
+        None
     }
 
-    pub fn findings_for(&self, function: &Function) -> &[Finding] {
-        &self.findings[function.findings.clone()]
+    // Callers can move rows between the two vectors. Check both ranges before
+    // trusting either, including an empty range. Only the scan can create rows.
+    fn indexed_rows(&self, function: &Function) -> Option<(&[Finding], &[Finding])> {
+        let findings = self.findings.get(function.findings.clone())?;
+        let warnings = self.warnings.get(function.warnings.clone())?;
+        for row in findings.iter().chain(warnings) {
+            if row.owner != function.id {
+                return None;
+            }
+        }
+        Some((findings, warnings))
     }
 
-    pub fn warnings_for(&self, function: &Function) -> &[Finding] {
-        &self.warnings[function.warnings.clone()]
+    /// Returns this function's findings in the current order of `self.findings`.
+    pub fn findings_for(&self, function: &Function) -> Vec<&Finding> {
+        match self.indexed_rows(function) {
+            Some((rows, _)) => rows.iter().collect(),
+            None => function.select_rows(&self.findings),
+        }
+    }
+
+    /// Returns this function's warnings in the current order of `self.warnings`.
+    pub fn warnings_for(&self, function: &Function) -> Vec<&Finding> {
+        match self.indexed_rows(function) {
+            Some((_, rows)) => rows.iter().collect(),
+            None => function.select_rows(&self.warnings),
+        }
     }
 
     /// Use the original project directory for orphan checks on a candidate snapshot.
@@ -563,9 +619,13 @@ fn source_path<'a>(directory: Option<&Path>, path: &'a Path) -> &'a Path {
 fn scan_sources(directory: Option<&Path>, policy: &Policy, queue: &scan::Queue) {
     while let Some(job) = queue.next() {
         let path = &job.path;
-        let display = source_path(directory, path).to_string_lossy();
+        let relative = source_path(directory, path);
+        let Some(display) = relative.to_str() else {
+            job.finish(Err(format!("Non-UTF-8 source path {relative:?}")));
+            continue;
+        };
         let name = engine::Source {
-            path: &display,
+            path: display,
             policy: policy.hints.then_some(policy),
         };
         let scanned = std::fs::read_to_string(path)
@@ -574,7 +634,10 @@ fn scan_sources(directory: Option<&Path>, policy: &Policy, queue: &scan::Queue) 
                 std::panic::catch_unwind(|| engine::scan(&name, &code))
                     .map_err(|_| "Analyzer failed while processing source".to_string())?
             });
-        job.finish(scanned);
+        match scanned {
+            Ok(file) => job.finish(Ok(file)),
+            Err(e) => job.finish(Err(format!("{display}: {e}"))),
+        }
     }
 }
 
@@ -597,10 +660,7 @@ fn scan_into_report(
                 }
                 report.files.push(file)
             }
-            Err(e) => {
-                let display = source_path(directory, &path).display();
-                report.errors.push(format!("{display}: {e}"));
-            }
+            Err(e) => report.errors.push(e),
         }
     }
 }
@@ -666,4 +726,57 @@ fn analyze_files(
     report.errors.extend(coverage.errors());
     evaluate(&mut report, model);
     Ok(report)
+}
+
+#[cfg(unix)]
+#[test]
+fn scan_rejects_each_non_utf8_path_before_reading_it() {
+    use std::ffi::OsStr;
+    use std::os::unix::ffi::OsStrExt;
+
+    let root = Path::new("src");
+    let queue = scan::Queue::new(vec![
+        root.join(OsStr::from_bytes(b"x\xff.js")),
+        root.join(OsStr::from_bytes(b"x\xfe.js")),
+    ]);
+    scan_sources(Some(root), &Policy::default(), &queue);
+    let mut errors = Vec::new();
+    for (_, result) in queue.into_results() {
+        let error = result.err().unwrap();
+        assert!(error.contains("UTF-8"));
+        errors.push(error);
+    }
+    assert_eq!(errors.len(), 2);
+    assert_ne!(errors[0], errors[1]);
+}
+
+#[test]
+fn lookups_follow_rows_moved_between_findings_and_warnings() {
+    let dir = tempfile::tempdir().unwrap();
+    let code = "function f(x) { if (x) { return 1; } else { return 1; } }";
+    std::fs::write(dir.path().join("a.js"), code).unwrap();
+    let policy = Policy {
+        cognitive: 0,
+        hints: true,
+        ..Policy::default()
+    };
+    let mut report = analyze(dir.path(), policy, None).unwrap();
+    let function = &report.files[0].functions[0];
+    assert_eq!(report.findings_for(function).len(), 2);
+    assert!(report.warnings_for(function).is_empty());
+
+    report.warnings.push(report.findings.remove(0));
+    let findings = report.findings_for(function);
+    let warnings = report.warnings_for(function);
+    assert_eq!(findings.len(), 1);
+    assert_eq!(warnings.len(), 1);
+    assert!(std::ptr::eq(findings[0], &report.findings[0]));
+    assert!(std::ptr::eq(warnings[0], &report.warnings[0]));
+
+    let json = serde_json::to_value(&report).unwrap();
+    assert!(json["files"][0]["functions"][0].get("id").is_none());
+    for key in ["findings", "warnings", "hints"] {
+        assert!(json[key][0].is_object());
+        assert!(json[key][0].get("owner").is_none());
+    }
 }

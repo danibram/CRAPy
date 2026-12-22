@@ -69,7 +69,7 @@ The [release workflow](../.github/workflows/release.yml) reads the version from 
 1. Open [Actions → Release](https://github.com/danibram/CRAPy/actions/workflows/release.yml) on `main`. Leave `check_only` selected to test the packaged crate and verify trusted publishing without uploading a release.
 2. To publish, run it again with `check_only` cleared, or push a matching `vMAJOR.MINOR.PATCH` tag. Use one trigger per release.
 3. Check the [crate](https://crates.io/crates/crapy) and the [GitHub assets](https://github.com/danibram/CRAPy/releases). Verify both commands using a fresh install.
-4. Once GitHub publishes the archives and `SHA256SUMS`, update the version and archive URLs in `packaging/homebrew/crapy.rb`. Copy each archive's new checksum from `SHA256SUMS` into its `sha256` entry.
+4. Once GitHub publishes the archives and `SHA256SUMS`, update the version and archive URLs in `packaging/homebrew/crapy.rb`. Copy each archive's new checksum from `SHA256SUMS` into its `sha256` entry. Run `python3 -I tests/acceptance/homebrew.py` to check the formula.
 
 The workflow builds five native archives and runs the packaged executables on each platform. It also tests the shell installer or the PowerShell instructions with local fixtures and saves an installation log for each platform as a separate workflow artifact. After the builds and package tests pass, GitHub exchanges its identity for a temporary publishing credential through the [official Rust action](https://github.com/rust-lang/crates-io-auth-action). The [trusted publisher](https://crates.io/crates/crapy/settings) must match `danibram/CRAPy`, `release.yml` and the `crates-io` environment. No long-lived Cargo token is stored in the repository.
 

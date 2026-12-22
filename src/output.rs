@@ -93,7 +93,7 @@ fn evidence(out: &mut dyn Write, line: usize, start: usize) -> io::Result<()> {
     Ok(())
 }
 
-fn print_metrics(out: &mut dyn Write, items: &[Finding], start: usize) -> io::Result<()> {
+fn print_metrics(out: &mut dyn Write, items: &[&Finding], start: usize) -> io::Result<()> {
     for item in items {
         write!(
             out,
@@ -108,7 +108,7 @@ fn print_metrics(out: &mut dyn Write, items: &[Finding], start: usize) -> io::Re
 
 fn print_group(
     out: &mut dyn Write,
-    items: &[Finding],
+    items: &[&Finding],
     prefix: &str,
     hint: Option<&Hint>,
 ) -> io::Result<()> {
@@ -130,12 +130,12 @@ fn print_group(
 pub fn print_findings(out: &mut dyn Write, report: &Report) -> io::Result<()> {
     for file in &report.files {
         for f in &file.functions {
-            print_group(out, report.findings_for(f), "", report.hint_for(f))?;
+            print_group(out, &report.findings_for(f), "", report.hint_for(f))?;
         }
     }
     for file in &report.files {
         for f in &file.functions {
-            print_group(out, report.warnings_for(f), "Warning  ", None)?;
+            print_group(out, &report.warnings_for(f), "Warning  ", None)?;
         }
     }
     Ok(())

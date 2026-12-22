@@ -236,6 +236,10 @@ Follow a hint only if you can give the helper a meaningful name. CRAPy infers in
 
 ## Call CRAPy from Rust
 
+For a function in `report.files[i].functions`, `report.findings_for(function)` and `report.warnings_for(function)` return `Vec<&Finding>` in the current order of each vector. `report.hint_for(function)` returns `Option<&Hint>`. You can sort, filter or clear the rows. A function from a separate scan of the same source gets empty vectors and no hint.
+
+CRAPy uses a private identity to distinguish functions, even callbacks with the same name on the same line. JSON omits this identity. A finding's `line` can point to evidence inside the function.
+
 Run `cargo add crapy` in your application to use the [published library](https://docs.rs/crapy). For a Rust application next to a CRAPy checkout, add a path dependency to the application's `Cargo.toml`.
 
 ```toml

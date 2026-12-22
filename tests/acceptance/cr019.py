@@ -13,7 +13,7 @@ import unittest
 from pathlib import Path
 
 BASE = Path(__file__).resolve().parents[2]
-FORMULA = "packaging/homebrew/crapy.rb"
+FORMULA = "research/homebrew-0.2.1.rb"
 RECORD = "research/homebrew.json"
 NOTE = "research/homebrew.md"
 RELEASE = "v0.2.1"
@@ -98,7 +98,7 @@ def replay(base=BASE, mutate=None):
     check({a["name"]: a["sha256"] for a in assets} == SUMS, "recorded assets differ from the pinned SHA256SUMS")
     formula = (base / FORMULA).read_bytes()
     verify_formula(formula.decode())
-    check(record["formula"]["path"] == FORMULA, "the record names another formula")
+    check(record["formula"]["path"] == "packaging/homebrew/crapy.rb", "the record names another formula")
     check(record["formula"]["sha256"] == sha(formula), "the capture used another version of the formula")
     steps = record["capture"]["steps"]
     check(sorted(steps) == sorted(STEPS), f"recorded steps {sorted(steps)} differ from {sorted(STEPS)}")

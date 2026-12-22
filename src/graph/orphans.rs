@@ -67,7 +67,11 @@ fn separator(c: char) -> bool {
 }
 
 fn name_char(c: char) -> bool {
-    c.is_alphanumeric() || matches!(c, '_' | '-' | '$')
+    c == '-' || identifier_char(c)
+}
+
+fn identifier_char(c: char) -> bool {
+    c.is_alphanumeric() || matches!(c, '_' | '$')
 }
 
 struct Candidate<'a> {
@@ -220,7 +224,7 @@ fn skip_trivia(mut text: &str) -> Option<&str> {
 }
 
 fn computed_prefix<'a>(before: &str, after: &'a str) -> Option<&'a str> {
-    if before.ends_with(name_char) {
+    if before.ends_with(identifier_char) {
         return None;
     }
     let args = skip_trivia(after)?.strip_prefix('(')?;

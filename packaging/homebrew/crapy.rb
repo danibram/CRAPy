@@ -1,6 +1,6 @@
 # Purpose: Install the prebuilt CRAPy commands on macOS and Linux.
 # Invariants: Each target uses the archive from install.sh and its digest from the release SHA256SUMS.
-# Verify: python3 -I tests/acceptance/cr019.py -v Formula
+# Verify: python3 -I tests/acceptance/homebrew.py
 
 class Crapy < Formula
   desc "Check function complexity, structure and test coverage"

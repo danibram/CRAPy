@@ -2,7 +2,7 @@
 //! Invariants: Scans and comparisons use the same review limits. Only passing functions warn.
 //! Verify: cargo test --locked --test defaults --test compare --test cli
 
-use crate::{FileReport, Finding, Function, HealthModel, LengthWarning, Policy, scoring};
+use crate::{FileReport, Function, HealthModel, LengthWarning, Policy, scoring};
 
 struct Signal {
     metric: &'static str,
@@ -27,11 +27,12 @@ impl Signal {
         p: &Policy,
         length: Option<&LengthWarning>,
     ) -> Option<usize> {
-        match (self.metric, length) {
-            ("code_lines", _) if self.value > p.code_lines => Some(p.code_lines),
-            ("code_lines", Some(rule)) => rule.applies(f).then_some(rule.code_lines),
-            _ => p.warn.as_ref()?.get(self.metric).copied(),
-        }
+        let configured = match (self.metric, length, &p.warn) {
+            ("code_lines", Some(rule), _) => rule.applies(f).then_some(rule.code_lines),
+            (_, _, Some(warn)) => warn.get(self.metric).copied(),
+            _ => None,
+        };
+        configured.or((self.metric == "code_lines").then_some(p.code_lines))
     }
 
     fn penalty(&self) -> u128 {
@@ -280,13 +281,38 @@ pub(crate) fn review_limits(f: &Function, p: &Policy) -> impl Iterator<Item = Li
         .chain(optional)
 }
 
+struct Finding {
+    file: String,
+    line: usize,
+    function: String,
+    metric: &'static str,
+    value: f64,
+    bound: &'static str,
+    limit: f64,
+}
+
+impl Finding {
+    fn for_function(self, f: &Function) -> crate::Finding {
+        crate::Finding {
+            owner: f.id.clone(),
+            file: self.file,
+            line: self.line,
+            function: self.function,
+            metric: self.metric,
+            value: self.value,
+            bound: self.bound,
+            limit: self.limit,
+        }
+    }
+}
+
 pub fn evaluate(
     f: &mut Function,
     p: &Policy,
     length: Option<&LengthWarning>,
     file: &str,
-    findings: &mut Vec<Finding>,
-    warnings: &mut Vec<Finding>,
+    findings: &mut Vec<crate::Finding>,
+    warnings: &mut Vec<crate::Finding>,
     errors: &mut Vec<String>,
 ) {
     let rules = signals(f, p);
@@ -304,13 +330,9 @@ pub fn evaluate(
     for s in &rules {
         if s.requires_review(f, p) {
             f.smells.push(s.smell);
-            findings.push(finding(
-                s.metric,
-                s.value as f64,
-                "max",
-                s.limit as f64,
-                f.evidence_line(s.metric),
-            ));
+            let line = f.evidence_line(s.metric);
+            let row = finding(s.metric, s.value as f64, "max", s.limit as f64, line);
+            findings.push(row.for_function(f));
         }
     }
     for Limit {
@@ -332,7 +354,8 @@ pub fn evaluate(
                 ));
             }
             Some(v) if bound.exceeds(v, limit) => {
-                findings.push(finding(metric, v, bound.as_str(), limit, f.line));
+                let row = finding(metric, v, bound.as_str(), limit, f.line);
+                findings.push(row.for_function(f));
             }
             _ => {}
         }
@@ -344,13 +367,9 @@ pub fn evaluate(
             if let Some(limit) = s.warning_limit(f, p, length)
                 && s.value > limit
             {
-                warnings.push(finding(
-                    s.metric,
-                    s.value as f64,
-                    "max",
-                    limit as f64,
-                    f.evidence_line(s.metric),
-                ));
+                let line = f.evidence_line(s.metric);
+                let row = finding(s.metric, s.value as f64, "max", limit as f64, line);
+                warnings.push(row.for_function(f));
             }
         }
     }
