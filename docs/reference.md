@@ -308,9 +308,15 @@ fn main() -> ExitCode {
 
 ## Metrics and scope
 
-[Big Code Analysis 2.6.0](https://docs.rs/big-code-analysis/latest/big_code_analysis/) parses the source. A [compatibility pass](architecture.md#grammar-compatibility) can retry a rejected Go, TypeScript, TSX, JavaScript, JSX or Rust file once. The CLI reports those adaptations in text and in `files[].syntax_adaptations`. CRAPy validates the tree before accepting metrics and uses that tree for its own measurements. The [engine adapter](../src/engine.rs) uses the matching `big-code-analysis-ast` release for function boundaries and call classification. CRAPy builds without the VCS feature.
+[Big Code Analysis 2.6.0](https://docs.rs/big-code-analysis/latest/big_code_analysis/) parses the source. A [compatibility pass](architecture.md#grammar-compatibility) can retry Go, TypeScript, TSX, JavaScript, JSX and Rust files. The CLI reports those adaptations in text and in `files[].syntax_adaptations`. CRAPy validates the tree before accepting metrics and uses that tree for its own measurements. The [engine adapter](../src/engine.rs) uses the matching `big-code-analysis-ast` release for function boundaries and call classification. CRAPy builds without the VCS feature.
 
-The retry preserves byte offsets and line breaks. CRAPy measures the accepted tree with the original source text.
+Each retry preserves byte offsets and line breaks. CRAPy measures the accepted tree with the original source text.
+
+In TypeScript and TSX, the grammar can read a call like `f<import('./m').Row>(x)` as two comparisons. CRAPy tries a plain name in place of each `import()` and checks where the parser puts it. An imported type adds a dependency and contributes no call. A runtime import counts as a call and adds no dependency. CRAPy retries up to three times to restore runtime calls and check imports inside their arguments. It keeps spaced comparisons such as `x < import('./m').T > (y)` when the original tree recognizes both operators.
+
+An import type requires one string literal. Type arguments can follow the imported name, as in `import('./m').Row<C>`. Putting them on `import` itself makes the file unverified.
+
+A template tag with nested type arguments counts as one call. CRAPy checks the type list and verifies that the tag ends where the list begins. It treats `` sql<Array<Row>>`x` `` and `` sql<Array<Row> >`x` `` as identical when comparing branches. A shift such as `` x >> `1` `` adds no call.
 
 | Adaptation | Syntax |
 | --- | --- |
@@ -321,7 +327,7 @@ The retry preserves byte offsets and line breaks. CRAPy measures the accepted tr
 | `rust_negative_const_argument` | A negative integer in a type argument list such as `C<i8, -10>` |
 | `typescript_type_namespace_export` | A type-only namespace re-export such as `export type * as A from "x"` |
 | `typescript_export_import` | An exported import assignment such as `export import X = require('./x')` |
-| `typescript_import_type` | `import("x")` in a type argument or with `[]`, an indexed access or `readonly` |
+| `typescript_import_type` | An `import("x")` that the parser needs help reading as a type |
 | `null_in_text` | A null character in a string, template, comment or regular expression |
 | `typescript_as_name` | A `let as` declaration the parser reads as a type assertion |
 | `typescript_unique_name` | A variable named `unique` after `<` in a comparison |

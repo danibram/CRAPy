@@ -99,3 +99,44 @@ fn cr068_a_broken_tag_stays_unverified() {
         assert_eq!(report["verdict"], "unverified", "{code}");
     }
 }
+
+#[test]
+fn nested_tags_keep_type_tokens_and_dependencies() {
+    let source = "function f(b) {
+        if (b) { return db.sql<Array<import('./m').Row<C>>>`x`.rows; }
+        else { return db.sql<Array<import('./m').Row<C> /* TODO */ > >`x`.rows; }
+    }";
+    for name in ["a.ts", "a.tsx"] {
+        let file = crapy::measure_source(name, source).unwrap();
+        assert_eq!(file.imports, ["./m".into()].into());
+        assert_eq!(file.todo_comments, 1);
+        let f = &file.functions[0];
+        assert_eq!((f.calls, f.fan_out, f.identical_branches), (2, 1, 1));
+    }
+}
+
+#[test]
+fn nested_tags_do_not_consume_adjacent_expressions() {
+    let source = "function f(x, y) {
+        const a = x >> `1`, b = (x < y) > `2`, c = x < y < x >> `3`;
+        const d = x/* comparison */<y<z>>`4`;
+        return sql<Map<'>' /* < */, () => Row>, Row>`a ${read(x)}`;
+    }";
+    for name in ["a.ts", "a.tsx"] {
+        let file = crapy::measure_source(name, source).unwrap();
+        assert_eq!(file.functions[0].calls, 2);
+    }
+}
+
+#[test]
+fn malformed_nested_tags_stay_unverified() {
+    for argument in ["Array<Row[>", "Array<{ id: }>", "Array<>"] {
+        let code = format!("function f() {{ return sql<{argument}>`x`; }}");
+        for name in ["a.ts", "a.tsx"] {
+            assert!(
+                crapy::measure_source(name, &code).is_err(),
+                "{name}: {code}"
+            );
+        }
+    }
+}

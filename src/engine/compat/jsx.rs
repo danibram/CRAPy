@@ -93,7 +93,7 @@ mod tests {
         let code = "type T = A & B;\nfunction f(a: T, b: T) {\n  return a && b ? <p title='x&y=1'>R&D & friends &amp; {a & b}</p> : null;\n}";
         let lang = LANG::Tsx;
         let ast = Ast::parse(Source::new(lang, code.as_bytes())).unwrap();
-        let edits = collect(ast.as_tree_sitter().root_node(), code, lang);
+        let edits = collect(ast.as_tree_sitter().root_node(), code, lang).unwrap();
         let (adjusted, _) = apply(code, &edits);
         assert_eq!(
             adjusted,
