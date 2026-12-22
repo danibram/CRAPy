@@ -1,18 +1,22 @@
 //! Purpose: Recover imported type arguments, generic template tags and abstract override fields.
 //! Invariants: Only complete type syntax can disappear. The retry must confirm its owner.
-//! Verify: cargo test --locked --test parse_typescript
+//! Verify: cargo test --locked --test parse_typescript --test parse_templates
 
 use super::{Change, Fill, Node};
 use std::ops::Range;
 
-pub(super) fn collect(root: Node, code: &str, changes: &mut Vec<(usize, Change)>) {
+pub(super) fn imports(root: Node, code: &str, changes: &mut Vec<(usize, Change)>) {
     for (pos, _) in code.match_indices("import") {
         if let Some(call) = import_call(root, pos)
-            && in_arguments(call, code)
+            && import_type(root, call, code)
         {
             changes.push((pos, Change::Fill(Fill::ImportType, call.byte_range().len())));
         }
     }
+}
+
+pub(super) fn collect(root: Node, code: &str, changes: &mut Vec<(usize, Change)>) {
+    imports(root, code, changes);
     for (pos, _) in code.match_indices("override") {
         if field_modifier(root, code, pos) {
             changes.push((pos, Change::Fill(Fill::AbstractOverride, 8)));
@@ -40,26 +44,86 @@ fn import_call(root: Node, pos: usize) -> Option<Node> {
     (args.child_count() == 3 && args.named_child(0)?.kind() == "string").then_some(call)
 }
 
+fn import_type(root: Node, call: Node, code: &str) -> bool {
+    !code[call.byte_range()].contains(['\n', '\r'])
+        && (in_arguments(call, code) || (root.has_error() && suffixed_type(root, call, code)))
+}
+
 fn in_arguments(call: Node, code: &str) -> bool {
     let before = code[..call.start_byte()].trim_end();
     let prefix = before.strip_suffix("typeof").unwrap_or(before).trim_end();
-    prefix.ends_with('<')
-        && !code[call.byte_range()].contains(['\n', '\r'])
-        && misread_argument(call, code)
+    prefix.ends_with('<') && misread_argument(call, code)
+}
+
+fn suffixed_type(root: Node, mut node: Node, code: &str) -> bool {
+    while let Some(parent) = node.parent() {
+        match parent.kind() {
+            "member_expression" => node = parent,
+            "readonly_type" => return true,
+            "ERROR" | "type_annotation" | "type_alias_declaration" | "as_expression" => {
+                let next = super::next_token(root, code, node.end_byte());
+                return next.as_ref().map(Node::kind) == Some("[");
+            }
+            _ => break,
+        }
+    }
+    false
 }
 
 // Skip imports the first tree already puts in a type, including types inside generic tags.
 fn misread_argument(mut node: Node, code: &str) -> bool {
     while let Some(parent) = node.parent() {
         match parent.kind() {
-            "unary_expression" | "member_expression" => node = parent,
+            "unary_expression" | "member_expression" | "subscript_expression" => node = parent,
             "binary_expression" => {
-                return code[node.end_byte()..].trim_start().starts_with(['>', ',']);
+                let tail = code[node.end_byte()..].trim_start();
+                return tail.starts_with(['>', ','])
+                    && (awaited_call(parent, code) || rejected_arguments(parent));
             }
             _ => break,
         }
     }
     false
+}
+
+// With a single argument, the grammar can read await f<T>(x) as two
+// comparisons without reporting an error.
+fn awaited_call(expr: Node, code: &str) -> bool {
+    let (Some(left), Some(outer)) = (expr.child_by_field_name("left"), expr.parent()) else {
+        return false;
+    };
+    if left.kind() != "await_expression" || outer.kind() != "binary_expression" {
+        return false;
+    }
+    let rest = code[outer.end_byte()..].trim_start_matches([' ', '\t']);
+    code[left.end_byte()..].starts_with('<')
+        && code[expr.end_byte()..].starts_with(">(")
+        && (rest.is_empty() || rest.starts_with(['\r', '\n']))
+}
+
+// A runtime comparison can have the same prefix. Require a local error before
+// treating its right operand as a type argument in other expressions.
+fn rejected_arguments(mut expr: Node) -> bool {
+    while !expr.has_error() {
+        if expr.next_sibling().as_ref().is_some_and(Node::is_error) {
+            return true;
+        }
+        let Some(parent) = expr.parent() else {
+            return false;
+        };
+        match parent.kind() {
+            "variable_declarator"
+            | "lexical_declaration"
+            | "sequence_expression"
+            | "arguments"
+            | "assignment_expression" => {
+                expr = parent;
+            }
+            "binary_expression" | "ERROR" => return parent.has_error(),
+            _ => return false,
+        }
+    }
+    true
 }
 
 pub(super) fn valid_import(mut node: Node, range: Range<usize>) -> bool {
@@ -68,8 +132,10 @@ pub(super) fn valid_import(mut node: Node, range: Range<usize>) -> bool {
     }
     while let Some(parent) = node.parent() {
         match parent.kind() {
-            "type_arguments" => return true,
-            "type_query" | "member_expression" | "nested_type_identifier" => node = parent,
+            "type_arguments" | "array_type" | "lookup_type" | "readonly_type" => return true,
+            "type_query" | "member_expression" | "nested_identifier" | "nested_type_identifier" => {
+                node = parent
+            }
             _ => break,
         }
     }
@@ -81,13 +147,53 @@ fn template_at(root: Node, pos: usize) -> Option<Node> {
     (template.kind() == "template_string" && template.start_byte() == pos).then_some(template)
 }
 
+// A following member access can put the template inside a separate expression.
+fn before_template(mut node: Node) -> Option<Node> {
+    loop {
+        if let Some(prev) = node.prev_sibling() {
+            return Some(prev);
+        }
+        node = node.parent()?;
+    }
+}
+
 // The grammar inserts a missing ! between a complete instantiation and the template.
+// For array types it can instead put the entire instantiation inside ERROR.
 fn tag_arguments(template: Node) -> Option<Node> {
-    let tag = template.prev_named_sibling()?;
-    if tag.kind() != "non_null_expression" || !tag.child(1)?.is_missing() {
+    let tag = before_template(template)?;
+    let expr = tag.child(0)?;
+    match tag.kind() {
+        "non_null_expression" if tag.child(1)?.is_missing() => {
+            if expr.kind() == "ternary_expression" {
+                array_arguments(expr)
+            } else {
+                complete_arguments(expr)
+            }
+        }
+        "ERROR" if tag.child_count() == 1 => array_arguments(expr),
+        _ => None,
+    }
+}
+
+// The parser can attach the missing ! to the whole conditional.
+fn array_arguments(mut expr: Node) -> Option<Node> {
+    while expr.kind() == "ternary_expression" {
+        expr = expr.child_by_field_name("alternative")?;
+    }
+    let args = complete_arguments(expr)?;
+    for arg in args.named_children(&mut args.walk()) {
+        if arg.kind() == "array_type" {
+            return Some(args);
+        }
+    }
+    None
+}
+
+fn complete_arguments(expr: Node) -> Option<Node> {
+    if expr.kind() != "instantiation_expression" {
         return None;
     }
-    let args = tag.child(0)?.child_by_field_name("type_arguments")?;
+    let args = expr.child_by_field_name("type_arguments")?;
     (!args.has_error()).then_some(args)
 }
 
@@ -173,7 +279,22 @@ fn is_abstract(node: Node) -> bool {
 
 #[cfg(test)]
 mod tests {
+    use super::super::{LANG, parse};
+    use super::template_at;
     use crate::measure_source;
+
+    #[test]
+    fn keeps_comparisons_beside_an_array_tag_with_member_access() {
+        let code = "const check = a < b[0] > `x`; const rows = sql<Row[]>`y`.rows;";
+        let (ast, labels) = parse("a.ts", code, LANG::Typescript).unwrap();
+        assert_eq!(labels, ["typescript_tagged_template"]);
+        assert_eq!(ast.source(), code.as_bytes());
+        let root = ast.as_tree_sitter().root_node();
+        let check = template_at(root, code.find("`x`").unwrap()).unwrap();
+        let query = template_at(root, code.find("`y`").unwrap()).unwrap();
+        assert_eq!(check.parent().unwrap().kind(), "binary_expression");
+        assert_eq!(query.parent().unwrap().kind(), "call_expression");
+    }
 
     #[test]
     fn keeps_import_attributes_dynamic_imports_and_abstract_methods() {
