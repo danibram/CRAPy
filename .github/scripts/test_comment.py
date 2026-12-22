@@ -211,6 +211,18 @@ class CommentTests(unittest.TestCase):
         self.assertIn("- Warnings **1 → 0**", lines)
         self.assertIn("- Import cycles **1 → 0**", lines)
 
+    def test_missing_warning_count_preserves_other_comparisons(self):
+        before = self.report_for(12, 0)
+        after = self.report_for(3, 100)
+        after["warnings"] = []
+        first = self.send("true", "aaaaaaa", before, [], "POST")
+        second = self.send("true", "bbbbbbb", after, [first], "PATCH")
+        current, previous = comment.read_state(second)
+        self.assertIsNone(previous["warnings"])
+        self.assertEqual(current["warnings"], 0)
+        self.assertNotIn("Warnings", second)
+        self.assertIn("CRAP **12 → 3**", second)
+
     def test_existing_reports_and_invalid_history(self):
         first = self.send("per-commit", "aaaaaaa", self.report, [], "POST")
         legacy = first.split(comment.STATE)[0].strip()

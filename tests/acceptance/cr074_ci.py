@@ -19,6 +19,7 @@ sys.dont_write_bytecode = True
 ROOT = Path(__file__).resolve().parents[2]
 CRAPY = Path(os.environ.get("CARGO_TARGET_DIR", ROOT / "target")).resolve() / "debug/crapy"
 ENV = {"GITHUB_REPOSITORY": "org/repo", "GITHUB_SERVER_URL": "https://github.com", "GITHUB_RUN_ID": "1"}
+PUBLISHED = ROOT / "research/homebrew-0.2.1.rb"
 
 
 def load(path):
@@ -53,23 +54,24 @@ class Recipes(unittest.TestCase):
                     self.assertIn("ref: ${{ github.event.pull_request.head.sha }}", block, name)
 
     def test_the_formula_check_accepts_the_next_release_and_rejects_a_mixed_one(self):
-        formula = (ROOT / "packaging/homebrew/crapy.rb").read_text()
-        check = load(ROOT / "tests/acceptance/homebrew.py").verify_formula
-        check(formula)
-        check(formula.replace("0.2.1", "1.0.0"))
+        formula = PUBLISHED.read_text()
+        homebrew = load(ROOT / "tests/acceptance/homebrew.py")
+        homebrew.verify_formula(formula)
+        upcoming = homebrew.next_formula(formula)
+        homebrew.verify_formula(upcoming)
         with self.assertRaises(ValueError):
-            check(formula.replace("0.2.1", "1.0.0", 1))
+            homebrew.verify_formula(upcoming.replace("1.0.0", "2.0.0", 1))
         digest = re.search(r'sha256 "(\w+)"', formula)[1]
         with self.assertRaises(ValueError):
-            check(formula.replace(digest, digest[:-1]))
+            homebrew.verify_formula(formula.replace(digest, digest[:-1]))
 
     def test_the_recorded_trial_survives_the_next_formula(self):
         with tempfile.TemporaryDirectory() as folder:
             base = Path(folder)
             shutil.copytree(ROOT / "research", base / "research", ignore=shutil.ignore_patterns("studies"))
             (base / "packaging/homebrew").mkdir(parents=True)
-            formula = (ROOT / "packaging/homebrew/crapy.rb").read_text()
-            (base / "packaging/homebrew/crapy.rb").write_text(formula.replace("0.2.1", "1.0.0"))
+            homebrew = load(ROOT / "tests/acceptance/homebrew.py")
+            (base / "packaging/homebrew/crapy.rb").write_text(homebrew.next_formula(PUBLISHED.read_text()))
             trial = load(ROOT / "tests/acceptance/cr019.py")
             self.assertEqual(trial.replay(base), trial.replay())
 

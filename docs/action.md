@@ -12,6 +12,16 @@ The README uses `danibram/CRAPy@action-v1.1.0`, which runs CLI 0.2.1. The earlie
 
 Comments run on same-repository `pull_request` events. Forks and Dependabot get checks only. The comment links to the commit and shows up to ten findings, warnings, errors or cycles and the first ten functions. Use the JSON output for the full list.
 
+With `comment: true`, add this block to the job that posts the comment, alongside `runs-on`.
+
+```yaml
+concurrency:
+  group: crapy-comment-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+```
+
+GitHub cancels the previous job when a new push starts another check on the same PR. This keeps the jobs from writing to the same comment at once. The script checks the PR head before writing, but a push during the update can still leave an older result on the PR.
+
 ## What changed since the previous check
 
 The second report links to the previous commit and shows changes in either direction. For example, [adding discount tests](https://github.com/danibram/CRAPy/pull/2#issuecomment-7838296875) brought CRAP from 12 to 3. [Grouping the address fields](https://github.com/danibram/CRAPy/pull/4#issuecomment-7838296341) reduced the parameter count from 6 to 4.
@@ -19,6 +29,8 @@ The second report links to the previous commit and shows changes in either direc
 The published `action-v1.1.0` compares CRAP, line coverage, cyclomatic complexity, parameter count and identical branches. It also compares warning counts and, when both scans include context, import cycle counts. Missing measurements appear as `n/a`. The current policy determines the verdict independently of these changes.
 
 The unreleased action shows cognitive complexity in the function table and tracks changes in cognitive complexity, nesting and code lines. On open PRs, the first run after upgrading from `action-v1.1.0` sets a new baseline. The bot compares the next commit against that baseline.
+
+The bot now compares warning counts only when both reports include them. An empty warning list counts as zero. A configuration error that prevents the scan leaves the count unknown.
 
 The bot reads the last report it posted on the same PR for the same source path and comment mode. A hidden section of the comment stores measurements and hashed file and function identifiers for up to 100 functions, prioritizing those that need review or lack data. A rerun keeps the original comparison. A truncated or missing hidden section only drops the comparison. It never changes the verdict or the exit code.
 
