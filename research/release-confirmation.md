@@ -30,6 +30,12 @@ When length alone triggered review, the models called 9 of 13 functions noise. W
 
 The votes tell us where models saw a change worth making. We did not ask human maintainers whether they would make those changes.
 
+## Later changes
+
+The 1.0.0 candidate gives exactly the same measurements as `ce29636` for all 100 sampled functions.
+
+CR-071 expanded the syntax the parser accepts. We compared the 1.0.0 candidate with `ce29636` on 57,151 files across 40 projects. The candidate parsed every file that `ce29636` could parse and returned identical measurements for every function that `ce29636` measured. It parsed 31 more files. CRAPy flagged 19 functions in those files. None of the 19 were eligible for the original sample.
+
 ## Replay
 
 Run `python3 -I tests/acceptance/cr053.py -v` from the repository root to recount the [recorded votes](release-confirmation.json) and check both thresholds offline.
