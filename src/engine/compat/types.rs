@@ -7,9 +7,27 @@ use std::ops::Range;
 
 pub(super) const IMPORT: &str = "import";
 
+// The grammar can read the outer call as comparisons without reporting an error.
+pub(super) fn validate_imports(root: Node, code: &str) -> Result<(), String> {
+    for (pos, _) in code.match_indices(IMPORT) {
+        if let Some(call) = import_call(root, pos)
+            && let Some(args) = call.child_by_field_name("type_arguments")
+        {
+            let point = args.start_position();
+            return Err(format!(
+                "line {}, column {}: parser rejected type arguments on import",
+                point.row + 1,
+                point.column + 1
+            ));
+        }
+    }
+    Ok(())
+}
+
 pub(super) fn imports(root: Node, code: &str, changes: &mut Vec<(usize, Change)>) {
     for (pos, _) in code.match_indices(IMPORT) {
         if let Some(call) = import_call(root, pos)
+            && single_module_specifier(call)
             && import_type(root, call, code)
         {
             changes.push((pos, Change::Fill(Fill::ImportType, call.byte_range().len())));
@@ -36,31 +54,35 @@ pub(super) fn collect(root: Node, code: &str, changes: &mut Vec<(usize, Change)>
     }
 }
 
-fn argument_kind(child: Node) -> Option<&'static str> {
+pub(super) fn argument_kind(child: Node) -> Option<&'static str> {
     (!crate::syntax::comment(child)).then_some(child.kind())
 }
 
 fn import_call(root: Node, pos: usize) -> Option<Node> {
     let keyword = root.descendant_for_byte_range(pos, pos + IMPORT.len())?;
-    let call = keyword.parent()?.parent()?;
-    if keyword.kind() != IMPORT || call.kind() != "call_expression" || call.has_error() {
-        return None;
-    }
-    let args = call.child_by_field_name("arguments")?;
-    args.children(&mut args.walk())
-        .filter_map(argument_kind)
-        .eq(["(", "string", ")"])
+    let callee = keyword.parent()?;
+    let call = callee.parent()?;
+    (callee.kind() == IMPORT && call.kind() == "call_expression" && !call.has_error())
         .then_some(call)
 }
 
-fn import_type(root: Node, call: Node, code: &str) -> bool {
-    in_arguments(call, code) || (root.has_error() && suffixed_type(root, call, code))
+fn single_module_specifier(call: Node) -> bool {
+    let Some(args) = call.child_by_field_name("arguments") else {
+        return false;
+    };
+    args.children(&mut args.walk())
+        .filter_map(argument_kind)
+        .eq(["(", "string", ")"])
 }
 
-fn in_arguments(call: Node, code: &str) -> bool {
+fn import_type(root: Node, call: Node, code: &str) -> bool {
+    in_arguments(root, call, code) || (root.has_error() && suffixed_type(root, call, code))
+}
+
+fn in_arguments(root: Node, call: Node, code: &str) -> bool {
     let before = code[..call.start_byte()].trim_end();
     let prefix = before.strip_suffix("typeof").unwrap_or(before).trim_end();
-    prefix.ends_with('<') && misread_argument(call, code)
+    prefix.ends_with('<') && misread_argument(root, call, code)
 }
 
 fn suffixed_type(root: Node, mut node: Node, code: &str) -> bool {
@@ -79,14 +101,16 @@ fn suffixed_type(root: Node, mut node: Node, code: &str) -> bool {
 }
 
 // Skip imports the first tree already puts in a type, including types inside generic tags.
-fn misread_argument(mut node: Node, code: &str) -> bool {
+fn misread_argument(root: Node, mut node: Node, code: &str) -> bool {
     while let Some(parent) = node.parent() {
         match parent.kind() {
             "unary_expression" | "member_expression" | "subscript_expression" => node = parent,
             "binary_expression" => {
-                let tail = code[node.end_byte()..].trim_start();
-                return tail.starts_with(['>', ','])
-                    && (awaited_call(parent, code) || rejected_arguments(parent));
+                let Some(next) = super::next_token(root, code, node.end_byte()) else {
+                    return false;
+                };
+                return matches!(next.kind(), ">" | ",")
+                    && (awaited_call(parent, code, next) || rejected_arguments(parent));
             }
             _ => break,
         }
@@ -96,7 +120,7 @@ fn misread_argument(mut node: Node, code: &str) -> bool {
 
 // With a single argument, the grammar can read await f<T>(x) as two
 // comparisons without reporting an error.
-fn awaited_call(expr: Node, code: &str) -> bool {
+fn awaited_call(expr: Node, code: &str, next: Node) -> bool {
     let (Some(left), Some(outer)) = (expr.child_by_field_name("left"), expr.parent()) else {
         return false;
     };
@@ -105,15 +129,25 @@ fn awaited_call(expr: Node, code: &str) -> bool {
     }
     let rest = code[outer.end_byte()..].trim_start_matches([' ', '\t']);
     code[left.end_byte()..].starts_with('<')
-        && code[expr.end_byte()..].starts_with(">(")
+        && code[next.start_byte()..].starts_with(">(")
         && (rest.is_empty() || rest.starts_with(['\r', '\n']))
+}
+
+fn followed_by_error(mut node: Node) -> bool {
+    while let Some(next) = node.next_sibling() {
+        if !crate::syntax::comment(next) {
+            return next.is_error();
+        }
+        node = next;
+    }
+    false
 }
 
 // A runtime comparison can have the same prefix. Require a local error before
 // treating its right operand as a type argument in other expressions.
 fn rejected_arguments(mut expr: Node) -> bool {
     while !expr.has_error() {
-        if expr.next_sibling().as_ref().is_some_and(Node::is_error) {
+        if followed_by_error(expr) {
             return true;
         }
         let Some(parent) = expr.parent() else {
@@ -213,11 +247,13 @@ fn complete_arguments(expr: Node) -> Option<Node> {
 
 // A nested instantiation can make the parser silently read the outer brackets as comparisons.
 pub(super) fn nested_tags(root: Node, code: &str, changes: &mut Vec<(usize, Change)>) {
-    for (pos, _) in code.match_indices(">>`") {
-        if let Some(template) = template_at(root, pos + 2)
+    for (close, _) in code.match_indices(">`") {
+        if code[..close].trim_end().ends_with('>')
+            && let Some(template) = template_at(root, close + 1)
             && let Some(start) = nested_start(template)
         {
-            changes.push((start, Change::Fill(Fill::TaggedTemplate, pos + 2 - start)));
+            let len = template.start_byte() - start;
+            changes.push((start, Change::Fill(Fill::TaggedTemplate, len)));
         }
     }
 }
@@ -338,11 +374,34 @@ mod tests {
     }
 
     #[test]
+    fn rejects_generic_imports_even_when_the_outer_call_parses_as_comparisons() {
+        for code in [
+            "function f(x) { return load<import<Row>('db').Schema>(x); }",
+            "async function f(x) { return await load<typeof import /* src */ <T>('db')>(x)\n}",
+        ] {
+            for name in ["a.ts", "a.tsx"] {
+                let error = measure_source(name, code).unwrap_err();
+                assert!(error.contains("parser rejected"), "{name}: {error}");
+            }
+        }
+    }
+
+    #[test]
+    fn only_the_import_keyword_rejects_type_arguments() {
+        let code = "function f() { return [api.import<T>('x'), import.meta<T>('y'),\n\
+            load<typeof import /* <T> */ ('db')>()]; }";
+        let report = measure_source("a.ts", code).unwrap();
+        assert_eq!(report.functions[0].calls, 3);
+        assert_eq!(report.imports, ["db".into()].into());
+    }
+
+    #[test]
     fn never_blanks_invalid_syntax_or_runtime_expressions() {
         for code in [
             "export * from 'a' with { type: getValue() };",
             "export * from 'a' with { type: 'a' extra: 'b' };",
             "const m = original<typeof import('a', 'b')>();",
+            "const m = original<typeof import<T>('a')>();",
             "const r = sql<{ id: }>`x`;",
             "const v = <p>R&D</p>; const x = &a;",
         ] {

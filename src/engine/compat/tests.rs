@@ -52,6 +52,37 @@ fn recovers_both_imports_when_the_error_follows_the_last_declarator() {
 }
 
 #[test]
+fn keeps_the_type_dependency_when_the_closing_bracket_starts_a_line() {
+    let code = "async function f(x) {\r\n\
+        return await load<import('./schema').Row\r\n    >(x)\r\n}";
+    let file = measure_source("a.cts", code).unwrap();
+    assert_eq!(file.imports, ["./schema".into()].into());
+    assert_eq!(file.functions[0].calls, 1);
+}
+
+#[test]
+fn comments_before_type_argument_delimiters_preserve_calls_and_todos() {
+    let code = "function f() {\n\
+        read<import('./schema').Row // TODO\n, number>();\n\
+        return load<typeof import('./db') /* > */ /* FIXME */>();\n}";
+    let file = measure_source("a.ts", code).unwrap();
+    assert_eq!(file.functions[0].calls, 2);
+    assert_eq!(file.todo_comments, 2);
+    assert_eq!(file.imports, ["./schema".into(), "./db".into()].into());
+}
+
+#[test]
+fn comments_after_an_imported_type_keep_the_awaited_call() {
+    let code = "async function f(x) {\n\
+        return await load<import('./schema').Row/* TODO */ // FIXME\n>(x)\n}";
+    let file = measure_source("a.tsx", code).unwrap();
+    assert_eq!(file.syntax_adaptations, ["typescript_import_type"]);
+    assert_eq!(file.imports, ["./schema".into()].into());
+    assert_eq!(file.functions[0].calls, 1);
+    assert_eq!(file.todo_comments, 2);
+}
+
+#[test]
 fn keeps_runtime_comparisons_beside_an_awaited_type_query() {
     let code = "async function f(x) {\n\
         const a = await x < import('a').T > (1)\n\
@@ -174,6 +205,50 @@ fn distinguishes_type_namespace_exports_from_star_exports() {
     assert!(labels.contains(&"typescript_type_export"));
     assert!(labels.contains(&"typescript_type_namespace_export"));
     assert_eq!(ast.source(), code.as_bytes());
+}
+
+#[test]
+fn exported_imports_keep_the_export_and_the_original_source() {
+    let code = "export /* TODO */ import Db = require(/* source */ './db');\n\
+        function f() { return load<typeof import('./types')>(); }";
+    for name in ["a.ts", "a.tsx"] {
+        let file = measure_source(name, code).unwrap();
+        assert!(file.exports);
+        assert_eq!(file.imports, ["./db".into(), "./types".into()].into());
+        assert_eq!(file.todo_comments, 1);
+        assert_eq!(file.functions[0].calls, 1);
+    }
+    let plain = "export import X = require('./x');\nconst result = a\n  < b;";
+    let Parsed { ast, labels, .. } = parse("a.ts", plain, LANG::Typescript).unwrap();
+    assert_eq!(labels, ["typescript_export_import"]);
+    assert_eq!(ast.source(), plain.as_bytes());
+}
+
+#[test]
+fn a_line_break_before_the_arguments_does_not_end_an_exported_require() {
+    let code = "export import Db = require // TODO\n('./db');\n\
+        export import Alias = Space.require\n('./other');\n\
+        export import Local = require;\n('./local');";
+    for name in ["a.ts", "a.tsx"] {
+        let file = measure_source(name, code).unwrap();
+        assert_eq!(file.imports, ["./db".into()].into());
+        assert_eq!(file.todo_comments, 1);
+        assert!(file.exports);
+    }
+}
+
+#[test]
+fn exported_imports_require_a_complete_static_assignment() {
+    for code in [
+        "export import X = other('./x');",
+        "export import X = require\n(path);",
+        "export import X = require\n('./x', './y');",
+        "export import X = require('./x') with { type: 'json' };",
+        "export import X = require('./x').member;",
+        "export import X = require('./x'); export import Y = require(path);",
+    ] {
+        assert!(measure_source("a.ts", code).is_err(), "{code}");
+    }
 }
 
 #[test]

@@ -691,7 +691,7 @@ pub(crate) fn scan(source: &Source, code: &str) -> Result<ScannedFile, String> {
         syntax_adaptations,
         lines: code.lines().count(),
         imports: BTreeSet::new(),
-        exports: false,
+        exports: erased.exports,
         cohesion: vec![],
         todo_comments: 0,
         functions: vec![],

@@ -60,10 +60,17 @@ impl Change {
         }
     }
 
+    fn exported_import(self) -> Option<usize> {
+        match self {
+            Self::Fill(Fill::Blank(Blank::ExportImport(import)), _) => Some(import),
+            _ => None,
+        }
+    }
+
     fn target_position(self, pos: usize) -> usize {
         match self {
             Self::MacroSpace(offset) => pos + offset,
-            _ => pos,
+            _ => self.exported_import().unwrap_or(pos),
         }
     }
 
@@ -101,6 +108,7 @@ enum Blank {
     RustParameter,
     RustPattern,
     RustNegative,
+    ExportImport(usize),
     NamespaceExport,
     TypeExport,
 }
@@ -112,6 +120,7 @@ impl Blank {
             Self::RustParameter => "rust_parameter_attributes",
             Self::RustPattern => "rust_pattern_attributes",
             Self::RustNegative => "rust_negative_const_argument",
+            Self::ExportImport(_) => "typescript_export_import",
             Self::NamespaceExport => "typescript_type_namespace_export",
             Self::TypeExport => "typescript_type_export",
         }
@@ -123,6 +132,7 @@ impl Blank {
             Self::RustParameter => rust::valid_parameter(n, pos),
             Self::RustPattern => rust::valid_pattern(n, pos),
             Self::RustNegative => rust::valid_negative(n, pos),
+            Self::ExportImport(_) => valid_export_import(n, pos),
             Self::NamespaceExport => valid_type_export(n, "namespace_export"),
             Self::TypeExport => valid_type_export(n, "*"),
         }
@@ -213,6 +223,21 @@ fn valid_type_export(n: Node, kind: &str) -> bool {
         && n.child(1).as_ref().map(Node::kind) == Some(kind)
 }
 
+fn valid_export_import(keyword: Node, pos: usize) -> bool {
+    let Some(statement) = keyword.parent() else {
+        return false;
+    };
+    if keyword.kind() != "import" || statement.start_byte() != pos {
+        return false;
+    }
+    statement.kind() == "import_statement"
+        && statement.parent().as_ref().map(Node::kind) == Some("program")
+        && statement
+            .named_children(&mut statement.walk())
+            .filter_map(types::argument_kind)
+            .eq(["import_require_clause"])
+}
+
 fn in_macro(n: Node) -> bool {
     n.parent()
         .is_some_and(|p| matches!(p.kind(), "token_tree" | "token_tree_pattern"))
@@ -257,7 +282,44 @@ fn rejected(n: Node) -> bool {
     n.is_error() || n.is_missing()
 }
 
-fn namespace_export(n: Node, text: &str, changes: &mut Vec<(usize, Change)>) -> bool {
+fn exported_import(alias: Node) -> Option<(usize, Change)> {
+    let export = alias.parent()?;
+    if alias.kind() != "import_alias" || export.kind() != "export_statement" {
+        return None;
+    }
+    let kind = Blank::ExportImport(alias.start_byte());
+    export
+        .children(&mut export.walk())
+        .filter_map(types::argument_kind)
+        .eq(["export", "import_alias"])
+        .then_some((export.start_byte(), Change::blank(kind, "export".len())))
+}
+
+// The grammar ends the alias at `require` and inserts a missing semicolon before `(`.
+// A newline makes that semicolon implicit, so even a clean tree can split the call.
+fn split_imports(root: Node, code: &str, changes: &mut Vec<(usize, Change)>) {
+    for (pos, name) in code.match_indices("require") {
+        let end = pos + name.len();
+        if let Some(token) = root.descendant_for_byte_range(pos, end)
+            && token.byte_range() == (pos..end)
+            && let Some(alias) = token.parent()
+            && !alias.has_error()
+            && let Some(edit) = exported_import(alias)
+            && next_token(root, code, end).as_ref().map(Node::kind) == Some("(")
+        {
+            changes.push(edit);
+        }
+    }
+}
+
+fn export_recovery(n: Node, text: &str, changes: &mut Vec<(usize, Change)>) -> bool {
+    if n.is_missing()
+        && n.kind() == ";"
+        && let Some(edit) = n.parent().and_then(exported_import)
+    {
+        changes.push(edit);
+        return true;
+    }
     if text != "type"
         || n.prev_sibling().as_ref().map(Node::kind) != Some("export")
         || n.next_sibling().as_ref().map(Node::kind) != Some("namespace_export")
@@ -287,7 +349,7 @@ fn edits(root: Node, code: &str, lang: LANG) -> Vec<(usize, Change)> {
             {
                 changes.push((n.start_byte(), Change::blank(Blank::TypeExport, 4)));
             } else if typescript {
-                unresolved_typescript_error |= !namespace_export(n, text, &mut changes);
+                unresolved_typescript_error |= !export_recovery(n, text, &mut changes);
             } else if text == "$"
                 && n.parent().is_some_and(|p| {
                     matches!(p.kind(), "token_repetition" | "token_repetition_pattern")
@@ -356,6 +418,7 @@ fn apply(code: &str, changes: &[(usize, Change)]) -> (String, Vec<&'static str>)
 fn collect(root: Node, code: &str, lang: LANG) -> Vec<(usize, Change)> {
     let mut changes = Vec::new();
     if matches!(lang, LANG::Typescript | LANG::Tsx) {
+        split_imports(root, code, &mut changes);
         types::nested_tags(root, code, &mut changes);
         if !root.has_error() && code.contains("await") {
             types::imports(root, code, &mut changes);
@@ -401,11 +464,34 @@ impl Parsed {
     }
 }
 
+fn fallback(original: Ast, changes: &[(usize, Change)]) -> Result<Parsed, String> {
+    let root = original.as_tree_sitter().root_node();
+    if root.has_error() {
+        return Ok(Parsed::original(original));
+    }
+    for &(_, change) in changes {
+        if let Some(pos) = change.exported_import()
+            && let Some(token) = root.descendant_for_byte_range(pos, pos + types::IMPORT.len())
+        {
+            let point = token.start_position();
+            return Err(format!(
+                "line {}, column {}: parser rejected exported import assignment",
+                point.row + 1,
+                point.column + 1
+            ));
+        }
+    }
+    Ok(Parsed::original(original))
+}
+
 pub(super) fn parse(name: &str, code: &str, lang: LANG) -> Result<Parsed, String> {
     let parse =
         |text: &str| Ast::parse(Source::new(lang, text.as_bytes()).with_name(Some(name.into())));
     let original = parse(code).map_err(|e| e.to_string())?;
     let root = original.as_tree_sitter().root_node();
+    if matches!(lang, LANG::Typescript | LANG::Tsx) && code.contains('<') {
+        types::validate_imports(root, code)?;
+    }
     let changes = collect(root, code, lang);
     if changes.is_empty() {
         return Ok(Parsed::original(original));
@@ -423,7 +509,7 @@ pub(super) fn parse(name: &str, code: &str, lang: LANG) -> Result<Parsed, String
             });
         }
     }
-    Ok(Parsed::original(original))
+    fallback(original, &changes)
 }
 
 #[cfg(test)]

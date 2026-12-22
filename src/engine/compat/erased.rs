@@ -13,6 +13,7 @@ pub(crate) struct Erased {
     tokens: BTreeMap<usize, Token>,
     pub(crate) comments: Vec<Range<usize>>,
     pub(crate) imports: Vec<Range<usize>>,
+    pub(crate) exports: bool,
 }
 
 pub(crate) struct Token {
@@ -36,13 +37,17 @@ fn blank_range(tree: Node, pos: usize, change: Change) -> Option<Range<usize>> {
 impl Erased {
     pub(super) fn collect(original: Node, retry: Node, changes: &[(usize, Change)]) -> Self {
         let mut ranges = Vec::new();
+        let mut exports = false;
         for &(pos, change) in changes {
+            exports |= change.exported_import().is_some();
             if let Some(range) = blank_range(retry, pos, change) {
                 ranges.push((range, change));
             }
         }
         ranges.sort_unstable_by_key(range_key);
-        Self::from_ranges(original, &ranges)
+        let mut erased = Self::from_ranges(original, &ranges);
+        erased.exports = exports;
+        erased
     }
 
     fn from_ranges(original: Node, mut remaining: &[(Range<usize>, Change)]) -> Self {
