@@ -48,6 +48,20 @@ crapy --version
 
 Add the installation directory to your user `Path` for future sessions.
 
+## Go back to an earlier version
+
+To return to 0.2.1, use the same method you used to install CRAPy.
+
+- On macOS or Linux, run `sh install-crapy.sh v0.2.1` with the [installer](#macos-and-linux). It replaces both `crapy` and `cargo-crapy` in `$HOME/.local/bin` by default. If you set `CRAPY_BIN_DIR` before, use the same directory again.
+- With Cargo, run `cargo install crapy --locked --version 0.2.1 --force`.
+- On Windows, repeat the [PowerShell block](#windows-x64) with `$version = 'v0.2.1'`.
+
+Run `crapy --version` and `cargo-crapy --version` to check that both report 0.2.1.
+
+Before scanning, remove `code_lines_min_cognitive` and `hints` from your policy file. CRAPy 0.2.1 rejects either key as an unknown field and reports `unverified` with exit 2. Both [`examples/strict.toml`](../examples/strict.toml) and [`examples/policy.toml`](../examples/policy.toml) set `code_lines_min_cognitive`.
+
+Check each `[warn]` value against the [earlier limits](migration.md#keep-the-earlier-crapy-limits). A warning that works with the 1.0 defaults can fail in 0.2.1 because each warning must fall strictly below its blocking limit. For example, 0.2.1 defaults to a cognitive limit of 15, so lower `cognitive = 15` under `[warn]` to 14 or remove that warning.
+
 ## Publish a version
 
 The [release workflow](../.github/workflows/release.yml) reads the version from `Cargo.toml`. Update the version, lockfile, examples and action references together.
@@ -58,4 +72,8 @@ The [release workflow](../.github/workflows/release.yml) reads the version from 
 
 The workflow builds five native archives and runs the packaged executables on each platform. It also tests the shell installer or the PowerShell instructions with local fixtures and saves an installation log for each platform as a separate workflow artifact. After the builds and package tests pass, GitHub exchanges its identity for a temporary publishing credential through the [official Rust action](https://github.com/rust-lang/crates-io-auth-action). The [trusted publisher](https://crates.io/crates/crapy/settings) must match `danibram/CRAPy`, `release.yml` and the `crates-io` environment. No long-lived Cargo token is stored in the repository.
 
-After publishing to crates.io, the workflow uploads the binaries and `SHA256SUMS` to GitHub Releases. If that last job fails, rerun only the failed jobs. Cargo versions cannot be overwritten.
+After publishing to crates.io, the workflow uploads the binaries and `SHA256SUMS` to GitHub Releases. If that last job fails, rerun only the failed jobs.
+
+A version published to crates.io cannot be overwritten or deleted. If the release has a bug, publish a fix under a new version number. `cargo yank` keeps Cargo from selecting the faulty version for new projects. Existing lockfiles can still use it.
+
+Workflows that use the [GitHub Action](action.md) pin a separate tag such as `action-v1.1.0`. Publishing the CLI leaves that tag in place. Update the Action tag separately.
