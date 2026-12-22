@@ -147,7 +147,15 @@ Check `comparison.base_verdict` for the previous scan and `comparison.changes` f
 metric's `before`, `after` and `worsened` values. Only policies with `hints = true` include
 `comparison.hints` for new or worsened violations and `candidate.hints` for the full scan.
 
-An unresolved match appears in `errors`. A missing Git revision or a folder
-outside a Git working tree also yields `unverified`. In those cases the document
-can contain only `mode`, `verdict` and `errors`. The tool returns the document with
-`isError: false`.
+`comparison.unmatched` lists functions whose uncertain match does not affect the verdict.
+If CRAPy can show that a violation got worse against every possible base match,
+it records the regression in `comparison.changes` with status `"unmatched"` and
+`worsened: true`. That regression can trigger `review`.
+
+If CRAPy needs the match to decide whether a violation got worse, it lists the
+candidate in both `errors` and `comparison.errors`. The verdict is `unverified`
+even if CRAPy confirmed a regression elsewhere.
+
+A missing Git revision or a folder outside a Git working tree also yields
+`unverified`. In those cases the document can contain only `mode`, `verdict` and
+`errors`. The tool returns the document with `isError: false`.

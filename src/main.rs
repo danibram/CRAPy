@@ -548,8 +548,16 @@ fn print_diff(
 fn print_comparison_messages(out: &mut dyn Write, change: &ChangeReport) -> io::Result<()> {
     let count = change.unmatched.len();
     if count > 0 {
-        let noun = if count == 1 { "function" } else { "functions" };
-        writeln!(out, "Unmatched  {count} {noun}  See --json for details.")?;
+        let phrase = if count == 1 {
+            "function has"
+        } else {
+            "functions have"
+        };
+        writeln!(
+            out,
+            "Unmatched  {count} {phrase} no certain match in the other revision. \
+             This does not affect the verdict. See --json for the list."
+        )?;
     }
     for err in &change.errors {
         writeln!(out, "Unverified  {err}")?;
