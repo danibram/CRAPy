@@ -20,7 +20,10 @@ fn mixed() -> Report {
     scan(&[
         ("a.js", format!("function one(x) {BAD}\n{wide}\n")),
         // Both callbacks share a name and a line.
-        ("b.js", format!("call((x) => {BAD}, (x) => {BAD}, (x) => x);\n")),
+        (
+            "b.js",
+            format!("call((x) => {BAD}, (x) => {BAD}, (x) => x);\n"),
+        ),
     ])
 }
 
@@ -33,8 +36,16 @@ fn counts(report: &Report) -> Vec<(String, usize, usize)> {
         .map(|f| {
             let findings = report.findings_for(f);
             let warnings = report.warnings_for(f);
-            assert!(findings.iter().all(|row| row.function == f.name && row.line == f.line));
-            assert!(warnings.iter().all(|row| row.function == f.name && row.line == f.line));
+            assert!(
+                findings
+                    .iter()
+                    .all(|row| row.function == f.name && row.line == f.line)
+            );
+            assert!(
+                warnings
+                    .iter()
+                    .all(|row| row.function == f.name && row.line == f.line)
+            );
             (f.name.clone(), findings.len(), warnings.len())
         })
         .collect()
@@ -65,7 +76,10 @@ fn cr074_reordering_or_filtering_the_rows_keeps_the_answer_right() {
 #[test]
 fn cr074_a_function_from_another_report_has_no_rows() {
     let old = mixed();
-    for new in [mixed(), scan(&[("a.js", "function one(x) { return x; }\n".into())])] {
+    for new in [
+        mixed(),
+        scan(&[("a.js", "function one(x) { return x; }\n".into())]),
+    ] {
         for function in functions(&old) {
             assert!(new.findings_for(function).is_empty());
             assert!(new.warnings_for(function).is_empty());
