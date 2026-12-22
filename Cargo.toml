@@ -1,3 +1,7 @@
+# Purpose: Define CRAPy's build targets, dependencies and package contents.
+# Invariants: Packaged tests must run without a repository checkout.
+# Verify: python3 -I tests/acceptance/package.py
+
 [package]
 name = "crapy"
 version = "1.0.0"
@@ -23,6 +27,15 @@ include = [
     "/profiles/**",
     "/examples/**",
     "/tests/**",
+    "!/tests/acceptance/**",
+    "!/tests/contracts/**",
+    "!/tests/agent_docs.rs",
+    "!/tests/compatibility.rs",
+    "!/tests/default_docs.rs",
+    "!/tests/git_action.rs",
+    "!/tests/guide.rs",
+    "!/tests/hints_output.rs",
+    "!/tests/no_rules.rs",
     "/calibration/measure.rs",
 ]
 
