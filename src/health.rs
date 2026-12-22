@@ -27,11 +27,12 @@ impl Signal {
         p: &Policy,
         length: Option<&LengthWarning>,
     ) -> Option<usize> {
-        match (self.metric, length) {
-            ("code_lines", _) if self.value > p.code_lines => Some(p.code_lines),
-            ("code_lines", Some(rule)) => rule.applies(f).then_some(rule.code_lines),
-            _ => p.warn.as_ref()?.get(self.metric).copied(),
-        }
+        let configured = match (self.metric, length, &p.warn) {
+            ("code_lines", Some(rule), _) => rule.applies(f).then_some(rule.code_lines),
+            (_, _, Some(warn)) => warn.get(self.metric).copied(),
+            _ => None,
+        };
+        configured.or((self.metric == "code_lines").then_some(p.code_lines))
     }
 
     fn penalty(&self) -> u128 {

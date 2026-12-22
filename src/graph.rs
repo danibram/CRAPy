@@ -54,12 +54,26 @@ fn source_extensions(path: &Path) -> &'static [&'static str] {
     }
 }
 
+const MODULE_EXTENSIONS: [&str; 8] = ["ts", "tsx", "js", "jsx", "mjs", "cjs", "mts", "cts"];
+
+fn root_index<'a>(paths: &BTreeSet<&'a str>) -> Option<&'a str> {
+    for ext in MODULE_EXTENSIONS {
+        if let Some(p) = paths.get(format!("index.{ext}").as_str()) {
+            return Some(*p);
+        }
+    }
+    None
+}
+
 fn resolve<'a>(file: &str, import: &str, paths: &BTreeSet<&'a str>) -> Option<&'a str> {
     if !import.starts_with('.') {
         return None;
     }
     let path = relative_path(file, import)?;
     let base = path.to_str()?;
+    if base.is_empty() {
+        return root_index(paths);
+    }
     if let Some(p) = paths.get(base) {
         return Some(*p);
     }
@@ -69,7 +83,7 @@ fn resolve<'a>(file: &str, import: &str, paths: &BTreeSet<&'a str>) -> Option<&'
             return Some(*p);
         }
     }
-    ["ts", "tsx", "js", "jsx", "mjs", "cjs", "mts", "cts"]
+    MODULE_EXTENSIONS
         .into_iter()
         .flat_map(|ext| [format!("{base}.{ext}"), format!("{base}/index.{ext}")])
         .find_map(|candidate| paths.get(candidate.as_str()).copied())

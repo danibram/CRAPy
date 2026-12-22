@@ -613,9 +613,13 @@ fn source_path<'a>(directory: Option<&Path>, path: &'a Path) -> &'a Path {
 fn scan_sources(directory: Option<&Path>, policy: &Policy, queue: &scan::Queue) {
     while let Some(job) = queue.next() {
         let path = &job.path;
-        let display = source_path(directory, path).to_string_lossy();
+        let relative = source_path(directory, path);
+        let Some(display) = relative.to_str() else {
+            job.finish(Err(format!("Non-UTF-8 source path {relative:?}")));
+            continue;
+        };
         let name = engine::Source {
-            path: &display,
+            path: display,
             policy: policy.hints.then_some(policy),
         };
         let scanned = std::fs::read_to_string(path)
@@ -624,7 +628,10 @@ fn scan_sources(directory: Option<&Path>, policy: &Policy, queue: &scan::Queue) 
                 std::panic::catch_unwind(|| engine::scan(&name, &code))
                     .map_err(|_| "Analyzer failed while processing source".to_string())?
             });
-        job.finish(scanned);
+        match scanned {
+            Ok(file) => job.finish(Ok(file)),
+            Err(e) => job.finish(Err(format!("{display}: {e}"))),
+        }
     }
 }
 
@@ -647,10 +654,7 @@ fn scan_into_report(
                 }
                 report.files.push(file)
             }
-            Err(e) => {
-                let display = source_path(directory, &path).display();
-                report.errors.push(format!("{display}: {e}"));
-            }
+            Err(e) => report.errors.push(e),
         }
     }
 }
@@ -706,6 +710,28 @@ pub fn analyze_with_coverages(
     report.errors.extend(coverage.errors());
     evaluate(&mut report, model);
     Ok(report)
+}
+
+#[cfg(unix)]
+#[test]
+fn scan_rejects_each_non_utf8_path_before_reading_it() {
+    use std::ffi::OsStr;
+    use std::os::unix::ffi::OsStrExt;
+
+    let root = Path::new("src");
+    let queue = scan::Queue::new(vec![
+        root.join(OsStr::from_bytes(b"x\xff.js")),
+        root.join(OsStr::from_bytes(b"x\xfe.js")),
+    ]);
+    scan_sources(Some(root), &Policy::default(), &queue);
+    let mut errors = Vec::new();
+    for (_, result) in queue.into_results() {
+        let error = result.err().unwrap();
+        assert!(error.contains("UTF-8"));
+        errors.push(error);
+    }
+    assert_eq!(errors.len(), 2);
+    assert_ne!(errors[0], errors[1]);
 }
 
 #[test]
