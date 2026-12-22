@@ -5,8 +5,10 @@
 use super::{Change, Fill, Node};
 use std::ops::Range;
 
+pub(super) const IMPORT: &str = "import";
+
 pub(super) fn imports(root: Node, code: &str, changes: &mut Vec<(usize, Change)>) {
-    for (pos, _) in code.match_indices("import") {
+    for (pos, _) in code.match_indices(IMPORT) {
         if let Some(call) = import_call(root, pos)
             && import_type(root, call, code)
         {
@@ -34,19 +36,25 @@ pub(super) fn collect(root: Node, code: &str, changes: &mut Vec<(usize, Change)>
     }
 }
 
+fn argument_kind(child: Node) -> Option<&'static str> {
+    (!crate::syntax::comment(child)).then_some(child.kind())
+}
+
 fn import_call(root: Node, pos: usize) -> Option<Node> {
-    let keyword = root.descendant_for_byte_range(pos, pos + 6)?;
+    let keyword = root.descendant_for_byte_range(pos, pos + IMPORT.len())?;
     let call = keyword.parent()?.parent()?;
-    if keyword.kind() != "import" || call.kind() != "call_expression" || call.has_error() {
+    if keyword.kind() != IMPORT || call.kind() != "call_expression" || call.has_error() {
         return None;
     }
     let args = call.child_by_field_name("arguments")?;
-    (args.child_count() == 3 && args.named_child(0)?.kind() == "string").then_some(call)
+    args.children(&mut args.walk())
+        .filter_map(argument_kind)
+        .eq(["(", "string", ")"])
+        .then_some(call)
 }
 
 fn import_type(root: Node, call: Node, code: &str) -> bool {
-    !code[call.byte_range()].contains(['\n', '\r'])
-        && (in_arguments(call, code) || (root.has_error() && suffixed_type(root, call, code)))
+    in_arguments(call, code) || (root.has_error() && suffixed_type(root, call, code))
 }
 
 fn in_arguments(call: Node, code: &str) -> bool {
@@ -126,13 +134,19 @@ fn rejected_arguments(mut expr: Node) -> bool {
     true
 }
 
-pub(super) fn valid_import(mut node: Node, range: Range<usize>) -> bool {
-    if node.byte_range() != range || !matches!(node.kind(), "identifier" | "type_identifier") {
+pub(super) fn valid_import(owner: Node, range: Range<usize>) -> bool {
+    let keyword = range.start..range.start + IMPORT.len();
+    let Some(mut node) = owner.descendant_for_byte_range(keyword.start, keyword.end) else {
+        return false;
+    };
+    if node.byte_range() != keyword || !matches!(node.kind(), "identifier" | "type_identifier") {
         return false;
     }
     while let Some(parent) = node.parent() {
         match parent.kind() {
-            "type_arguments" | "array_type" | "lookup_type" | "readonly_type" => return true,
+            "type_arguments" | "array_type" | "lookup_type" | "readonly_type" => {
+                return parent.end_byte() >= range.end;
+            }
             "type_query" | "member_expression" | "nested_identifier" | "nested_type_identifier" => {
                 node = parent
             }

@@ -203,3 +203,23 @@ fn pattern_attributes_affect_only_their_own_body() {
         alone.functions[0].body_fingerprint()
     );
 }
+
+#[test]
+fn each_negative_argument_adds_one_token_at_its_own_depth() {
+    let source = "fn f() { if b { n::<1, 2>(); n::<-1, 2>(); n::<-1, 2>(); } }";
+    let plain = crapy::measure_source("a.rs", &source.replace("-1", "1")).unwrap();
+    let report = crapy::measure_source("a.rs", source).unwrap();
+    let f = &report.functions[0];
+    let metrics = f.experimental.as_ref().unwrap();
+    assert_eq!(plain.functions[0].tokens, 36);
+    assert_eq!(f.tokens, plain.functions[0].tokens + 2);
+    assert_eq!(metrics.nesting_area, f.tokens - 2);
+    assert_eq!(metrics.local_duplicate_statements, 1);
+}
+
+#[test]
+fn rust_doc_comments_count_once_per_comment() {
+    let source = "//! TODO file\n/// FIXME method\n/** TODO and HACK */\nfn f() {}";
+    let report = crapy::measure_source("a.rs", source).unwrap();
+    assert_eq!(report.todo_comments, 3);
+}

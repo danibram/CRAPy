@@ -9,7 +9,7 @@ use big_code_analysis::tree_sitter::{Node, Point};
 use big_code_analysis::{Ast, FuncSpace, LANG, Metric, MetricsOptions, SpaceKind, get_from_ext};
 use big_code_analysis_ast::{self as tags, Checker, Getter, Search};
 pub(crate) use compat::Erased;
-use std::collections::{BTreeSet, HashMap, HashSet, VecDeque};
+use std::collections::{BTreeSet, HashMap, HashSet, VecDeque, hash_map::Entry};
 use std::path::Path;
 
 pub const ENGINE: &str = "big-code-analysis 2.6.0";
@@ -43,6 +43,9 @@ struct SiblingOwner {
 pub(crate) struct Index<'a> {
     pub(crate) functions: VecDeque<Node<'a>>,
     has_js_bindings: bool,
+    properties: bindings::Properties<'a>,
+    qualifiers: HashMap<usize, blake3::Hash>,
+    binding_fingerprints: HashMap<usize, String>,
     owners: HashMap<usize, Option<ScopePart>>,
     owner_nodes: Vec<Node<'a>>,
     sibling_owners: HashMap<usize, Vec<SiblingOwner>>,
@@ -256,28 +259,13 @@ fn transparent_ancestor(node: Node, index: &Index<'_>) -> bool {
 #[derive(Default)]
 struct OwnerKey {
     path: blake3::Hasher,
-    names: HashMap<usize, blake3::Hash>,
 }
 
 impl OwnerKey {
-    fn container(&mut self, kind: &str, name: &str, source: Option<Node>) {
+    fn container(&mut self, kind: &str, name: &str) {
         self.path.update(b"C");
         hash_field(&mut self.path, kind);
-        // Sibling properties share the same ancestor nodes throughout the scan.
-        let digest = match source {
-            Some(node) if name.len() > blake3::BLOCK_LEN => {
-                let key = node.id();
-                if let Some(digest) = self.names.get(&key) {
-                    *digest
-                } else {
-                    let digest = blake3::hash(name.as_bytes());
-                    self.names.insert(key, digest);
-                    digest
-                }
-            }
-            _ => blake3::hash(name.as_bytes()),
-        };
-        self.path.update(digest.as_bytes());
+        hash_field(&mut self.path, name);
     }
 }
 
@@ -305,19 +293,36 @@ impl Scope<'_> {
                 hash.path.update(b"F");
                 hash_field(&mut hash.path, name);
             }
-            (scope, ScopePart::Container(kind, name)) => scope.container(kind, name, None),
+            (scope, ScopePart::Container(kind, name)) => scope.container(kind, name),
         }
     }
 
-    fn container(&mut self, kind: &'static str, name: &str, source: Option<Node>) {
+    fn container(&mut self, kind: &'static str, name: &str) {
         match self {
             Self::Function(parts) => parts.push(ScopePart::Container(kind, name.into())),
-            Self::Owner(hash) => hash.container(kind, name, source),
+            Self::Owner(hash) => hash.container(kind, name),
         }
     }
 
-    fn qualifier(&mut self, kind: &'static str, node: Node, code: &str) -> Option<()> {
-        self.container(kind, code.get(node.byte_range())?, Some(node));
+    fn qualifier(
+        &mut self,
+        kind: &'static str,
+        node: Node,
+        code: &str,
+        index: &mut Index,
+    ) -> Option<()> {
+        let name = code.get(node.byte_range())?;
+        // Sibling properties share the same ancestor nodes throughout the scan.
+        // Keep literal names shorter than the hex digests so the two cannot collide.
+        if name.len() < blake3::OUT_LEN * 2 {
+            self.container(kind, name);
+        } else {
+            let digest = match index.qualifiers.entry(node.id()) {
+                Entry::Occupied(entry) => entry.into_mut(),
+                Entry::Vacant(entry) => entry.insert(blake3::hash(name.as_bytes())),
+            };
+            self.container(kind, &digest.to_hex());
+        }
         Some(())
     }
 }
@@ -327,14 +332,31 @@ fn hash_field(hash: &mut blake3::Hasher, value: &str) {
     hash.update(value.as_bytes());
 }
 
-fn function_scope(node: Node, code: &str, index: &Index<'_>) -> ScopeEvidence {
+fn function_scope<'a>(node: Node<'a>, code: &str, index: &mut Index<'a>) -> ScopeEvidence {
     let mut parts = Vec::new();
     let complete = scope_evidence(node, code, index, Scope::Function(&mut parts));
     parts.reverse();
     ScopeEvidence { parts, complete }
 }
 
-fn scope_evidence(node: Node, code: &str, index: &Index<'_>, mut scope: Scope<'_>) -> bool {
+impl Index<'_> {
+    fn binding_fingerprint(&mut self, target: Node, code: &str) -> String {
+        // Several methods can fall back to the same unresolved pattern.
+        match self.binding_fingerprints.entry(target.id()) {
+            Entry::Occupied(entry) => entry.get().clone(),
+            Entry::Vacant(entry) => entry
+                .insert(syntax::fingerprint_tree(target, code, None, &self.erased))
+                .clone(),
+        }
+    }
+}
+
+fn scope_evidence<'a>(
+    node: Node<'a>,
+    code: &str,
+    index: &mut Index<'a>,
+    mut scope: Scope<'_>,
+) -> bool {
     let mut complete = true;
     let mut child = None;
     for ancestor in std::iter::successors(Some(node), |node| node.parent()) {
@@ -349,11 +371,17 @@ fn scope_evidence(node: Node, code: &str, index: &Index<'_>, mut scope: Scope<'_
             };
             complete = false;
             if index.has_js_bindings
-                && let Some(target) = bindings::target_for_function(ancestor, child, node, code)
+                && let Some(target) = bindings::target_for_function(
+                    &mut index.properties,
+                    ancestor,
+                    child,
+                    node,
+                    code,
+                )
             {
                 parts.push(ScopePart::Container(
                     ancestor.kind(),
-                    syntax::fingerprint_tree(target, code, None, &index.erased),
+                    index.binding_fingerprint(target, code),
                 ));
             }
         }
@@ -362,13 +390,35 @@ fn scope_evidence(node: Node, code: &str, index: &Index<'_>, mut scope: Scope<'_
     complete
 }
 
+fn receiver_type(ancestor: Node) -> Option<Node> {
+    let receiver = ancestor.child_by_field_name("receiver")?;
+    let mut ty = receiver.named_child(0)?.child_by_field_name("type")?;
+    if ty.kind() == "pointer_type" {
+        ty = ty.named_child(0)?;
+    }
+    if ty.kind() == "generic_type" {
+        ty = ty.child_by_field_name("type")?;
+    }
+    if ty.kind() != "type_identifier" {
+        return None;
+    }
+    Some(ty)
+}
+
 fn collect_scope_parts(
     node: Node,
     ancestor: Node,
     code: &str,
-    index: &Index<'_>,
+    index: &mut Index<'_>,
     scope: &mut Scope<'_>,
 ) -> Option<()> {
+    if index.has_js_bindings
+        && ancestor.kind() == "pair"
+        && let Some(key) = index.properties.key(ancestor, code)
+    {
+        scope.container("static_property", &key.to_hex());
+        return Some(());
+    }
     let qualifier = match ancestor.kind() {
         "mod_item" | "internal_module" => ancestor.child_by_field_name("name")?,
         "module" if ancestor.child_by_field_name("name").is_some() => {
@@ -376,7 +426,7 @@ fn collect_scope_parts(
         }
         "impl_item" => {
             if let Some(trait_name) = ancestor.child_by_field_name("trait") {
-                scope.qualifier("impl_trait", trait_name, code)?;
+                scope.qualifier("impl_trait", trait_name, code, index)?;
             }
             ancestor.child_by_field_name("type")?
         }
@@ -384,6 +434,7 @@ fn collect_scope_parts(
         "variable_declarator" if index.has_js_bindings => ancestor
             .child_by_field_name("name")
             .filter(|name| name.kind() == "identifier")?,
+        // Preserve the spelling of unsupported literals. Dynamic expressions stay unresolved.
         "pair" if index.has_js_bindings => ancestor
             .child_by_field_name("key")
             .filter(|key| matches!(key.kind(), "property_identifier" | "string" | "number"))?,
@@ -394,25 +445,14 @@ fn collect_scope_parts(
             {
                 return None;
             }
-            scope.container("object", "", None);
+            scope.container("object", "");
             return Some(());
         }
         "method_declaration" if ancestor.child_by_field_name("receiver").is_some() => {
             if let Some(owner) = index.owners.get(&ancestor.id()) {
                 scope.part(owner.as_ref()?);
             }
-            let receiver = ancestor.child_by_field_name("receiver")?;
-            let mut ty = receiver.named_child(0)?.child_by_field_name("type")?;
-            if ty.kind() == "pointer_type" {
-                ty = ty.named_child(0)?;
-            }
-            if ty.kind() == "generic_type" {
-                ty = ty.child_by_field_name("type")?;
-            }
-            if ty.kind() != "type_identifier" {
-                return None;
-            }
-            ty
+            receiver_type(ancestor)?
         }
         _ => {
             if let Some(owner) = index.owners.get(&ancestor.id()) {
@@ -423,17 +463,17 @@ fn collect_scope_parts(
             return Some(());
         }
     };
-    scope.qualifier(ancestor.kind(), qualifier, code)
+    scope.qualifier(ancestor.kind(), qualifier, code, index)
 }
 
 struct AmbiguousOwners(HashSet<blake3::Hash>);
 
 impl AmbiguousOwners {
-    fn collect(nodes: &Index<'_>, code: &str) -> Self {
+    fn collect(nodes: &mut Index<'_>, code: &str) -> Self {
         let mut seen = HashSet::new();
         let mut duplicates = HashSet::new();
         let mut hash = OwnerKey::default();
-        for &owner in &nodes.owner_nodes {
+        for owner in std::mem::take(&mut nodes.owner_nodes) {
             hash.path.reset();
             if scope_evidence(owner, code, nodes, Scope::Owner(&mut hash)) {
                 let key = hash.path.finalize();
@@ -458,7 +498,12 @@ impl AmbiguousOwners {
     }
 }
 
-fn function(space: &FuncSpace, n: Node, code: &str, report: Option<&Index>) -> Function {
+fn function<'a>(
+    space: &FuncSpace,
+    n: Node<'a>,
+    code: &str,
+    report: Option<&mut Index<'a>>,
+) -> Function {
     let name = space
         .name
         .as_deref()
@@ -619,7 +664,7 @@ pub(crate) fn scan(source: &Source, code: &str) -> Result<ScannedFile, String> {
     if nodes.functions.len() != file.functions.len() {
         return Err("Missing engine metrics for recognized functions".into());
     }
-    let ambiguous_owners = AmbiguousOwners::collect(&nodes, code);
+    let ambiguous_owners = AmbiguousOwners::collect(&mut nodes, code);
     for function in &mut file.functions {
         function.ambiguous_owner = function.lexical_scope().is_some_and(|scope| {
             (1..=scope.len()).any(|end| ambiguous_owners.contains(&scope[..end]))
@@ -632,6 +677,21 @@ pub(crate) fn scan(source: &Source, code: &str) -> Result<ScannedFile, String> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn duplicate_pattern_keys_leave_other_methods_bound() {
+        let source = r#"const { run: first, ["run"]: second, keep: local, ...rest } = {
+            run() {}, keep() {}, missing() {}
+        };"#;
+        let before = crate::measure_source("a.js", source).unwrap().functions;
+        let after = crate::measure_source("a.js", &source.replace("first", "renamed"))
+            .unwrap()
+            .functions;
+        assert_eq!(before.len(), 3);
+        assert_ne!(before[0].scope_evidence, after[0].scope_evidence);
+        assert_eq!(before[1].scope_evidence, after[1].scope_evidence);
+        assert_ne!(before[2].scope_evidence, after[2].scope_evidence);
+    }
+
     #[test]
     fn duplicate_property_only_marks_functions_under_the_same_path() {
         let source = "const data = {

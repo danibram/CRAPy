@@ -127,3 +127,46 @@ fn cr075_other_errors_identify_the_problem() {
         assert_eq!(error.to_string(), expected);
     }
 }
+
+#[test]
+fn cr076_owner_keys_preserve_individual_utf16_units() {
+    let old = [crapy::measure_source(
+        "a.js",
+        r#"const api = { "\uD800": { run() { return 1; } }, "\uD801": {} };"#,
+    )
+    .unwrap()];
+    let new = [crapy::measure_source(
+        "a.js",
+        r#"const api = { "\uD801": {}, ['\uD800']: { run() { return 2; } } };"#,
+    )
+    .unwrap()];
+    assert!(matches!(
+        match_functions(&old, &new, &[]).as_slice(),
+        [FunctionMatch::Matched { .. }]
+    ));
+}
+
+#[test]
+fn cr076_duplicate_owner_in_one_revision_prevents_a_match() {
+    let old = [crapy::measure_source(
+        "a.ts",
+        "const api = { 42: { run() { return 1; } }, [0x2an]: {} };",
+    )
+    .unwrap()];
+    let new = [
+        crapy::measure_source("a.ts", "const api = { '42': { run() { return 2; } } };").unwrap(),
+    ];
+    assert!(matches!(
+        match_functions(&old, &new, &[]).as_slice(),
+        [
+            FunctionMatch::Unverified {
+                side: ComparisonSide::Base,
+                ..
+            },
+            FunctionMatch::Unverified {
+                side: ComparisonSide::Candidate,
+                ..
+            },
+        ]
+    ));
+}

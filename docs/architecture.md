@@ -43,10 +43,11 @@ CRAPy checks for missing or error nodes before it accepts the engine's metrics. 
 
 The [compatibility pass](../src/engine/compat.rs) can retry Go, JavaScript, JSX, TypeScript, TSX and Rust. It checks rejected syntax and a few TypeScript expressions that the grammar can mistake for comparisons. It tries one in-memory copy with edits of exactly the same byte length. It accepts that tree only if every edit lands in the expected syntax context and the entire tree passes validation. The file report lists the adaptations in `syntax_adaptations`. In TSX, `<any>x` opens an unclosed JSX element and fails validation. In TypeScript it remains a type assertion.
 
-When a retry replaces code with spaces, CRAPy keeps the [original token and comment ranges](../src/engine/compat/erased.rs). It inserts the original token text in source order when fingerprinting branches, bodies and signatures. A fingerprint outside those ranges stays unchanged. Each function counts the recovered code lines in its own body. Comment-only lines stay out of that count, and the file counts TODO markers once per comment.
+When a retry replaces code with spaces, CRAPy keeps the [original token and comment ranges](../src/engine/compat/erased.rs). The body walk counts each recovered token at its original position and skips nested functions. These counts determine which bodies qualify for duplicate detection. Fingerprints for branches, statements, bodies and signatures include the recovered tokens in source order. Whitespace between tokens and comments do not affect the comparison. Comment-only lines stay out of the code line count, and the file counts TODO markers once per comment.
 
 | Adaptation | Input | What the parser sees |
 | --- | --- | --- |
+| `typescript_import_type` | The grammar misreads `import("x")` in a type | An identifier spans the `import` keyword. Spaces replace the arguments and preserve line breaks. |
 | `typescript_type_export` | The grammar rejects `type` between `export` and `*` | Four spaces inside a re-export with a source |
 | `typescript_variance` | `in`, `out` or `in out` before a type parameter of a class, interface or type alias | Spaces replace each modifier. The parameter name must start at its original byte offset. |
 | `typescript_using_name` | TypeScript or TSX uses `using` as a name | A five-byte identifier absent from the file replaces the name. The retry leaves declarations such as `using x = open()` intact. CRAPy restores the original text before measuring the tree. |

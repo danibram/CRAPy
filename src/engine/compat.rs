@@ -146,7 +146,6 @@ impl Fill {
     fn replacement(self) -> &'static str {
         match self {
             Self::GoNew => "x",
-            Self::ImportType => "_",
             Self::JsxAmpersand => "+",
             Self::NegativeComparison => "~",
             _ => " ",
@@ -334,6 +333,10 @@ fn apply(code: &str, changes: &[(usize, Change)]) -> (String, Vec<&'static str>)
         let bytes = &mut adjusted[pos..pos + change.len()];
         if matches!(change, Change::Fill(..)) {
             fill(bytes, text.as_bytes()[0]);
+            if matches!(change, Change::Fill(Fill::ImportType, _)) {
+                // Keep one identifier over the keyword and blank the arguments across lines.
+                bytes[..types::IMPORT.len()].fill(b'_');
+            }
         } else {
             bytes.copy_from_slice(text.as_bytes());
         }
