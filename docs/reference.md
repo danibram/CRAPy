@@ -213,14 +213,24 @@ Line numbers start at 1. Ranges include both endpoints. Each measurement object 
 | `hotspots[].cognitive` | Drop in the caller's cognitive complexity when CRAPy replaces this block with a placeholder. |
 | `extract` | One proposed extraction, or `null` when the text says "No suitable block to extract." Hotspots can still point to code worth reviewing. |
 | `extract.line`, `extract.end` | Lines to move into a helper. |
-| `extract.inputs` | Names from the surrounding scope that the block reads or writes. |
+| `extract.inputs` | Names from the surrounding scope that the block reads, writes or declares `nonlocal` in Python. |
 | `extract.outputs` | Names the block defines or writes that the caller may read later, including on another loop iteration. |
 | `extract.returns` | If `true`, the block can return early. Preserve that exit in the caller. |
 | `extract.remaining` | Measurements of the caller with a placeholder in place of the block. |
 | `extract.extracted` | Measurements of the block as a function body on its own. |
 | `extract.enough` | If `true`, both measured bodies meet the cognitive, nesting and length limits. If `false`, the caller still exceeds at least one of them. Other rules can still trigger `review`. |
 
-CRAPy tries at most 20 candidates per function. It takes the longest complete statements that span at least three lines and contain control flow, skipping nested functions. For each candidate, CRAPy edits the source in memory and runs the same engine twice. One version replaces the statement with `pass` in Python or `;` elsewhere. The other keeps only the statement in the body. Both versions must parse. CRAPy uses no AI model and leaves the file untouched.
+Local function declarations in JavaScript and Python can supply inputs. In Python, a local class or import can also supply an input. For example, `import json as codec` binds `codec`, and `import os.path` binds `os`.
+
+A Python `for` target or a JavaScript `var` declared in a loop can be an output if the caller reads it after the loop. JavaScript `let` and `const` declarations in the loop header stay inside the loop.
+
+CRAPy counts the names a closure reads or changes in the surrounding function. Parameters and local variables hide outer names in the closure body. CRAPy resolves parameter defaults in the enclosing scope. In JavaScript, an arrow function inherits `this` and an ordinary function has its own `this`.
+
+In Python, a closure that declares `nonlocal total` needs an enclosing binding for `total`. A `for total in items:` statement in that closure writes to the enclosing binding. A comprehension such as `[total for total in items]` keeps its own loop variable.
+
+If a closure outside the proposed block reads a name the block changes, CRAPy lists that name as an output. The closure can run after the block even if you defined it earlier.
+
+CRAPy tries at most 20 candidates per function. It takes the longest complete statements that span at least three lines and contain control flow, skipping nested functions. For each candidate, CRAPy measures two versions of the source in memory. One version replaces the statement with `pass` in Python or `;` elsewhere. The other keeps only the statement in the body. Both versions must parse. If keeping the statement leaves the source byte for byte unchanged, CRAPy reuses the original measurements. CRAPy uses no AI model and leaves the file untouched.
 
 The helper must meet all three limits and have at most six inputs and one output. Its own cognitive complexity must reach at least three points and 15% of the original value. CRAPy prefers a proposal that brings both functions within limits. A partial proposal must cut the caller's cognitive complexity by at least five points.
 
@@ -231,14 +241,14 @@ With `hints = true` in `policy.toml`, run `crapy tests/acceptance/cr064.py --con
 ```text
 tests/acceptance/cr064.py:84 draw  cognitive 22.00 (max 20)
   Lines 100-102 contribute 5 cognitive points.
-  Extract lines 97-102 with 4 inputs [per_language, queues, seen, taken]. This leaves cognitive 9.
-  The caller keeps 15 code lines and nesting 2.
+  Extract lines 96-102 with 5 inputs [per_language, queue, queues, seen, taken]. This leaves cognitive 6.
+  The caller keeps 14 code lines and nesting 2.
   The block has no outputs and no early return.
-  The extracted function has cognitive 7, nesting 2, 6 code lines.
+  The extracted function has cognitive 12, nesting 3, 7 code lines.
   Both functions meet the cognitive, nesting and length limits. Stop here.
 ```
 
-Follow a hint only if you can give the helper a meaningful name. CRAPy infers inputs and outputs from names and lexical scope without checking types or tracking aliases. Review both lists and check for mutations and early exits. The [loop in `draw`](../tests/acceptance/cr064.py#L97-L102) changes the queues even though `outputs` is empty. Run the tests and scan the edited code again. Stop splitting when both functions meet the limits.
+Follow a hint only if you can give the helper a meaningful name. CRAPy infers inputs and outputs from names and lexical scope without checking types or tracking aliases. Review both lists and check for mutations and early exits. CRAPy includes `queue` because an earlier loop binds it and the proposed block reassigns it. The [loop in `draw`](../tests/acceptance/cr064.py#L96-L102) changes the queues even though `outputs` is empty. Run the tests and scan the edited code again. Stop splitting when both functions meet the limits.
 
 ## Call CRAPy from Rust
 

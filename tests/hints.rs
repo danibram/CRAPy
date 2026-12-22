@@ -311,3 +311,33 @@ fn cr065_only_functions_over_a_shape_limit_get_a_hint() {
     assert_eq!(report["findings"][0]["metric"], "identical_branches");
     assert_eq!(report["hints"], json!([]));
 }
+
+#[test]
+fn cr078_gaps_between_siblings_preserve_every_hint_and_original_line() {
+    let method = JS.trim_start_matches("function ");
+    let python = PY.trim_end().replace('\n', "\n    ");
+    let go = GO.trim_start_matches("package a\n");
+    let gap = " ".repeat(20_000);
+    for (name, code) in [
+        (
+            "a.js",
+            format!("class A {{\n{method}GAP\n{method}}}\nGAP\n{JS}"),
+        ),
+        (
+            "a.py",
+            format!("class A:\n    {python}\nGAP\n    {python}\nGAP\n{PY}"),
+        ),
+        (
+            "a.go",
+            format!("// Café\npackage a\n{go}GAP\n{go}GAP\n{go}"),
+        ),
+    ] {
+        let expected = scan(name, &code.replace("GAP", ""))["hints"].clone();
+        assert_eq!(expected.as_array().unwrap().len(), 3, "{name}");
+        for hint in expected.as_array().unwrap() {
+            assert!(hint["extract"].is_object(), "{name} {hint}");
+        }
+        let padded = scan(name, &code.replace("GAP", &gap));
+        assert_eq!(padded["hints"], expected, "{name}");
+    }
+}

@@ -2,6 +2,9 @@
 //! Invariants: Fixtures use the same policy and source path for the original and both edits.
 //! Verify: cargo test --locked --lib hints
 
+mod closures;
+mod names;
+
 use super::{Extract, Hint};
 use crate::{Policy, engine};
 

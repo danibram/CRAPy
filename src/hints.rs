@@ -103,6 +103,10 @@ pub(crate) fn collect(
         return Vec::new();
     }
     let mut hints = Vec::new();
+    let Some(&first) = index.functions.front() else {
+        return hints;
+    };
+    let mut path = edits::Path::new(first, file.language == "python");
     for (function_index, (f, &root)) in file.functions.iter().zip(&index.functions).enumerate() {
         let measures = Measures::from(f);
         if measures.passes(policy) {
@@ -119,14 +123,32 @@ pub(crate) fn collect(
             hotspots: Vec::new(),
             extract: None,
         };
-        hint.inspect(root, code, index, policy, file.language == "python");
+        hint.inspect(&mut path, root, code, index, policy);
         hints.push(hint);
     }
     hints
 }
 
 impl Hint {
-    fn inspect(&mut self, root: Node, code: &str, index: &Index, policy: &Policy, python: bool) {
+    fn record_hotspot(&mut self, block: Node, drop: usize) {
+        if drop > 0 && drop * 5 >= self.measures.cognitive {
+            self.hotspots.push(Hotspot {
+                line: block.start_position().row + 1,
+                end: block.end_position().row + 1,
+                cognitive: drop,
+            });
+        }
+    }
+
+    fn inspect(
+        &mut self,
+        path: &mut edits::Path,
+        root: Node,
+        code: &str,
+        index: &Index,
+        policy: &Policy,
+    ) {
+        let python = path.python;
         let Some(body) = root.child_by_field_name("body") else {
             return;
         };
@@ -134,11 +156,10 @@ impl Hint {
         if blocks.is_empty() {
             return;
         }
-        let Some(source) = edits::isolate(self, root, code) else {
+        let Some(source) = edits::isolate(path, self, root, code) else {
             return;
         };
-        let bindings = values::bindings(root, code, index, python);
-        let mut choices = Vec::new();
+        let mut candidates = Vec::new();
         for block in blocks {
             let Some((remaining, extracted)) = edits::measure(self, &source, body, block, python)
             else {
@@ -150,21 +171,23 @@ impl Hint {
                 extracted,
             };
             let drop = self.measures.cognitive.saturating_sub(remaining.cognitive);
-            if drop > 0 && drop * 5 >= self.measures.cognitive {
-                self.hotspots.push(Hotspot {
-                    line: block.start_position().row + 1,
-                    end: block.end_position().row + 1,
-                    cognitive: drop,
-                });
+            self.record_hotspot(block, drop);
+            if candidate.worthwhile(self.measures, policy, drop) {
+                candidates.push(candidate);
             }
-            if candidate.worthwhile(self.measures, policy, drop)
-                && let Some(choice) = candidate.proposal(&bindings, code, index, policy)
-            {
+        }
+        self.hotspots = innermost(&self.hotspots);
+        if candidates.is_empty() {
+            return;
+        }
+        let bindings = values::bindings(root, code, index, python);
+        let mut choices = Vec::new();
+        for candidate in candidates {
+            if let Some(choice) = candidate.proposal(&bindings, code, index, policy) {
                 choices.push(choice);
             }
         }
         self.extract = choices.into_iter().min_by_key(Extract::rank);
-        self.hotspots = innermost(&self.hotspots);
     }
 }
 

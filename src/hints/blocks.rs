@@ -3,7 +3,7 @@
 //! Verify: cargo test --locked --test hints
 
 use crate::{engine::Index, syntax};
-use big_code_analysis::tree_sitter::Node;
+use big_code_analysis::tree_sitter::{Node, TreeCursor};
 use std::cmp::Reverse;
 use std::collections::BTreeSet;
 
@@ -55,10 +55,7 @@ pub(super) fn sequence(node: Node) -> bool {
     )
 }
 
-fn statement(node: Node) -> bool {
-    let Some(parent) = node.parent() else {
-        return false;
-    };
+fn statement(node: Node, parent: Node) -> bool {
     if sequence(parent) {
         return !matches!(
             node.kind(),
@@ -73,28 +70,63 @@ fn statement(node: Node) -> bool {
             ))
 }
 
-fn collect<'a>(node: Node<'a>, index: &Index, out: &mut Vec<Node<'a>>) -> bool {
-    if nested(node, index) {
-        return false;
+fn consider<'a>(node: Node<'a>, parent: Node, out: &mut Vec<Node<'a>>) {
+    if node.end_position().row < node.start_position().row + 2 || !statement(node, parent) {
+        return;
     }
-    let mut control = syntax::is_control(node) || is_loop(node);
-    for child in node.named_children(&mut node.walk()) {
-        control |= collect(child, index, out);
+    const LIMIT: usize = 20;
+    let key = longest_first(&node);
+    let mut at = out.len();
+    while at > 0 && longest_first(&out[at - 1]) > key {
+        at -= 1;
     }
-    if control && node.end_position().row >= node.start_position().row + 2 && statement(node) {
-        out.push(node);
+    if at < LIMIT {
+        out.insert(at, node);
+        out.truncate(LIMIT);
     }
-    control
 }
 
 pub(super) fn candidates<'a>(body: Node<'a>, index: &Index) -> Vec<Node<'a>> {
     let mut out = Vec::new();
-    for child in body.named_children(&mut body.walk()) {
-        collect(child, index, &mut out);
+    let mut cursor = body.walk();
+    if !cursor.goto_first_child() {
+        return out;
     }
-    out.sort_by_key(longest_first);
-    out.truncate(20);
-    out
+    let mut parents = vec![(body, false)];
+    loop {
+        let node = cursor.node();
+        let visit = node.is_named() && !nested(node, index);
+        let control = visit && (syntax::is_control(node) || is_loop(node));
+        if visit && cursor.goto_first_child() {
+            parents.push((node, control));
+            continue;
+        }
+        if !advance(&mut cursor, &mut parents, control, &mut out) {
+            return out;
+        }
+    }
+}
+
+// Finish each subtree before passing its control flow up to its parent.
+fn advance<'a>(
+    cursor: &mut TreeCursor<'a>,
+    parents: &mut Vec<(Node<'a>, bool)>,
+    mut control: bool,
+    out: &mut Vec<Node<'a>>,
+) -> bool {
+    while let Some((parent, contains_control)) = parents.last_mut() {
+        if control {
+            consider(cursor.node(), *parent, out);
+            *contains_control = true;
+        }
+        if cursor.goto_next_sibling() {
+            return true;
+        }
+        control = *contains_control;
+        parents.pop();
+        cursor.goto_parent();
+    }
+    false
 }
 
 pub(super) fn starts_on_else_if(mut block: Node) -> bool {

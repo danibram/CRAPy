@@ -4,7 +4,7 @@
 
 use super::{Hint, Measures};
 use crate::engine::measure_edit;
-use big_code_analysis::tree_sitter::{Node, Point};
+use big_code_analysis::tree_sitter::{Node, Point, TreeCursor};
 use std::borrow::Cow;
 use std::ops::Range;
 
@@ -44,42 +44,147 @@ fn delimited(node: Node, left: &str, right: &str) -> Option<Range<usize>> {
     (open.kind() == left && close.kind() == right).then_some(open.end_byte()..close.start_byte())
 }
 
-fn list_siblings(parent: Node, child: Node, ranges: &mut Vec<(usize, usize)>) {
-    let interior = match parent.kind() {
-        "array" => delimited(parent, "[", "]"),
-        "object" => delimited(parent, "{", "}"),
-        "arguments" => delimited(parent, "(", ")"),
-        _ => None,
-    };
-    let Some(list) = interior else {
-        return;
-    };
-    // Keep the entire entry, including its key, and cut the commas on both sides.
-    if list.start < child.start_byte() {
-        ranges.push((list.start, child.start_byte()));
+struct Frame<'a> {
+    node: Node<'a>,
+    interior: Option<Range<usize>>,
+    package: Option<Range<usize>>,
+}
+
+impl<'a> Frame<'a> {
+    fn new(node: Node<'a>) -> Self {
+        let interior = match node.kind() {
+            "array" => delimited(node, "[", "]"),
+            "object" => delimited(node, "{", "}"),
+            "arguments" => delimited(node, "(", ")"),
+            _ if container(node) => statements(node),
+            _ => None,
+        };
+        let package = package_clause(node);
+        Self {
+            node,
+            interior,
+            package,
+        }
     }
-    if child.end_byte() < list.end {
-        ranges.push((child.end_byte(), list.end));
+
+    fn cuts(&self, child: Node, python: bool, cuts: &mut Vec<Cut>) {
+        let Some(list) = &self.interior else {
+            return;
+        };
+        let mut start = list.start;
+        if let Some(package) = &self.package {
+            if start < package.start {
+                cuts.push(Cut::new(start..package.start, false));
+            }
+            start = package.end;
+        }
+        // Keep the entire entry, including its key, and cut the commas on both sides.
+        if start < child.start_byte() {
+            cuts.push(self.prefix(start, child, python));
+        }
+        if child.end_byte() < list.end {
+            let newline =
+                container(self.node) && child.end_position().row < self.node.end_position().row;
+            cuts.push(Cut::new(child.end_byte()..list.end, newline));
+        }
+    }
+
+    fn prefix(&self, start: usize, child: Node, python: bool) -> Cut {
+        let line = child.start_byte() - child.start_position().column;
+        // Rust doc comments include the newline before the next declaration.
+        let newline = container(self.node) && (line > start || self.package.is_some());
+        let end = if newline && python && self.node.kind() == "block" {
+            line
+        } else {
+            child.start_byte()
+        };
+        Cut::new(start..end, newline)
     }
 }
 
-fn siblings(root: Node) -> Vec<(usize, usize)> {
-    let mut ranges = Vec::new();
-    let mut child = root;
-    while let Some(parent) = child.parent() {
-        if container(parent) {
-            for sibling in parent.named_children(&mut parent.walk()) {
-                if sibling != child && sibling.kind() != "package_clause" {
-                    ranges.push((sibling.start_byte(), sibling.end_byte()));
-                }
-            }
-        } else {
-            list_siblings(parent, child, &mut ranges);
-        }
-        child = parent;
+fn package_clause(node: Node) -> Option<Range<usize>> {
+    if node.kind() != "source_file" {
+        return None;
     }
-    ranges.sort_unstable();
-    ranges
+    for child in node.named_children(&mut node.walk()) {
+        if !crate::syntax::comment(child) {
+            return (child.kind() == "package_clause").then_some(child.byte_range());
+        }
+    }
+    None
+}
+
+fn statements(node: Node) -> Option<Range<usize>> {
+    let first = node.named_child(0)?;
+    let last = node.named_child(node.named_child_count() as u32 - 1)?;
+    Some(first.start_byte()..last.end_byte())
+}
+
+struct Cut {
+    range: Range<usize>,
+    newline: bool,
+}
+
+impl Cut {
+    fn start(&self) -> usize {
+        self.range.start
+    }
+
+    fn removed(&self) -> usize {
+        self.range.len() - usize::from(self.newline)
+    }
+
+    fn new(range: Range<usize>, newline: bool) -> Self {
+        Self { range, newline }
+    }
+}
+
+// The engine visits functions in source order. Keep the cursor between functions
+// so reaching a method never requires a fresh search through earlier methods.
+pub(super) struct Path<'a> {
+    pub(super) python: bool,
+    cursor: TreeCursor<'a>,
+    parents: Vec<Frame<'a>>,
+}
+
+impl<'a> Path<'a> {
+    pub(super) fn new(mut node: Node<'a>, python: bool) -> Self {
+        while let Some(parent) = node.parent() {
+            node = parent;
+        }
+        Self {
+            python,
+            cursor: node.walk(),
+            parents: Vec::new(),
+        }
+    }
+
+    fn seek(&mut self, root: Node) -> Option<()> {
+        while self.cursor.node() != root {
+            let node = self.cursor.node();
+            if node.byte_range().contains(&root.start_byte()) && self.cursor.goto_first_child() {
+                self.parents.push(Frame::new(node));
+                continue;
+            }
+            while !self.cursor.goto_next_sibling() {
+                self.parents.pop()?;
+                self.cursor.goto_parent();
+            }
+        }
+        Some(())
+    }
+
+    fn sibling_cuts(&mut self, root: Node) -> Option<Vec<Cut>> {
+        self.seek(root)?;
+        let mut cuts = Vec::new();
+        let mut child = root;
+        for parent in self.parents.iter().rev() {
+            parent.cuts(child, self.python, &mut cuts);
+            child = parent.node;
+        }
+        cuts.sort_unstable_by_key(Cut::start);
+        Some(cuts)
+    }
 }
 
 pub(super) struct Isolated<'a> {
@@ -94,20 +199,27 @@ impl Isolated<'_> {
     }
 }
 
-fn compact<'a>(root: Node, code: &'a str) -> Option<Isolated<'a>> {
-    let ranges = siblings(root);
+fn compact<'a>(path: &mut Path, root: Node, code: &'a str) -> Option<Isolated<'a>> {
+    let ranges = path.sibling_cuts(root)?;
     if ranges.is_empty() {
         return None;
     }
-    let mut trimmed = String::new();
+    let removed: usize = ranges.iter().map(Cut::removed).sum();
+    let size = code.len() - removed;
+    if size > MAX_EDIT_BYTES {
+        return None;
+    }
+    let mut trimmed = String::with_capacity(size);
     let mut cursor = 0;
     let mut removed_before = 0;
-    for (start, end) in ranges {
-        trimmed.push_str(&code[cursor..start]);
-        // Rust doc comments include the newline before the next declaration.
-        cursor = end - usize::from(code[start..end].ends_with('\n'));
-        if end <= root.start_byte() {
-            removed_before += cursor - start;
+    for Cut { range, newline } in ranges {
+        trimmed.push_str(&code[cursor..range.start]);
+        if newline {
+            trimmed.push('\n');
+        }
+        cursor = range.end;
+        if cursor <= root.start_byte() {
+            removed_before = cursor - trimmed.len();
         }
     }
     trimmed.push_str(&code[cursor..]);
@@ -121,9 +233,13 @@ fn compact<'a>(root: Node, code: &'a str) -> Option<Isolated<'a>> {
     })
 }
 
-pub(super) fn isolate<'a>(hint: &Hint, root: Node, code: &'a str) -> Option<Isolated<'a>> {
-    if let Some(source) = compact(root, code)
-        && source.code.len() <= MAX_EDIT_BYTES
+pub(super) fn isolate<'a>(
+    path: &mut Path,
+    hint: &Hint,
+    root: Node,
+    code: &'a str,
+) -> Option<Isolated<'a>> {
+    if let Some(source) = compact(path, root, code)
         && measure_edit(hint, source.start, &source.code) == Some(hint.measures)
     {
         return Some(source);
@@ -163,7 +279,12 @@ pub(super) fn measure(
     bytes[block.clone()].copy_from_slice(&source.code.as_bytes()[block.clone()]);
     blank(&mut bytes[range.start..block.start]);
     blank(&mut bytes[block.end..range.end]);
-    let extracted = measure_edit(hint, source.start, str::from_utf8(&bytes).ok()?)?;
+    // Both the original and a validated compact copy have the hint's measurements.
+    let extracted = if bytes == source.code.as_bytes() {
+        hint.measures
+    } else {
+        measure_edit(hint, source.start, str::from_utf8(&bytes).ok()?)?
+    };
     Some((remaining, extracted))
 }
 
@@ -175,9 +296,9 @@ fn compact_preserves_the_newline_in_a_rust_doc_comment() {
     let ast = Ast::parse(Source::new(LANG::Rust, code.as_bytes())).unwrap();
     let root = ast.as_tree_sitter().root_node();
     let function = root.named_child(2).unwrap();
-    let source = compact(function, code).unwrap();
-    assert_eq!(source.code, "\n    \nfn f() {}\n");
-    assert_eq!(source.start, Point::new(2, 0));
+    let source = compact(&mut Path::new(function, false), function, code).unwrap();
+    assert_eq!(source.code, "\nfn f() {}\n");
+    assert_eq!(source.start, Point::new(1, 0));
     assert_eq!(
         &source.code[source.local(function.byte_range())],
         "fn f() {}"

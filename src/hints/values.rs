@@ -2,9 +2,12 @@
 //! Invariants: Resolve uses in source order. Names in disjoint scopes never share reads or writes.
 //! Verify: cargo test --locked --test hints
 
-use super::blocks::{is_loop, nested, sequence};
+mod events;
+
+use super::blocks::{is_loop, sequence};
 use crate::engine::Index;
 use big_code_analysis::tree_sitter::Node;
+use events::{Action, Event};
 use std::collections::{BTreeMap, BTreeSet};
 
 type Names = BTreeSet<String>;
@@ -13,6 +16,8 @@ pub(super) struct Binding<'a> {
     name: &'a str,
     declaration: Option<usize>,
     end: usize,
+    first_capture: Option<usize>,
+    nonlocal_declarations: Vec<usize>,
     reads: Vec<usize>,
     writes: Vec<usize>,
 }
@@ -25,12 +30,15 @@ fn intersects(positions: &[usize], range: std::ops::Range<usize>) -> bool {
 }
 
 impl Binding<'_> {
-    fn record(&mut self, target: Node, parent: Node, pos: usize) {
+    fn record(&mut self, target: Node, parent: Node, pos: usize, captured: bool) {
         if assignment(target, parent) {
             self.writes.push(pos);
-            if has_operator(parent, &["="]) {
+            if has_operator(parent, &["=", ":="]) {
                 return;
             }
+        }
+        if captured {
+            self.first_capture.get_or_insert(pos);
         }
         self.reads.push(pos);
     }
@@ -53,15 +61,25 @@ impl Binding<'_> {
     }
 
     fn input(&self, block: Node, written: bool) -> bool {
-        let visible = matches!(self.name, "this" | "self")
-            || matches!(self.declaration, Some(pos) if pos < block.start_byte());
-        visible && (written || intersects(&self.reads, block.byte_range()))
+        let visible = match self.declaration {
+            Some(pos) => pos < block.start_byte(),
+            None => matches!(self.name, "this" | "self"),
+        };
+        visible
+            && (written
+                || intersects(&self.reads, block.byte_range())
+                || intersects(&self.nonlocal_declarations, block.byte_range()))
     }
 
     fn output(&self, block: Node, written: bool) -> bool {
         let local = matches!(self.declaration, Some(pos) if block.byte_range().contains(&pos));
+        if !local && !written {
+            return false;
+        }
         let later = matches!(self.reads.last(), Some(&pos) if pos >= block.end_byte());
-        (local || written) && (later || self.crosses_iteration(block))
+        // A closure written before the block can run after it.
+        let earlier_capture = matches!(self.first_capture, Some(pos) if pos < block.start_byte());
+        later || earlier_capture || self.crosses_iteration(block)
     }
 }
 
@@ -96,6 +114,7 @@ fn variable(node: Node) -> bool {
     if !matches!(
         node.kind(),
         "identifier"
+            | "implicit_parameter"
             | "shorthand_property_identifier"
             | "shorthand_property_identifier_pattern"
             | "this"
@@ -146,7 +165,7 @@ fn pattern(mut n: Node) -> Node {
             | "reference_pattern"
             | "mut_pattern"
             | "expression_list" => true,
-            "assignment_pattern" => field(n, "left"),
+            "assignment_pattern" | "object_assignment_pattern" => field(n, "left"),
             "pair_pattern" => field(n, "value"),
             "tuple_struct_pattern" => !field(n, "type"),
             _ => false,
@@ -161,8 +180,14 @@ fn pattern(mut n: Node) -> Node {
 
 fn declaration(n: Node, parent: Node) -> bool {
     match parent.kind() {
-        "formal_parameters" | "parameters" | "closure_parameters" | "typed_parameter"
-        | "self_parameter" | "implicit_parameter" => true,
+        "lambda_parameters"
+        | "inferred_parameters"
+        | "formal_parameters"
+        | "parameters"
+        | "closure_parameters"
+        | "typed_parameter"
+        | "self_parameter"
+        | "implicit_parameter" => true,
         "parameter"
         | "formal_parameter"
         | "parameter_declaration"
@@ -175,6 +200,8 @@ fn declaration(n: Node, parent: Node) -> bool {
         | "variadic_parameter_declaration" => {
             field(n, "name") || field(n, "pattern") || field(n, "declarator")
         }
+        "lambda_expression" => field(n, "parameters"),
+        "lambda_capture_initializer" => field(n, "left"),
         "arrow_function" | "catch_clause" => field(n, "parameter"),
         _ => local_declaration(n, parent),
     }
@@ -187,7 +214,9 @@ fn local_declaration(n: Node, parent: Node) -> bool {
         }
         "let_declaration" | "for_expression" | "let_condition" | "match_arm" => field(n, "pattern"),
         "declaration" | "init_declarator" | "for_range_loop" => field(n, "declarator"),
-        "short_var_declaration" | "for_statement" | "foreach_statement" => field(n, "left"),
+        "short_var_declaration" | "for_statement" | "foreach_statement" | "for_in_clause" => {
+            field(n, "left")
+        }
         "range_clause" => field(n, "left") && has_operator(parent, &[":="]),
         "for_in_statement" => field(n, "left") && parent.child_by_field_name("kind").is_some(),
         _ => false,
@@ -205,6 +234,7 @@ fn has_operator(node: Node, ops: &[&str]) -> bool {
 
 fn assignment(n: Node, parent: Node) -> bool {
     match parent.kind() {
+        "named_expression" => field(n, "name"),
         "assignment"
         | "assignment_expression"
         | "assignment_statement"
@@ -242,30 +272,26 @@ fn python_alias_end(mut target: Node, root: Node) -> Option<usize> {
 
 fn python_binding_end(n: Node, parent: Node, root: Node) -> Option<usize> {
     match parent.kind() {
-        "assignment" if field(n, "left") => Some(root.end_byte()),
-        "named_expression" if field(n, "name") => Some(root.end_byte()),
+        "for_statement" | "assignment" if field(n, "left") => Some(root.end_byte()),
+        "named_expression" | "class_definition" if field(n, "name") => Some(root.end_byte()),
         "except_clause" if field(n, "alias") => Some(parent.end_byte()),
         _ => python_alias_end(parent, root),
     }
 }
 
-fn scope_end(n: Node, root: Node) -> usize {
+fn scope<'tree>(n: Node<'tree>, root: Node<'tree>) -> Node<'tree> {
     let mut child = n;
     while let Some(node) = child.parent() {
         if node == root || sequence(node) || is_loop(node) {
-            return node.end_byte();
+            return node;
         }
         match node.kind() {
             "catch_clause" | "match_arm" | "if_statement" | "if_expression"
-            | "switch_statement" => return node.end_byte(),
-            "variable_declaration" if matches!(node.child(0), Some(first) if first.kind() == "var") =>
-            {
-                return root.end_byte();
-            }
+            | "switch_statement" => return node,
             _ => child = node,
         }
     }
-    root.end_byte()
+    root
 }
 
 #[derive(Default)]
@@ -293,40 +319,50 @@ impl<'a> Locals<'a> {
             name,
             declaration,
             end,
+            first_capture: None,
+            nonlocal_declarations: Vec::new(),
             reads: Vec::new(),
             writes: Vec::new(),
         });
         i
     }
 
-    fn observe(&mut self, root: Node, node: Node, name: &'a str, python: bool) {
-        let target = pattern(node);
-        let Some(parent) = target.parent() else {
-            return;
+    fn binding(&mut self, name: &'a str, at: usize, end: usize) -> &mut Binding<'a> {
+        let i = match self.resolve(name, at) {
+            Some(i) if self.bindings[i].end <= end => i,
+            _ => self.define(name, None, end),
         };
-        let pos = node.start_byte();
-        if declaration(target, parent) {
-            self.define(name, Some(pos), scope_end(node, root));
-            return;
-        }
-        let current = self.resolve(name, pos);
-        if python && let Some(end) = python_binding_end(target, parent, root) {
-            if let Some(i) = current
-                && self.bindings[i].end <= end
-            {
-                let binding = &mut self.bindings[i];
-                binding.declaration.get_or_insert(pos);
-                binding.writes.push(pos);
-            } else {
+        &mut self.bindings[i]
+    }
+
+    fn observe(&mut self, event: Event<'a, '_>, root: Node) {
+        let Event { at, name, action } = event;
+        match action {
+            Action::Declare { pos, end } => {
                 self.define(name, Some(pos), end);
             }
-            return;
+            Action::BindLocal { end } => {
+                let binding = self.binding(name, at, end);
+                if binding.declaration.is_some() {
+                    binding.writes.push(at);
+                } else {
+                    binding.declaration = Some(at);
+                }
+            }
+            Action::RequireNonlocal => {
+                self.binding(name, at, root.end_byte())
+                    .nonlocal_declarations
+                    .push(at);
+            }
+            Action::WriteNonlocal => self.binding(name, at, root.end_byte()).writes.push(at),
+            Action::Use {
+                target,
+                parent,
+                captured,
+            } => self
+                .binding(name, at, root.end_byte())
+                .record(target, parent, at, captured),
         }
-        let i = match current {
-            Some(i) => i,
-            None => self.define(name, None, root.end_byte()),
-        };
-        self.bindings[i].record(target, parent, pos);
     }
 }
 
@@ -337,20 +373,8 @@ pub(super) fn bindings<'a>(
     python: bool,
 ) -> Vec<Binding<'a>> {
     let mut locals = Locals::default();
-    let mut stack = vec![root];
-    while let Some(node) = stack.pop() {
-        if node != root && nested(node, index) {
-            continue;
-        }
-        if variable(node) {
-            let name = &code[node.byte_range()];
-            if name != "_" {
-                locals.observe(root, node, name, python);
-            }
-        }
-        for i in (0..node.child_count()).rev() {
-            stack.push(node.child(i as u32).unwrap());
-        }
+    for event in events::collect(root, code, index, python) {
+        locals.observe(event, root);
     }
     locals.bindings
 }
