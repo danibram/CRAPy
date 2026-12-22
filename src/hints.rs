@@ -18,6 +18,8 @@ use std::collections::BTreeSet;
 #[non_exhaustive]
 pub struct Hint {
     #[serde(skip)]
+    pub(super) owner: crate::FunctionId,
+    #[serde(skip)]
     pub(crate) function_index: usize,
     pub file: String,
     pub function: String,
@@ -107,6 +109,7 @@ pub(crate) fn collect(
             continue;
         }
         let mut hint = Hint {
+            owner: f.id.clone(),
             function_index,
             file: file.path.clone(),
             function: f.name.clone(),

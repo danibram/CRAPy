@@ -228,13 +228,12 @@ fn span(f: &crapy::Function) -> usize {
 
 /// Limits `function` exceeds, from the library's own per-function evaluation, so the evidence
 /// belongs to that very function and not to one inferred from a name and lines.
-fn violations_of(report: &crapy::Report, function: &crapy::Function) -> Result<Vec<Value>, String> {
-    let comparison = crapy::compare_function(None, function, &report.policy)?;
-    Ok(comparison
-        .worsenings
-        .iter()
+fn violations_of(report: &crapy::Report, function: &crapy::Function) -> Vec<Value> {
+    report
+        .findings_for(function)
+        .into_iter()
         .map(|w| json!({"rule": w.metric, "line": w.line}))
-        .collect())
+        .collect()
 }
 
 /// The innermost function holding `line`, plus the other functions tied with it.
@@ -280,7 +279,7 @@ fn explain_function(root: &Path, args: &Value) -> Result<Value, String> {
     let (violations, hint) = if ambiguous {
         (Vec::new(), None)
     } else {
-        (violations_of(&report, function)?, report.hint_for(function))
+        (violations_of(&report, function), report.hint_for(function))
     };
     let serialized = serde_json::to_value(function).map_err(|e| e.to_string())?;
     let lost = serde_json::to_value(&function.health_points_lost).map_err(|e| e.to_string())?;

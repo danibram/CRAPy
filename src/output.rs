@@ -75,7 +75,7 @@ fn evidence(line: usize, start: usize) {
     }
 }
 
-fn print_metrics(items: &[Finding], start: usize) {
+fn print_metrics(items: &[&Finding], start: usize) {
     for item in items {
         print!(
             "  {} {:.2} ({} {})",
@@ -86,7 +86,7 @@ fn print_metrics(items: &[Finding], start: usize) {
     println!();
 }
 
-fn print_group(items: &[Finding], prefix: &str, hint: Option<&Hint>) {
+fn print_group(items: &[&Finding], prefix: &str, hint: Option<&Hint>) {
     let Some(first) = items.first() else {
         return;
     };
@@ -100,12 +100,12 @@ fn print_group(items: &[Finding], prefix: &str, hint: Option<&Hint>) {
 pub fn print_findings(report: &Report) {
     for file in &report.files {
         for f in &file.functions {
-            print_group(report.findings_for(f), "", report.hint_for(f));
+            print_group(&report.findings_for(f), "", report.hint_for(f));
         }
     }
     for file in &report.files {
         for f in &file.functions {
-            print_group(report.warnings_for(f), "Warning  ", None);
+            print_group(&report.warnings_for(f), "Warning  ", None);
         }
     }
 }
