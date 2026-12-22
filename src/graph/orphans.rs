@@ -290,24 +290,27 @@ fn argument_prefix(args: &str, depth: usize) -> Option<&str> {
     };
     let literal = &args[1..];
     let (value, tail) = literal.split_once(quote)?;
+    let (tail, open_groups) = after_grouping(tail, depth)?;
+    if open_groups > 0 && tail.starts_with(',') {
+        return Some("");
+    }
     if quote == '`'
         && let Some((prefix, _)) = value.split_once("${")
     {
         return Some(prefix);
     }
-    let tail = after_grouping(tail, depth)?;
     (!tail.starts_with([')', ','])).then_some(value)
 }
 
-fn after_grouping(tail: &str, depth: usize) -> Option<&str> {
+fn after_grouping(tail: &str, mut depth: usize) -> Option<(&str, usize)> {
     let mut tail = skip_trivia(tail)?;
-    for _ in 0..depth {
-        let Some(rest) = tail.strip_prefix(')') else {
-            break;
-        };
+    while depth > 0
+        && let Some(rest) = tail.strip_prefix(')')
+    {
         tail = skip_trivia(rest)?;
+        depth -= 1;
     }
-    Some(tail)
+    Some((tail, depth))
 }
 
 #[cfg(test)]
@@ -324,5 +327,14 @@ mod tests {
     fn grouping_a_literal_keeps_it_static() {
         assert_eq!(computed_prefix("", "(('./a.js')) + name"), None);
         assert_eq!(computed_prefix("", "(('./a.js'), options)"), None);
+    }
+
+    #[test]
+    fn a_grouped_comma_discards_the_first_prefix() {
+        assert_eq!(
+            computed_prefix("", "((('./lang/') /* skip */, name))"),
+            Some("")
+        );
+        assert_eq!(computed_prefix("", "((`./lang/${id}`, name))"), Some(""));
     }
 }
