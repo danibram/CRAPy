@@ -486,16 +486,27 @@ fn collect_scope_parts(
             }
             receiver_type(ancestor)?
         }
-        _ => {
-            if let Some(owner) = index.owners.get(&ancestor.id()) {
-                scope.indexed_owner(ancestor, owner.as_ref()?, &mut index.qualifiers);
-            } else if ancestor != node && !transparent_ancestor(ancestor, index) {
-                return None;
-            }
-            return Some(());
-        }
+        _ => return collect_owner(node, ancestor, index, scope),
     };
     scope.qualifier(ancestor.kind(), qualifier, code, index)
+}
+
+fn collect_owner(
+    node: Node,
+    ancestor: Node,
+    index: &mut Index,
+    scope: &mut Scope<'_>,
+) -> Option<()> {
+    if let Some(owner) = index.owners.get(&ancestor.id()) {
+        scope.indexed_owner(ancestor, owner.as_ref()?, &mut index.qualifiers);
+    } else if ancestor != node && !transparent_ancestor(ancestor, index) {
+        return None;
+    }
+    if index.has_js_bindings && ancestor.kind() == "method_definition" {
+        // The kind precedes the method name in each child's outer-to-inner scope.
+        scope.container(crate::METHOD_KIND, &bindings::method_kind(ancestor));
+    }
+    Some(())
 }
 
 struct AmbiguousOwners(HashSet<blake3::Hash>);

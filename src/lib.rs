@@ -242,6 +242,8 @@ struct ScopeEvidence {
     complete: bool,
 }
 
+const METHOD_KIND: &str = "method_kind";
+
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 enum ScopePart {
     Function(String),

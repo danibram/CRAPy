@@ -58,7 +58,9 @@ You can use `*`, `!*/` and `!*.ts` on separate lines in `.gitignore` or `.ignore
 
 With `--json`, the result includes `mode`, `verdict`, `errors`, the full `candidate` report and a `comparison` with both verdicts, errors and metric changes. Paths in the report, changes and churn are relative to the scanned folder.
 
-For JavaScript and TypeScript objects and classes, CRAPy compares `slot() {}`, `'slot'() {}` and `['slot']() {}` under the same name, `slot`. Method names include `static`, `get` and `set` when present, so a getter and setter for the same key stay distinct. A dynamic key such as `[slot]` keeps its source spelling.
+For JavaScript and TypeScript objects and classes, CRAPy compares `slot() {}`, `'slot'() {}` and `['slot']() {}` under the same name, `slot`. A dynamic key such as `[slot]` keeps its source spelling.
+
+CRAPy reports both `get slot()` and `set slot(v)` as `slot`. It first pairs methods that share a key and the same `static`, `get` or `set` modifiers. If one method with that key remains on each side, CRAPy pairs them too. Adding `static` to a lone method keeps its existing debt. Functions inside a method follow that match. If several pairings remain possible, CRAPy reports the comparison as `unverified`.
 
 In `{ slot: { run() {} }, slot }`, the shorthand `slot` defines a second property with the same name, so CRAPy reports edits to `run` as ambiguous. CRAPy skips the prototype setter `__proto__: value` even when you quote the key. It counts `['__proto__']: value`, shorthand `__proto__` and the method `__proto__() {}` as properties.
 

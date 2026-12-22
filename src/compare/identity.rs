@@ -5,9 +5,9 @@
 mod candidates;
 
 use super::{ComparisonSide, TouchedFunctions, report::Selection};
-use crate::{FileReport, Function, ScopePart};
+use crate::{FileReport, Function, METHOD_KIND, ScopePart};
 use candidates::Names;
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 /// A function and its path in the scan that supplied it.
 /// Include `..` when destructuring a location so new fields can be added.
@@ -153,17 +153,24 @@ impl<'a> Entry<'a> {
         ))
     }
 
+    fn intact_key(&self) -> Option<impl Eq + std::hash::Hash + use<'a>> {
+        let function = self.location.function;
+        Some((
+            self.fingerprint_key()?,
+            function.name.as_str(),
+            function.signature_fingerprint.as_deref()?,
+        ))
+    }
+
     fn declaration_key(&self) -> Option<impl Eq + std::hash::Hash + use<'a>> {
         if !self.known_owner {
             return None;
         }
-        let function = self.location.function;
-        Some((
-            self.fingerprint_key()?,
-            function.lexical_scope()?,
-            function.name.as_str(),
-            function.signature_fingerprint.as_deref()?,
-        ))
+        Some((self.intact_key()?, self.location.function.lexical_scope()?))
+    }
+
+    fn name_scope(&self) -> Option<&'a [ScopePart]> {
+        Some(split_kind(self.location.function.lexical_scope()?).0)
     }
 }
 
@@ -242,27 +249,121 @@ pub fn match_functions<'a>(
     results
 }
 
-fn pair_names(
-    old: &[Entry<'_>],
-    new: &[Entry<'_>],
-    old_names: &[Names<'_, '_>],
-    reverse_names: &[Names<'_, '_>],
-) -> (Vec<Option<usize>>, Vec<bool>) {
-    let mut pairs = vec![None; old.len()];
-    let mut used = vec![false; new.len()];
-    for (i, candidates) in old_names.iter().enumerate() {
-        if named(&old[i].location.function.name)
-            && let Some(j) = candidates.unique()
-            && reverse_names[*j].unique().is_some()
-            && old[i].known_owner
-            && new[*j].known_owner
+type MethodKey<'a> = (&'a str, &'a [ScopePart], &'a str);
+
+struct NamePairs<'a> {
+    pairs: Vec<Option<usize>>,
+    used: Vec<bool>,
+    methods: HashMap<MethodKey<'a>, &'a [ScopePart]>,
+}
+
+fn split_kind(scope: &[ScopePart]) -> (&[ScopePart], Option<&str>) {
+    match scope.split_last() {
+        Some((ScopePart::Container(METHOD_KIND, kind), rest)) => (rest, Some(kind)),
+        _ => (scope, None),
+    }
+}
+
+fn enclosing_method(scope: &[ScopePart]) -> Option<(usize, &str)> {
+    for i in (1..scope.len()).rev() {
+        if let ScopePart::Function(name) = &scope[i]
+            && matches!(scope[i - 1], ScopePart::Container(METHOD_KIND, _))
         {
-            pairs[i] = Some(*j);
-            used[*j] = true;
+            return Some((i, name));
         }
     }
+    None
+}
 
-    (pairs, used)
+impl<'a> NamePairs<'a> {
+    fn compatible(&self, old: &Entry<'a>, new: &Entry<'a>, exact: bool) -> bool {
+        let (Some(left), Some(right)) = (
+            old.location.function.lexical_scope(),
+            new.location.function.lexical_scope(),
+        ) else {
+            return true;
+        };
+        let (left, old_kind) = split_kind(left);
+        let (right, new_kind) = split_kind(right);
+        if left.len() != right.len() || exact && old_kind != new_kind {
+            return false;
+        }
+        // Only a paired method can carry its nested functions across a change of kind.
+        if let Some((i, name)) = enclosing_method(left) {
+            let key = (old.location.path, &left[..i], name);
+            return self.methods.get(&key).copied() == Some(&right[..i]) && left[i..] == right[i..];
+        }
+        left == right
+    }
+
+    fn record(&mut self, i: usize, j: usize, old: &Entry<'a>, new: &Entry<'a>) {
+        self.pairs[i] = Some(j);
+        self.used[j] = true;
+        let FunctionLocation { path, function } = old.location;
+        if let (Some(left), Some(right)) = (
+            function.lexical_scope(),
+            new.location.function.lexical_scope(),
+        ) && split_kind(left).1.is_some()
+        {
+            self.methods.insert((path, left, &function.name), right);
+        }
+    }
+}
+
+fn can_pair(old: &Entry<'_>, new: &Entry<'_>) -> bool {
+    if !new.known_owner {
+        return false;
+    }
+    if named(&old.location.function.name) {
+        return true;
+    }
+    // A changed owner kind prevents the usual intact declaration lookup.
+    old.name_scope() != new.name_scope()
+        && old.intact_key().is_some()
+        && old.intact_key() == new.intact_key()
+}
+
+fn name_levels(old: &[Entry<'_>]) -> BTreeMap<usize, Vec<usize>> {
+    let mut levels = BTreeMap::<_, Vec<_>>::new();
+    for (i, entry) in old.iter().enumerate() {
+        let function = entry.location.function;
+        if entry.known_owner
+            && let Some(scope) = entry.name_scope()
+            && (named(&function.name) || enclosing_method(scope).is_some())
+        {
+            levels.entry(scope.len()).or_default().push(i);
+        }
+    }
+    levels
+}
+
+fn pair_names<'a>(
+    old: &[Entry<'a>],
+    new: &[Entry<'a>],
+    old_names: &[Names<'_, 'a>],
+    reverse_names: &[Names<'_, 'a>],
+) -> (Vec<Option<usize>>, Vec<bool>) {
+    let mut matches = NamePairs {
+        pairs: vec![None; old.len()],
+        used: vec![false; new.len()],
+        methods: HashMap::new(),
+    };
+    for indices in name_levels(old).values() {
+        for exact in [true, false] {
+            for &i in indices {
+                if matches.pairs[i].is_none()
+                    && let Some(j) =
+                        old_names[i].unique(&old[i], &matches, ComparisonSide::Base, exact)
+                    && can_pair(&old[i], &new[j])
+                    && reverse_names[j].unique(&new[j], &matches, ComparisonSide::Candidate, exact)
+                        == Some(i)
+                {
+                    matches.record(i, j, &old[i], &new[j]);
+                }
+            }
+        }
+    }
+    (matches.pairs, matches.used)
 }
 
 pub(super) enum MatchEvidence {
