@@ -93,3 +93,11 @@ The runner rotates four arms and runs each task twice per arm by default. Each t
 | `hints` | Common prompt | Public tests and the same CRAPy checks with extraction hints |
 
 Rerun the same command to resume. Under `--out`, the runner appends one line per trial to `records.jsonl`. Each record includes `prompt_sha256`, the hash of the prompt Claude received. The runner saves the final code in `final/<task>-<repeat>-<arm>/` and the raw Claude transcript in `streams/<task>-<repeat>-<arm>.jsonl`.
+
+After all trials finish, sign in to Claude Code and Codex and use the same directories to run the blind comparison.
+
+```sh
+python3 benchmark/feedback_judge.py --tasks /path/to/tasks --out /path/to/run
+```
+
+Opus and Astra see each pair of distinct passing solutions in both orders. A change of winner counts as a tie for that judge. Only a solution that passes both test suites can win. Rerun the command to resume from `votes.jsonl`. The judge writes pass counts and per-task scores to `summary.json` once all votes are in.
