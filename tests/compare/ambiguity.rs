@@ -16,18 +16,19 @@ fn cr075_counts_distinct_matches_before_sampling_both_sides() {
         &candidate,
         &[first_line_edit(&[hunk((1, 20), (1, 21))])],
     );
-    assert_eq!(changes.errors.len(), 41);
+    assert!(changes.errors.is_empty());
+    assert_eq!(changes.unmatched.len(), 41);
     let matches = match_functions(&base.files, &candidate.files, &[]);
-    assert_eq!(matches.len(), changes.errors.len());
-    for (error, full) in changes.errors.iter().zip(matches) {
+    assert_eq!(matches.len(), changes.unmatched.len());
+    for (message, full) in changes.unmatched.iter().zip(matches) {
         let ComparisonError::Ambiguous {
             side,
             candidates,
             total,
             ..
-        } = error
+        } = message
         else {
-            panic!("{error}");
+            panic!("{message}");
         };
         let FunctionMatch::Unverified {
             candidates: all, ..
@@ -49,7 +50,7 @@ fn cr075_counts_distinct_matches_before_sampling_both_sides() {
         }
     }
     assert_eq!(
-        changes.errors[0].to_string(),
+        changes.unmatched[0].to_string(),
         "cost.ts:1 The function run in the base has 21 possible matches in the candidate, including cost.ts:1, cost.ts:2, cost.ts:3."
     );
 }
@@ -64,10 +65,10 @@ fn cr075_one_possible_match_can_still_be_ambiguous() {
         &[first_line_edit(&[hunk((1, 1), (1, 1))])],
     );
     assert_eq!(
-        changes.errors[1].to_string(),
+        changes.unmatched[1].to_string(),
         "cost.ts:1 The unnamed function in the candidate has 1 possible match in the base at cost.ts:1."
     );
-    let ComparisonError::Ambiguous { function, .. } = changes.errors[1] else {
+    let ComparisonError::Ambiguous { function, .. } = changes.unmatched[1] else {
         panic!("Expected an unresolved callback");
     };
     let missing = ComparisonError::MissingMeasurement {
@@ -79,6 +80,42 @@ fn cr075_one_possible_match_can_still_be_ambiguous() {
         missing.to_string(),
         "cost.ts:1 The unnamed function in the candidate has no crap measurement."
     );
+}
+
+#[test]
+fn cr090_only_the_callback_above_the_crap_limit_blocks() {
+    let policy = Policy {
+        max_crap: Some(1),
+        ..Policy::default()
+    };
+    let base = scan(
+        &[("cost.ts", "call(() => 1);\ncall(() => 2);\n")],
+        policy.clone(),
+        Some("SF:cost.ts\nDA:1,0\nDA:2,1\nend_of_record\n"),
+    );
+    let candidate = scan(
+        &[("cost.ts", "call(() => 3);\ncall(() => 4);\n")],
+        policy,
+        Some("SF:cost.ts\nDA:1,1\nDA:2,0\nend_of_record\n"),
+    );
+    let report = compare(
+        &base,
+        &candidate,
+        &[first_line_edit(&[hunk((1, 2), (1, 2))])],
+    );
+    assert_eq!(report.verdict, "unverified");
+    assert!(report.changes.is_empty());
+    assert!(matches!(
+        report.errors.as_slice(),
+        [ComparisonError::Ambiguous { side: ComparisonSide::Candidate, function, total: 2, .. }]
+            if function.function.line == 2
+    ));
+    assert_eq!(report.unmatched.len(), 3);
+    assert!(matches!(
+        report.unmatched[2],
+        ComparisonError::Ambiguous { side: ComparisonSide::Candidate, function, total: 2, .. }
+            if function.function.line == 1
+    ));
 }
 
 #[test]

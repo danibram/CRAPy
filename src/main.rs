@@ -382,6 +382,7 @@ fn comparison_json(
         "candidate_verdict": change.candidate_verdict,
         "verdict": change.verdict,
         "errors": errors,
+        "unmatched": change.unmatched.iter().map(ToString::to_string).collect::<Vec<_>>(),
         "changes": changes,
     });
     if let Some(groups) = hint_groups {
@@ -540,6 +541,15 @@ fn print_diff(
     print_context(out, candidate)?;
     for (path, commits) in churn.hotspots() {
         writeln!(out, "  Churn {path}  {commits} commits")?;
+    }
+    print_comparison_messages(out, change)
+}
+
+fn print_comparison_messages(out: &mut dyn Write, change: &ChangeReport) -> io::Result<()> {
+    let count = change.unmatched.len();
+    if count > 0 {
+        let noun = if count == 1 { "function" } else { "functions" };
+        writeln!(out, "Unmatched  {count} {noun}  See --json for details.")?;
     }
     for err in &change.errors {
         writeln!(out, "Unverified  {err}")?;

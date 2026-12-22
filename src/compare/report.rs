@@ -108,6 +108,8 @@ pub struct ChangeReport<'a> {
     pub candidate_verdict: &'static str,
     pub verdict: &'static str,
     pub errors: Vec<ComparisonError<'a>>,
+    /// Ambiguous matches that cannot introduce a violation, in source order on each side.
+    pub unmatched: Vec<ComparisonError<'a>>,
     pub changes: Vec<MetricChange<'a>>,
 }
 
@@ -447,6 +449,19 @@ fn coverage_change<'a>(
     None
 }
 
+fn ambiguity_blocks(
+    side: ComparisonSide,
+    location: FunctionLocation<'_>,
+    policy: &crate::Policy,
+) -> bool {
+    // A candidate that passes as a new function passes with any base.
+    side == ComparisonSide::Candidate
+        && compare_function(None, location.function, policy)
+            .expect("comparison policy was validated")
+            .verdict
+            != "continue"
+}
+
 fn collect_pair<'a>(
     report: &mut ChangeReport<'a>,
     policy: &crate::Policy,
@@ -469,12 +484,17 @@ fn collect_pair<'a>(
             function,
             candidates,
         } => {
-            report.errors.push(ComparisonError::Ambiguous {
+            let ambiguity = ComparisonError::Ambiguous {
                 side,
                 function,
                 candidates,
                 total,
-            });
+            };
+            if ambiguity_blocks(side, function, policy) {
+                report.errors.push(ambiguity);
+            } else {
+                report.unmatched.push(ambiguity);
+            }
         }
     }
 }
@@ -538,7 +558,8 @@ fn collect_changes<'a>(
 /// Compares touched functions using the policy shared by both scans.
 /// Each enabled review limit contributes raw evidence, including equal values.
 /// Untouched matches contribute only new or worsened CRAP violations.
-/// Scan errors and unresolved identities take precedence over worsening limits.
+/// Scan errors and unresolved candidates that fail the policy take precedence over worsening limits.
+/// Other unresolved identities appear in `unmatched` and leave the verdict unchanged.
 pub fn compare_changes<'a>(
     base: Scan<'a>,
     candidate: Scan<'a>,
@@ -555,6 +576,7 @@ fn initial_report<'a>(base: Scan<'a>, candidate: Scan<'a>) -> ChangeReport<'a> {
         candidate_verdict: candidate.report.verdict,
         verdict: "unverified",
         errors: Vec::new(),
+        unmatched: Vec::new(),
         changes: Vec::new(),
     }
 }
