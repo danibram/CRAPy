@@ -426,8 +426,15 @@ fn modern_typescript_is_accepted_but_a_recovered_parse_is_not() {
     fs::write(root.join("ok.ts"), "export type { Request } from './a.js';\nexport type Info = { new: number; };\nexport function ok(x:boolean){return x;}").unwrap();
     run(root, &["."], 0);
     fs::write(
+        root.join("text.ts"),
+        "function check(x:string) { return x === '\0'; }",
+    )
+    .unwrap();
+    let text = run(root, &["text.ts"], 0);
+    assert_eq!(text["files"][0]["syntax_adaptations"][0], "null_in_text");
+    fs::write(
         root.join("bad.ts"),
-        "function bad(x:string) { return x === '\0'; }",
+        "function bad(x:string) { return x === \0''; }",
     )
     .unwrap();
     let r = run(root, &["."], 2);

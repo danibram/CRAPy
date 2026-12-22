@@ -2,7 +2,7 @@
 //! Invariants: Keep resource declarations intact and restore the original bytes before measurement.
 //! Verify: cargo test --locked --test using_name && cargo test --locked --lib using_name
 
-use super::{Ast, Change, Node};
+use super::{Ast, Change, Node, names::Name, next_token};
 use std::collections::HashSet;
 
 fn substitute(code: &str) -> Option<[u8; 5]> {
@@ -19,17 +19,6 @@ fn substitute(code: &str) -> Option<[u8; 5]> {
         }
     }
     None
-}
-
-fn next_token<'a>(root: Node<'a>, code: &str, mut pos: usize) -> Option<Node<'a>> {
-    loop {
-        pos = code.len() - code[pos..].trim_start().len();
-        let token = root.descendant_for_byte_range(pos, pos + 1)?;
-        if !crate::syntax::comment(token) {
-            return Some(token);
-        }
-        pos = token.end_byte();
-    }
 }
 
 // Recovery can move the keyword out of its assignment, even into a separate ERROR.
@@ -73,7 +62,7 @@ pub(super) fn collect(root: Node, code: &str, changes: &mut Vec<(usize, Change)>
         let Some(name) = substitute_name else {
             return;
         };
-        changes.push((pos, Change::UsingName(name)));
+        changes.push((pos, Change::Name(Name::Using(name))));
     }
 }
 
@@ -87,10 +76,7 @@ pub(super) fn valid(n: Node, pos: usize) -> bool {
 }
 
 fn needs_original_text(edit: &(usize, Change)) -> bool {
-    matches!(
-        edit.1,
-        Change::UsingName(_) | Change::TsxAny | Change::Fill(..)
-    )
+    matches!(edit.1, Change::Name(_) | Change::TsxAny | Change::Fill(..))
 }
 
 pub(super) fn restore(ast: Ast, code: &str, changes: &[(usize, Change)]) -> Result<Ast, String> {

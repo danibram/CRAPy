@@ -8,7 +8,7 @@ use std::ops::Range;
 pub(super) fn collect(root: Node, code: &str, changes: &mut Vec<(usize, Change)>) {
     for (pos, _) in code.match_indices("import") {
         if let Some(call) = import_call(root, pos)
-            && in_arguments(call, code)
+            && import_type(root, call, code)
         {
             changes.push((pos, Change::Fill(Fill::ImportType, call.byte_range().len())));
         }
@@ -40,26 +40,66 @@ fn import_call(root: Node, pos: usize) -> Option<Node> {
     (args.child_count() == 3 && args.named_child(0)?.kind() == "string").then_some(call)
 }
 
+fn import_type(root: Node, call: Node, code: &str) -> bool {
+    !code[call.byte_range()].contains(['\n', '\r'])
+        && (in_arguments(call, code) || suffixed_type(root, call, code))
+}
+
 fn in_arguments(call: Node, code: &str) -> bool {
     let before = code[..call.start_byte()].trim_end();
     let prefix = before.strip_suffix("typeof").unwrap_or(before).trim_end();
-    prefix.ends_with('<')
-        && !code[call.byte_range()].contains(['\n', '\r'])
-        && misread_argument(call, code)
+    prefix.ends_with('<') && misread_argument(call, code)
+}
+
+fn suffixed_type(root: Node, mut node: Node, code: &str) -> bool {
+    while let Some(parent) = node.parent() {
+        match parent.kind() {
+            "member_expression" => node = parent,
+            "readonly_type" => return true,
+            "ERROR" | "type_annotation" | "type_alias_declaration" | "as_expression" => {
+                let next = super::next_token(root, code, node.end_byte());
+                return next.as_ref().map(Node::kind) == Some("[");
+            }
+            _ => break,
+        }
+    }
+    false
 }
 
 // Skip imports the first tree already puts in a type, including types inside generic tags.
 fn misread_argument(mut node: Node, code: &str) -> bool {
     while let Some(parent) = node.parent() {
         match parent.kind() {
-            "unary_expression" | "member_expression" => node = parent,
+            "unary_expression" | "member_expression" | "subscript_expression" => node = parent,
             "binary_expression" => {
-                return code[node.end_byte()..].trim_start().starts_with(['>', ',']);
+                return code[node.end_byte()..].trim_start().starts_with(['>', ','])
+                    && rejected_arguments(parent);
             }
             _ => break,
         }
     }
     false
+}
+
+// A runtime comparison can have the same prefix. Require a local error before
+// treating its right operand as a type argument.
+fn rejected_arguments(mut expr: Node) -> bool {
+    while !expr.has_error() {
+        if expr.next_sibling().as_ref().is_some_and(Node::is_error) {
+            return true;
+        }
+        let Some(parent) = expr.parent() else {
+            return false;
+        };
+        if !matches!(
+            parent.kind(),
+            "variable_declarator" | "lexical_declaration" | "sequence_expression" | "arguments"
+        ) {
+            return false;
+        }
+        expr = parent;
+    }
+    true
 }
 
 pub(super) fn valid_import(mut node: Node, range: Range<usize>) -> bool {
@@ -68,8 +108,10 @@ pub(super) fn valid_import(mut node: Node, range: Range<usize>) -> bool {
     }
     while let Some(parent) = node.parent() {
         match parent.kind() {
-            "type_arguments" => return true,
-            "type_query" | "member_expression" | "nested_type_identifier" => node = parent,
+            "type_arguments" | "array_type" | "lookup_type" | "readonly_type" => return true,
+            "type_query" | "member_expression" | "nested_identifier" | "nested_type_identifier" => {
+                node = parent
+            }
             _ => break,
         }
     }

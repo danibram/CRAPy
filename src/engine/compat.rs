@@ -3,7 +3,9 @@
 //! Verify: cargo test --locked --test parse_typescript --test type_variance --test cli
 
 mod attributes;
+mod comparison;
 mod jsx;
+mod names;
 mod types;
 mod using_name;
 mod variance;
@@ -14,7 +16,7 @@ use big_code_analysis::{Ast, LANG, Source, tree_sitter::Node};
 enum Change {
     TsxAny,
     Variance { spaces: &'static str, name: usize },
-    UsingName([u8; 5]),
+    Name(names::Name),
     Signature,
     Fill(Fill, usize),
     MacroToken,
@@ -26,7 +28,7 @@ impl Change {
         match self {
             Self::TsxAny => "tsx_angle_assertion",
             Self::Variance { .. } => "typescript_variance",
-            Self::UsingName(_) => "typescript_using_name",
+            Self::Name(name) => name.label(),
             Self::Signature => "typescript_call_signatures",
             Self::Fill(kind, _) => kind.label(),
             Self::MacroToken => "rust_macro_punctuation",
@@ -38,11 +40,12 @@ impl Change {
         match self {
             Self::TsxAny => "!    ",
             Self::Variance { spaces, .. } => spaces,
-            Self::UsingName(name) => str::from_utf8(name).expect("ASCII identifier"),
+            Self::Name(name) => name.replacement(),
             Self::Signature => ";",
             Self::MacroToken => "@",
             Self::Fill(Fill::ImportType, _) => "_",
             Self::Fill(Fill::JsxAmpersand, _) => "+",
+            Self::Fill(Fill::NegativeComparison, _) => "~",
             Self::MacroSpace(_) | Self::Fill(..) => " ",
         }
     }
@@ -69,7 +72,7 @@ impl Change {
         match self {
             Self::TsxAny => valid_tsx_assertion(n, pos),
             Self::Variance { name, .. } => variance::valid(n, pos, name),
-            Self::UsingName(_) => using_name::valid(n, pos),
+            Self::Name(name) => name.valid(n, pos),
             Self::Fill(kind, len) => kind.valid(root, n, pos, len),
             Self::Signature => {
                 n.kind() == ";"
@@ -98,6 +101,8 @@ enum Fill {
     ExportAttributes(usize),
     AbstractOverride,
     JsxAmpersand,
+    NegativeComparison,
+    NullText,
 }
 
 impl Fill {
@@ -109,6 +114,8 @@ impl Fill {
             Self::ExportAttributes(_) => "export_attributes",
             Self::AbstractOverride => "typescript_abstract_override",
             Self::JsxAmpersand => "jsx_ampersand",
+            Self::NegativeComparison => "typescript_negative_comparison",
+            Self::NullText => "null_in_text",
         }
     }
 
@@ -120,7 +127,31 @@ impl Fill {
             Self::ExportAttributes(source_end) => attributes::valid(root, source_end),
             Self::AbstractOverride => types::valid_field(n, pos),
             Self::JsxAmpersand => jsx::valid(n),
+            Self::NegativeComparison => comparison::valid(n),
+            Self::NullText => text_content(n),
         }
+    }
+}
+
+fn next_token<'a>(root: Node<'a>, code: &str, mut pos: usize) -> Option<Node<'a>> {
+    loop {
+        pos = code.len() - code[pos..].trim_start().len();
+        let token = root.descendant_for_byte_range(pos, pos + 1)?;
+        if !crate::syntax::comment(token) {
+            return Some(token);
+        }
+        pos = token.end_byte();
+    }
+}
+
+fn text_content(n: Node) -> bool {
+    match n.kind() {
+        "comment" | "regex_pattern" => true,
+        "string_fragment" | "escape_sequence" => matches!(
+            n.parent().as_ref().map(Node::kind),
+            Some("string" | "template_string" | "template_literal_type")
+        ),
+        _ => false,
     }
 }
 
@@ -189,6 +220,7 @@ fn typescript_recovery(root: Node, code: &str, lang: LANG, changes: &mut Vec<(us
     types::collect(root, code, changes);
     signatures(root, code, changes);
     using_name::collect(root, code, changes);
+    names::in_properties(root, code, changes);
     if lang == LANG::Tsx {
         tsx_assertions(root, code, changes);
     }
@@ -277,6 +309,8 @@ fn collect(root: Node, code: &str, lang: LANG) -> Vec<(usize, Change)> {
     let mut changes = Vec::new();
     if matches!(lang, LANG::Typescript | LANG::Tsx) {
         types::nested_tags(root, code, &mut changes);
+        names::as_bindings(root, code, &mut changes);
+        comparison::collect(root, code, &mut changes);
     }
     if !root.has_error() {
         return changes;
@@ -286,6 +320,9 @@ fn collect(root: Node, code: &str, lang: LANG) -> Vec<(usize, Change)> {
         LANG::Typescript | LANG::Tsx => changes.extend(edits(root, code, lang)),
         LANG::Javascript | LANG::Mozjs => {}
         _ => return changes,
+    }
+    for (pos, _) in code.match_indices('\0') {
+        changes.push((pos, Change::Fill(Fill::NullText, 1)));
     }
     attributes::collect(root, code, &mut changes);
     if lang != LANG::Typescript {
@@ -317,3 +354,6 @@ pub(super) fn parse(
     }
     Ok((original, Vec::new()))
 }
+
+#[cfg(test)]
+mod tests;
