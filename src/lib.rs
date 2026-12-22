@@ -23,6 +23,7 @@ mod graph;
 mod health;
 pub mod hints;
 pub use health::{Bound, Measurement};
+mod scan;
 mod scoring;
 mod syntax;
 pub use scoring::{Contribution, Estimate, HealthModel};
@@ -525,30 +526,42 @@ pub fn measure_source(name: &str, code: &str) -> Result<FileReport, String> {
     Ok(engine::scan(&source, code)?.file)
 }
 
-fn scan_sources(
-    root: &Path,
-    paths: Vec<PathBuf>,
-    coverage: &mut CoverageReports,
-    report: &mut Report,
-) {
-    let directory = root.is_dir();
-    for path in paths {
-        let display = if directory {
-            path.strip_prefix(root).unwrap_or(&path)
-        } else {
-            &path
-        };
-        let display = display.to_string_lossy();
+fn source_path<'a>(directory: Option<&Path>, path: &'a Path) -> &'a Path {
+    match directory {
+        Some(root) => path.strip_prefix(root).unwrap_or(path),
+        None => path,
+    }
+}
+
+fn scan_sources(directory: Option<&Path>, policy: &Policy, queue: &scan::Queue) {
+    while let Some(job) = queue.next() {
+        let path = &job.path;
+        let display = source_path(directory, path).to_string_lossy();
         let name = engine::Source {
             path: &display,
-            policy: Some(&report.policy),
+            policy: Some(policy),
         };
-        let scanned = std::fs::read_to_string(&path)
+        let scanned = std::fs::read_to_string(path)
             .map_err(|e| e.to_string())
             .and_then(|code| {
                 std::panic::catch_unwind(|| engine::scan(&name, &code))
                     .map_err(|_| "Analyzer failed while processing source".to_string())?
             });
+        job.finish(scanned);
+    }
+}
+
+fn scan_into_report(
+    root: &Path,
+    paths: Vec<PathBuf>,
+    coverage: &mut CoverageReports,
+    report: &mut Report,
+) {
+    let queue = scan::Queue::new(paths);
+    let directory = root.is_dir().then_some(root);
+    queue.run(|| scan_sources(directory, &report.policy, &queue));
+
+    for (path, scanned) in queue.into_results() {
         match scanned {
             Ok(scanned) => {
                 let mut file = scanned.file;
@@ -557,11 +570,14 @@ fn scan_sources(
                     report.hints.push(hint);
                 }
                 if let Err(e) = coverage.apply(&path, &mut file) {
-                    report.errors.push(format!("{display}: {e}"));
+                    report.errors.push(format!("{}: {e}", file.path));
                 }
                 report.files.push(file)
             }
-            Err(e) => report.errors.push(format!("{display}: {e}")),
+            Err(e) => {
+                let display = source_path(directory, &path).display();
+                report.errors.push(format!("{display}: {e}"));
+            }
         }
     }
 }
@@ -613,7 +629,7 @@ pub fn analyze_with_coverages(
         errors,
         files: vec![],
     };
-    scan_sources(root, paths, &mut coverage, &mut report);
+    scan_into_report(root, paths, &mut coverage, &mut report);
     report.errors.extend(coverage.errors());
     evaluate(&mut report, model);
     Ok(report)

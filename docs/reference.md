@@ -26,6 +26,8 @@ The last command reports cyclomatic complexity 2 and CRAP 2 for `greet`. The exa
 
 The path defaults to the current directory. Use `--explain` to see which measurements reduce a function's score. For a production check, point CRAPy at the production source tree. It includes tests found under that path.
 
+CRAPy uses the available cores to read and analyze files in parallel. It reports files, scan errors and extraction hints in path order. A single file runs on the calling thread.
+
 | Exit | Verdict | What the caller should do |
 | --- | --- | --- |
 | 0 | `continue` | Proceed to the next check. Passing functions can still have warnings. |
