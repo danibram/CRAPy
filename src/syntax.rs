@@ -431,6 +431,52 @@ fn is_export_specifier(node: Node) -> bool {
     node.kind() == "export_specifier"
 }
 
+pub(crate) fn import_type_source(call: Node) -> Option<Node> {
+    // The TS and TSX grammars alias type queries to call_expression.
+    // Runtime import() calls keep their original symbol.
+    if call.grammar_id() == call.kind_id() {
+        return None;
+    }
+    import_source(call)
+}
+
+pub(crate) fn import_source(call: Node) -> Option<Node> {
+    if call.child_by_field_name("function")?.kind() != "import" {
+        return None;
+    }
+    let args = call.child_by_field_name("arguments")?;
+    for arg in args.named_children(&mut args.walk()) {
+        if !arg.is_extra() {
+            return (arg.kind() == "string").then_some(arg);
+        }
+    }
+    None
+}
+
+fn typescript_import<'a>(n: Node, code: &'a str) -> Option<&'a str> {
+    let source = match n.kind() {
+        "import_statement" | "import_require_clause" | "export_statement" => {
+            n.child_by_field_name("source")?
+        }
+        "call_expression" => import_type_source(n)?,
+        _ => return None,
+    };
+    module_name(text(source, code))
+}
+
+fn module_name(literal: &str) -> Option<&str> {
+    let quote = literal.chars().next()?;
+    literal.strip_prefix(quote)?.strip_suffix(quote)
+}
+
+fn record_erased_imports(erased: &Erased, code: &str, file: &mut FileReport) {
+    for range in &erased.imports {
+        if let Some(name) = module_name(&code[range.clone()]) {
+            file.imports.insert(name.to_owned());
+        }
+    }
+}
+
 fn metadata(n: Node, code: &str, file: &mut FileReport, erased_comments: &[Range<usize>]) {
     file.exports = file.exports || module_export(n, code);
     let current = comment(n).then_some(n.byte_range());
@@ -442,6 +488,11 @@ fn metadata(n: Node, code: &str, file: &mut FileReport, erased_comments: &[Range
         {
             file.todo_comments += 1;
         }
+    }
+    if matches!(file.language.as_str(), "typescript" | "tsx") {
+        file.imports
+            .extend(typescript_import(n, code).map(str::to_owned));
+        return;
     }
     if matches!(
         n.kind(),
@@ -471,8 +522,10 @@ pub fn inspect(
     root: Node,
     code: &str,
     file: &mut FileReport,
-    mut erased_comments: &[Range<usize>],
+    erased: &Erased,
 ) -> Result<(), String> {
+    record_erased_imports(erased, code, file);
+    let mut erased_comments = erased.comments.as_slice();
     let mut stack = vec![(root, 0)];
     while let Some((n, depth)) = stack.pop() {
         let line = n.start_position().row + 1;
@@ -512,6 +565,22 @@ mod tests {
 
     fn measure(path: &str, source: &str) -> Function {
         measure_source(path, source).unwrap().functions.remove(0)
+    }
+
+    #[test]
+    fn typescript_imports_distinguish_the_type_from_the_value_being_cast() {
+        let code = r#"import type Mod = require(/* note */ "./mod'");
+            import Local = Space.Inner;
+            type Q = typeof import('./query').Nested;
+            function f() {
+                const x = import('./runtime') as Promise<import(/* note */ './types').Nested.T>;
+                return typeof import('./dynamic').Nested;
+            }"#;
+        for path in ["a.ts", "a.tsx", "a.mts", "a.cts"] {
+            let file = measure_source(path, code).unwrap();
+            let imports: Vec<_> = file.imports.iter().map(String::as_str).collect();
+            assert_eq!(imports, ["./mod'", "./query", "./types"], "{path}");
+        }
     }
 
     #[test]

@@ -50,26 +50,35 @@ fn normalize(
         return key;
     }
     match snapshot {
-        Some(snapshot) => resolve_checkout(key, snapshot.source),
+        Some(snapshot) => resolve_checkout(key, snapshot.source, lookup),
         None => key.canonicalize().unwrap_or(key),
     }
 }
 
-fn resolve_checkout(key: PathBuf, source: &Path) -> PathBuf {
+fn resolve_checkout(
+    key: PathBuf,
+    source: &Path,
+    lookup: &BTreeMap<PathBuf, Option<&PathBuf>>,
+) -> PathBuf {
     // A symlink in the working tree can replace a regular file from the base.
-    if key.starts_with(source) {
-        return key;
-    }
+    // Stop at the first match so the rest of the path keeps its snapshot name.
+    let (mut prefix, rest) = match key.strip_prefix(source) {
+        Ok(rest) => (source.to_owned(), rest),
+        Err(_) => (PathBuf::new(), key.as_path()),
+    };
     // A deleted path can still have an existing prefix such as a checkout symlink.
-    let mut prefix = PathBuf::new();
-    let mut parts = key.components();
+    let mut parts = rest.components();
     while let Some(part) = parts.next() {
         prefix.push(part);
-        if prefix.is_absolute()
-            && let Ok(real) = prefix.canonicalize()
-            && real.starts_with(source)
-        {
-            return real.join(parts.as_path());
+        if !prefix.is_absolute() {
+            continue;
+        }
+        let Ok(real) = prefix.canonicalize() else {
+            break;
+        };
+        let candidate = real.join(parts.as_path());
+        if lookup.contains_key(&candidate) {
+            return candidate;
         }
     }
     key
@@ -408,11 +417,14 @@ mod tests {
             let alias = dir.join("alias/gone/old.js");
             check_base_record(&alias, snapshot);
             fs::create_dir(source.join("gone")).unwrap();
+            symlink("gone", source.join("internal")).unwrap();
+            check_base_record(&source.join("internal/old.js"), snapshot);
             let target = source.join("gone/other.js");
             fs::write(&target, "function other() {}").unwrap();
             symlink("other.js", &old).unwrap();
             check_base_record(&old, snapshot);
             check_base_record(&alias, snapshot);
+            check_base_record(&dir.join("alias/internal/old.js"), snapshot);
             assert_eq!(super::normalize(alias, &Default::default(), None), target);
         }
     }

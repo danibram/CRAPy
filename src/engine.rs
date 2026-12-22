@@ -650,12 +650,7 @@ pub(crate) fn scan(source: &Source, code: &str) -> Result<ScannedFile, String> {
         bca: None,
         objective_estimates: vec![],
     };
-    syntax::inspect(
-        ast.as_tree_sitter().root_node(),
-        code,
-        &mut file,
-        &erased.comments,
-    )?;
+    syntax::inspect(ast.as_tree_sitter().root_node(), code, &mut file, &erased)?;
     let raw = ast
         .metrics(MetricsOptions::default())
         .map_err(|e| e.to_string())?;

@@ -132,6 +132,14 @@ def comparison(previous, current, names, repo):
     return [heading, "", *changes[:10], ""]
 
 
+def cycle_notice(cycle):
+    shown = cycle[:8]
+    names = ", ".join(code(path) for path in shown)
+    if len(cycle) > len(shown):
+        names += f" · {len(cycle)} modules total"
+    return "- **Import cycle** " + names
+
+
 def render(report, source, repo, sha, run, changes=()):
     def link(file, line):
         path = source / file if source.is_dir() else source
@@ -170,8 +178,7 @@ def render(report, source, repo, sha, run, changes=()):
         notices.append(
             f"- **Unverified** {code(error.replace(str(Path.cwd()) + '/', ''))}"
         )
-    for cycle in cycles[:10]:
-        notices.append("- **Import cycle** " + " → ".join(code(p) for p in cycle[:8]))
+    notices.extend(cycle_notice(cycle) for cycle in cycles[:10])
     count = len(findings) + len(warnings) + len(errors) + len(cycles)
     lines.extend(notices[:10])
     if count > 10:

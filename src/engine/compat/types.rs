@@ -321,18 +321,20 @@ mod tests {
             ["typescript_import_type", "typescript_abstract_override"]
         );
         assert_eq!(report.functions[0].calls, 3);
+        assert_eq!(report.imports, ["./data".into(), "y".into()].into());
     }
 
     #[test]
     fn keeps_nested_imports_inside_the_tag_edit_and_recovers_each_field() {
         let code = "abstract class A { abstract override a: string; abstract override b: string; }\n\
-            function get() { return sql<{id: Array<import('x').Options>}>`a`; }";
+            function get() { return sql<{[import('runtime').key]: Array<import('x').Options>}>`a`; }";
         let report = measure_source("a.ts", code).unwrap();
         assert_eq!(
             report.syntax_adaptations,
             ["typescript_abstract_override", "typescript_tagged_template"]
         );
         assert_eq!(report.functions[0].calls, 1);
+        assert_eq!(report.imports, ["x".into()].into());
     }
 
     #[test]

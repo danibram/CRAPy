@@ -54,6 +54,8 @@ Errors take precedence over findings. A passing result says nothing about whethe
 
 `--diff` skips submodules and other nested repositories, including their ignore rules. With `--diff --context`, mentions inside those repositories do not count when CRAPy checks for orphan modules. Run CRAPy inside a submodule to compare its code.
 
+You can use `*`, `!*/` and `!*.ts` on separate lines in `.gitignore` or `.ignore` to select TypeScript files. Even when a rule includes `.git`, the comparison and orphan search skip any `.git` directory that contains `HEAD`. If a rule selects a `.git` directory without `HEAD`, the comparison reports an unsafe snapshot path.
+
 With `--json`, the result includes `mode`, `verdict`, `errors`, the full `candidate` report and a `comparison` with both verdicts, errors and metric changes. Paths in the report, changes and churn are relative to the scanned folder.
 
 If CRAPy cannot pair a function with confidence, it reports the file, first line, name and side. The message gives the total number of possible matches on the other side and lists up to three locations in source order. Text output, both JSON error lists and the MCP `compare_changes` tool use the same message.
@@ -336,6 +338,8 @@ Add `--context` or call `Report::with_context()` after analysis to include two a
 - Duplicate detection groups whole function bodies within a language by a BLAKE3 fingerprint of syntax and tokens. It preserves identifiers and literals, includes nested bodies and ignores comments. The default `clone_min_tokens` is 40. Without context, `summary.duplicate_functions` is null.
 - JavaScript and TypeScript dependency analysis resolves local relative static imports and re-exports, including type-only edges. It reports fan-in, fan-out, instability and cyclic components. Dynamic imports, package aliases and runtime resolution fall outside this graph.
 
+In TypeScript and TSX, `import X = require('./x')`, `import type X = require('./x')`, `import('./x').T` in a type and `type X = typeof import('./x')` all add `./x` to `files[].imports`. CRAPy keeps the dependency even when the parser retries a call such as `original<typeof import('./x')>()`. The list also includes package names, which the graph skips. A runtime call such as `await import('./x')` and a namespace alias such as `import X = Space.Inner` add no dependency.
+
 For relative imports that end in `/` or have `.` or `..` as their last path component, CRAPy looks only for the folder's index. Otherwise it tries files first. If both `pkg.js` and `pkg/index.ts` exist, `./pkg` selects `pkg.js` and `./pkg/` selects `pkg/index.ts`.
 
 ### Possible orphan modules
@@ -365,7 +369,11 @@ Pass `--coverage` once per report. The alias `--lcov` also works. Each report mu
 
 With `--diff`, `--coverage` applies only to the candidate. Pass `--base-coverage` once per report for the base revision. CRAPy reads each side independently and never infers one side's coverage from the other. A report given as both `--coverage` and `--base-coverage` is an error, as is a base report that matches no measured function. If `max_crap` applies, both scans need complete coverage or the result is `unverified` (exit 2). `--base-coverage` requires `--diff`.
 
-Both sides match paths against the selected working tree folder. For example, when you scan `src`, a report can name `src/f.js` by its absolute path, by `src/f.js` or by `f.js` if that suffix is unique. The base can still match a file you deleted. Both sides use the nearest `go.mod` in the working tree for Go imports. On Unix, two hard links to the same report count as one file and cannot cover both sides.
+Both sides match paths against the selected working tree folder. For example, when you scan `src`, a report can name `src/f.js` by its absolute path, by `src/f.js` or by `f.js` if that suffix is unique.
+
+For an absolute path, CRAPy first checks the name as written against the files on that side. This keeps base coverage on the original file even if you deleted it or replaced its folder with a symlink. If the name doesn't match, CRAPy resolves symlinks and `..` in the working tree until it finds a match. Two reports on the same side that reach the same file through different paths still make the run `unverified`.
+
+Both sides use the nearest `go.mod` in the working tree for Go imports. On Unix, two hard links to the same report count as one file and cannot cover both sides.
 
 With `max_crap` set, CRAPy compares scores for untouched functions, including anonymous callbacks and functions that share a name. When the usual matching rules leave an untouched function without a match, CRAPy uses its position in the file. It accounts for file renames and lines added or removed above the function. It pairs functions on the same line in source order. These pairs affect only the coverage check.
 

@@ -12,6 +12,8 @@ The README uses `danibram/CRAPy@action-v1.1.0`, which runs CLI 0.2.1. The earlie
 
 Comments run on same-repository `pull_request` events. Forks and Dependabot get checks only. The comment links to the commit and shows up to ten findings, warnings, errors or cycles and the first ten functions. Use the JSON output for the full list.
 
+With `context: true`, the unreleased action lists up to eight module paths per import cycle in alphabetical order. For larger cycles, it also shows the total number of modules. To see which modules import each other, check `modules.javascript_and_typescript` in the JSON report.
+
 With `comment: true`, add this block alongside `runs-on` in the job that posts the comment.
 
 ```yaml
