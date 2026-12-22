@@ -4,8 +4,7 @@
 
 use super::{
     ChangedHunk, ComparisonSide, FunctionLocation, FunctionMatch, compare_function,
-    identity::{MatchEvidence, match_function_files},
-    ranges::touched_file_pair,
+    identity::match_function_files, ranges::touched_file_pair,
 };
 use crate::{Bound, FileReport, Measurement, Report, health};
 use std::borrow::Cow;
@@ -291,7 +290,6 @@ fn validate_hunk_sequence(
 type MembershipEdits<'a, 'b> = BTreeMap<&'a str, (&'b PathEdit<'b>, Option<&'a str>)>;
 
 pub(super) struct Selection<'a, 'b> {
-    pub(super) compare_coverage: bool,
     touched_old: HashSet<*const crate::Function>,
     touched_new: HashSet<*const crate::Function>,
     old: &'b MembershipEdits<'a, 'b>,
@@ -454,15 +452,12 @@ fn collect_pair<'a>(
     policy: &crate::Policy,
     selection: &Selection<'a, '_>,
     pair: FunctionMatch<'a>,
-    evidence: MatchEvidence,
+    total: usize,
 ) {
-    let total = match evidence {
-        MatchEvidence::Identity { total } if requires_comparison(&pair, selection) => total,
-        _ => {
-            report.changes.extend(coverage_change(pair, policy));
-            return;
-        }
-    };
+    if !requires_comparison(&pair, selection) {
+        report.changes.extend(coverage_change(pair, policy));
+        return;
+    }
     match pair {
         FunctionMatch::Matched { old, new } => {
             collect_changes(report, policy, Some(old), Some(new))
@@ -806,7 +801,6 @@ fn compare_changes_with_separator<'a>(
         .iter()
         .map(|(path, file)| (*file, !new_without_path_claim.contains(path.as_ref())));
     let selection = Selection {
-        compare_coverage: policy.max_crap.is_some(),
         touched_old,
         touched_new,
         old: &old_edits,

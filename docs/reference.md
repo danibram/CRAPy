@@ -64,6 +64,8 @@ CRAPy reports both `get slot()` and `set slot(v)` as `slot`. It first pairs meth
 
 In `{ slot: { run() {} }, slot }`, the shorthand `slot` defines a second property with the same name, so CRAPy reports edits to `run` as ambiguous. CRAPy skips the prototype setter `__proto__: value` even when you quote the key. It counts `['__proto__']: value`, shorthand `__proto__` and the method `__proto__() {}` as properties.
 
+With `--diff`, CRAPy pairs untouched functions across file renames and line shifts before listing possible matches. If you add a copy of an existing callback, CRAPy checks the copy for new violations and leaves the original out of the list.
+
 If CRAPy cannot pair a function with confidence, it reports the file, first line, name and side. The message gives the total number of possible matches on the other side and lists up to three locations in source order. Text output, both JSON error lists and the MCP `compare_changes` tool use the same message.
 
 ```text
@@ -402,7 +404,7 @@ For an absolute path, CRAPy first checks the name as written against the files o
 
 Both sides use the nearest `go.mod` in the working tree for Go imports. On Unix, two hard links to the same report count as one file and cannot cover both sides.
 
-With `max_crap` set, CRAPy compares scores for untouched functions, including anonymous callbacks and functions that share a name. When the usual matching rules leave an untouched function without a match, CRAPy uses its position in the file. It accounts for file renames and lines added or removed above the function. It pairs functions on the same line in source order. These pairs affect only the coverage check.
+With `max_crap` set, CRAPy compares scores for untouched functions, including anonymous callbacks and functions that share a name. When the usual matching rules leave an untouched function without a match, CRAPy checks its declaration and position in both scans. It uses columns to tell functions on the same line apart. Only a coverage regression can trigger review for an untouched pair.
 
 If both scans measured CRAP and the score rose above the cap or increased further beyond it, `comparison.changes` includes a `crap` row for that function. For example, losing all coverage on a function with cyclomatic complexity 2 raises CRAP from 2 to 6. With `max_crap = 2`, `--ratchet` returns 1.
 
