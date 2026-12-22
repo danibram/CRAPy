@@ -283,6 +283,21 @@ impl<'code, 'tree> Walk<'code, 'tree> {
     }
 }
 
+fn class_owner<'a>(id: Node<'a>, root: Node<'a>) -> Option<Node<'a>> {
+    if !matches!(id.kind(), "identifier" | "type_identifier") {
+        return None;
+    }
+    let class = id.parent()?;
+    match (class.kind(), class.parent()?.kind()) {
+        ("class", _) if field(id, "name") => Some(class),
+        (
+            "class_declaration" | "abstract_class_declaration",
+            "statement_block" | "switch_case" | "switch_default",
+        ) if field(id, "name") => Some(scope(class, root)),
+        _ => None,
+    }
+}
+
 fn is_var(pattern_parent: Node) -> bool {
     let kind = match pattern_parent.kind() {
         "for_in_statement" => pattern_parent.child_by_field_name("kind"),
@@ -337,7 +352,14 @@ pub(super) fn collect<'code, 'tree>(
         if node != root && nested(node, index) {
             function = walk.enter(node, function);
         }
-        if variable(node) {
+        if let Some(owner) = class_owner(node, function.node) {
+            walk.declare(
+                &code[node.byte_range()],
+                node.start_byte(),
+                owner.start_byte(),
+                owner.end_byte(),
+            );
+        } else if variable(node) {
             walk.observe(function, node);
         }
         for i in (0..node.child_count()).rev() {

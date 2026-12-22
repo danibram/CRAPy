@@ -3,6 +3,9 @@
 //! Verify: cargo test --locked --test hints
 
 mod events;
+mod later;
+
+pub(super) use later::needs_later_declaration;
 
 use super::blocks::{is_loop, sequence};
 use crate::engine::Index;
@@ -282,6 +285,9 @@ fn python_binding_end(n: Node, parent: Node, root: Node) -> Option<usize> {
 fn scope<'tree>(n: Node<'tree>, root: Node<'tree>) -> Node<'tree> {
     let mut child = n;
     while let Some(node) = child.parent() {
+        if matches!(node.kind(), "switch_case" | "switch_default") {
+            return node.parent().unwrap_or(node);
+        }
         if node == root || sequence(node) || is_loop(node) {
             return node;
         }

@@ -136,6 +136,21 @@ fn rust_question_mark_can_return_from_the_function() {
 }
 
 #[test]
+fn a_later_declaration_rules_out_only_the_block_that_needs_it() {
+    let policy = Policy {
+        cognitive: 4,
+        ..Policy::default()
+    };
+    let branch = "if (a) {
+    if (b) { run(() => late); }
+}";
+    let body = format!("{branch}\nconst late = 1;\n{branch}");
+    let block = javascript(&body, &policy).extract.unwrap();
+    assert_eq!(block.line, 6);
+    assert_eq!(block.inputs, ["a", "b", "late"].map(String::from).into());
+}
+
+#[test]
 fn carries_an_update_to_the_next_iteration() {
     let block = review_nested(
         "let count = 0;

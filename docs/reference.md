@@ -226,6 +226,8 @@ In Python, JavaScript, TypeScript and TSX, `_` can be an input or output. For ex
 
 A Python `for` target or a JavaScript `var` declared in a loop can be an output if the caller reads it after the loop. JavaScript `let` and `const` declarations in the loop header stay inside the loop.
 
+In JavaScript, TypeScript and TSX, CRAPy skips a block that needs a `let`, `const` or `class` declared later in an enclosing scope. Even if a closure reads the value later, the caller cannot pass it to the helper yet. CRAPy considers the other candidates. A later function declaration can still supply an input.
+
 CRAPy counts the names a closure reads or changes in the surrounding function. Parameters and local variables hide outer names in the closure body.
 
 JavaScript and TypeScript evaluate defaults at call time. In `(value = total) => value`, the default can read a later change to `total`. Parameter names hide outer names throughout the parameter list, even before initialization. Variables declared in the body do not hide names in defaults. An arrow function inherits `this` and an ordinary function has its own `this`.

@@ -4,6 +4,66 @@
 
 use super::{Extract, nested_extract};
 
+#[test]
+fn a_closure_cannot_receive_a_later_lexical_binding() {
+    let policy = crate::Policy {
+        cognitive: 5,
+        ..crate::Policy::default()
+    };
+    for declaration in ["let late = 1;", "const { late } = obj;", "class late {}"] {
+        let code = format!(
+            "function f() {{
+    if (ready()) {{
+        if (valid()) {{
+            if (open()) {{ run(() => late); }}
+        }}
+    }}
+    {declaration}
+}}"
+        );
+        for path in ["f.js", "f.ts", "f.tsx"] {
+            let hint = super::hints(path, &code, &policy).remove(0);
+            assert!(hint.extract.is_none(), "{path} {declaration}");
+            assert!(!hint.hotspots.is_empty());
+        }
+    }
+}
+
+#[test]
+fn a_shadowed_or_unrelated_later_name_does_not_prevent_extraction() {
+    let block = javascript(
+        "",
+        "run(late => late); run(() => obj.late); run(() => { let late = 1; return late; });
+         run(class late { read() { return late; } });",
+        "class late {}",
+    );
+    assert!(block.inputs.is_empty());
+}
+
+#[test]
+fn switch_cases_share_later_declarations_unless_braces_limit_the_scope() {
+    let code = "function f(x) {
+    switch (x) {
+        case 1:
+            if (ready()) {
+                if (open()) { run(() => late); }
+            }
+            break;
+        default:
+            const late = 1;
+    }
+}";
+    let policy = crate::Policy {
+        cognitive: 5,
+        ..crate::Policy::default()
+    };
+    let hint = super::hints("f.js", code, &policy).remove(0);
+    assert!(hint.extract.is_none());
+    let sibling = code.replace("const late = 1;", "{ const late = 1; }");
+    let block = nested_extract("f.js", &sibling);
+    assert!(block.inputs.is_empty());
+}
+
 fn javascript(before: &str, body: &str, after: &str) -> Extract {
     let code = format!(
         "function f(scale, total) {{
