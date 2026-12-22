@@ -1,6 +1,6 @@
 //! Purpose: Recover imported type arguments, generic template tags and abstract override fields.
 //! Invariants: Only complete type syntax can disappear. The retry must confirm its owner.
-//! Verify: cargo test --locked --test parse_typescript
+//! Verify: cargo test --locked --test parse_typescript --test parse_templates
 
 use super::{Change, Fill, Node};
 use std::ops::Range;
@@ -147,13 +147,53 @@ fn template_at(root: Node, pos: usize) -> Option<Node> {
     (template.kind() == "template_string" && template.start_byte() == pos).then_some(template)
 }
 
+// A following member access can put the template inside a separate expression.
+fn before_template(mut node: Node) -> Option<Node> {
+    loop {
+        if let Some(prev) = node.prev_sibling() {
+            return Some(prev);
+        }
+        node = node.parent()?;
+    }
+}
+
 // The grammar inserts a missing ! between a complete instantiation and the template.
+// For array types it can instead put the entire instantiation inside ERROR.
 fn tag_arguments(template: Node) -> Option<Node> {
-    let tag = template.prev_named_sibling()?;
-    if tag.kind() != "non_null_expression" || !tag.child(1)?.is_missing() {
+    let tag = before_template(template)?;
+    let expr = tag.child(0)?;
+    match tag.kind() {
+        "non_null_expression" if tag.child(1)?.is_missing() => {
+            if expr.kind() == "ternary_expression" {
+                array_arguments(expr)
+            } else {
+                complete_arguments(expr)
+            }
+        }
+        "ERROR" if tag.child_count() == 1 => array_arguments(expr),
+        _ => None,
+    }
+}
+
+// The parser can attach the missing ! to the whole conditional.
+fn array_arguments(mut expr: Node) -> Option<Node> {
+    while expr.kind() == "ternary_expression" {
+        expr = expr.child_by_field_name("alternative")?;
+    }
+    let args = complete_arguments(expr)?;
+    for arg in args.named_children(&mut args.walk()) {
+        if arg.kind() == "array_type" {
+            return Some(args);
+        }
+    }
+    None
+}
+
+fn complete_arguments(expr: Node) -> Option<Node> {
+    if expr.kind() != "instantiation_expression" {
         return None;
     }
-    let args = tag.child(0)?.child_by_field_name("type_arguments")?;
+    let args = expr.child_by_field_name("type_arguments")?;
     (!args.has_error()).then_some(args)
 }
 
@@ -239,7 +279,22 @@ fn is_abstract(node: Node) -> bool {
 
 #[cfg(test)]
 mod tests {
+    use super::super::{LANG, parse};
+    use super::template_at;
     use crate::measure_source;
+
+    #[test]
+    fn keeps_comparisons_beside_an_array_tag_with_member_access() {
+        let code = "const check = a < b[0] > `x`; const rows = sql<Row[]>`y`.rows;";
+        let (ast, labels) = parse("a.ts", code, LANG::Typescript).unwrap();
+        assert_eq!(labels, ["typescript_tagged_template"]);
+        assert_eq!(ast.source(), code.as_bytes());
+        let root = ast.as_tree_sitter().root_node();
+        let check = template_at(root, code.find("`x`").unwrap()).unwrap();
+        let query = template_at(root, code.find("`y`").unwrap()).unwrap();
+        assert_eq!(check.parent().unwrap().kind(), "binary_expression");
+        assert_eq!(query.parent().unwrap().kind(), "call_expression");
+    }
 
     #[test]
     fn keeps_import_attributes_dynamic_imports_and_abstract_methods() {
