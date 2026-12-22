@@ -64,7 +64,7 @@ Check each `[warn]` value against the [earlier limits](migration.md#keep-the-ear
 
 ## Publish a version
 
-The [release workflow](../.github/workflows/release.yml) reads the version from `Cargo.toml`. Update the version, lockfile, examples and action references together.
+The [release workflow](../.github/workflows/release.yml) reads the version from `Cargo.toml`. Update the version, lockfile, examples and action references together. Then run `cargo build --locked --release` followed by `python3 benchmark/run.py` to regenerate the benchmark results. Check that only `analyzer.version` changed in `benchmark/results.json` and that `benchmark/results.md` is unchanged.
 
 1. Open [Actions → Release](https://github.com/danibram/CRAPy/actions/workflows/release.yml) on `main`. Leave `check_only` selected to test the packaged crate and verify trusted publishing without uploading a release.
 2. To publish, run it again with `check_only` cleared, or push a matching `vMAJOR.MINOR.PATCH` tag. Use one trigger per release.
