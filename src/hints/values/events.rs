@@ -252,11 +252,14 @@ impl<'code, 'tree> Walk<'code, 'tree> {
 
     fn observe(&mut self, function: Function<'tree>, node: Node<'tree>) {
         let name = &self.code[node.byte_range()];
+        if name == "_" && matches!(node.language().name(), Some("go" | "rust")) {
+            return;
+        }
         let target = pattern(node);
         let Some(parent) = target.parent() else {
             return;
         };
-        if name == "_" || parent == function.node && field(node, "name") {
+        if parent == function.node && field(node, "name") {
             return;
         }
         if self.python && self.python_local(function, name, target, parent) {

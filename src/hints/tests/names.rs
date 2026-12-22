@@ -5,6 +5,59 @@
 use super::nested_extract;
 
 #[test]
+fn updating_an_underscore_parameter_can_require_both_input_and_output() {
+    let python = "def f(_):
+    if ready():
+        if valid():
+            if open():
+                _ += 1
+    return _
+";
+    let javascript = "function f(_) {
+    if (ready()) {
+        if (valid()) {
+            if (open()) { _ += 1; }
+        }
+    }
+    return _;
+}";
+    for (path, code) in [
+        ("f.py", python),
+        ("f.js", javascript),
+        ("f.ts", javascript),
+        ("f.tsx", javascript),
+    ] {
+        let block = nested_extract(path, code);
+        assert_eq!(block.inputs, ["_".to_owned()].into(), "{path}");
+        assert_eq!(block.outputs, ["_".to_owned()].into(), "{path}");
+    }
+}
+
+#[test]
+fn discards_do_not_reuse_an_unnamed_parameter() {
+    let go = "package p
+func f(_ int) {
+    if ready() {
+        if valid() {
+            if open() { _ = read() }
+        }
+    }
+}";
+    let rust = "fn f(_: i32) {
+    if ready() {
+        if valid() {
+            if open() { _ = read(); }
+        }
+    }
+}";
+    for (path, code) in [("f.go", go), ("f.rs", rust)] {
+        let block = nested_extract(path, code);
+        assert!(block.inputs.is_empty(), "{path}");
+        assert!(block.outputs.is_empty(), "{path}");
+    }
+}
+
+#[test]
 fn imports_bind_only_the_names_available_to_the_caller() {
     let code = "def f():
     import os.path, json as codec

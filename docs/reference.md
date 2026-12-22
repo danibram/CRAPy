@@ -222,6 +222,8 @@ Line numbers start at 1. Ranges include both endpoints. Each measurement object 
 
 Local function declarations in JavaScript and Python can supply inputs. In Python, a local class or import can also supply an input. For example, `import json as codec` binds `codec`, and `import os.path` binds `os`.
 
+In Python, JavaScript, TypeScript and TSX, `_` can be an input or output. For example, if a Python function runs `from gettext import gettext as _` before the block, a call to `_(message)` inside the block makes `_` an input. CRAPy ignores the Go blank identifier `_` and the Rust wildcard `_`.
+
 A Python `for` target or a JavaScript `var` declared in a loop can be an output if the caller reads it after the loop. JavaScript `let` and `const` declarations in the loop header stay inside the loop.
 
 CRAPy counts the names a closure reads or changes in the surrounding function. Parameters and local variables hide outer names in the closure body.
