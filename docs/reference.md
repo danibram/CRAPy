@@ -314,6 +314,7 @@ The retry preserves byte offsets and line breaks. CRAPy measures the accepted tr
 | `rust_pattern_attributes` | Attributes on fields in a struct pattern |
 | `rust_negative_const_argument` | A negative integer in a type argument list such as `C<i8, -10>` |
 | `typescript_type_namespace_export` | A type-only namespace re-export such as `export type * as A from "x"` |
+| `typescript_export_import` | An exported import assignment such as `export import X = require('./x')` |
 | `typescript_import_type` | `import("x")` in a type argument or with `[]`, an indexed access or `readonly` |
 | `null_in_text` | A null character in a string, template, comment or regular expression |
 | `typescript_as_name` | A `let as` declaration the parser reads as a type assertion |
@@ -348,7 +349,7 @@ Add `--context` or call `Report::with_context()` after analysis to include two a
 - Duplicate detection groups whole function bodies within a language by a BLAKE3 fingerprint of syntax and tokens. It preserves identifiers and literals, includes nested bodies and ignores comments. The default `clone_min_tokens` is 40. Without context, `summary.duplicate_functions` is null.
 - JavaScript and TypeScript dependency analysis resolves local relative static imports and re-exports, including type-only edges. It reports fan-in, fan-out, instability and cyclic components. Dynamic imports, package aliases and runtime resolution fall outside this graph.
 
-In TypeScript and TSX, `import X = require('./x')`, `import type X = require('./x')`, `import('./x').T` in a type and `type X = typeof import('./x')` all add `./x` to `files[].imports`. CRAPy keeps the dependency even when the parser retries a call such as `original<typeof import('./x')>()`. The list also includes package names, which the graph skips. A runtime call such as `await import('./x')` and a namespace alias such as `import X = Space.Inner` add no dependency.
+In TypeScript and TSX, `import X = require('./x')`, `export import X = require('./x')` and `import type X = require('./x')` all add `./x` to `files[].imports`. So do `import('./x').T` in a type and `type X = typeof import('./x')`. CRAPy keeps the dependency even when the parser retries a call such as `original<typeof import('./x')>()`. The list also includes package names, which the graph skips. Runtime calls such as `require('./x')` and `await import('./x')` and namespace aliases such as `import X = Space.Inner` add no dependency.
 
 For relative imports that end in `/` or have `.` or `..` as their last path component, CRAPy looks only for the folder's index. Otherwise it tries files first. If both `pkg.js` and `pkg/index.ts` exist, `./pkg` selects `pkg.js` and `./pkg/` selects `pkg/index.ts`.
 

@@ -208,6 +208,50 @@ fn distinguishes_type_namespace_exports_from_star_exports() {
 }
 
 #[test]
+fn exported_imports_keep_the_export_and_the_original_source() {
+    let code = "export /* TODO */ import Db = require(/* source */ './db');\n\
+        function f() { return load<typeof import('./types')>(); }";
+    for name in ["a.ts", "a.tsx"] {
+        let file = measure_source(name, code).unwrap();
+        assert!(file.exports);
+        assert_eq!(file.imports, ["./db".into(), "./types".into()].into());
+        assert_eq!(file.todo_comments, 1);
+        assert_eq!(file.functions[0].calls, 1);
+    }
+    let plain = "export import X = require('./x');\nconst result = a\n  < b;";
+    let Parsed { ast, labels, .. } = parse("a.ts", plain, LANG::Typescript).unwrap();
+    assert_eq!(labels, ["typescript_export_import"]);
+    assert_eq!(ast.source(), plain.as_bytes());
+}
+
+#[test]
+fn a_line_break_before_the_arguments_does_not_end_an_exported_require() {
+    let code = "export import Db = require // TODO\n('./db');\n\
+        export import Alias = Space.require\n('./other');\n\
+        export import Local = require;\n('./local');";
+    for name in ["a.ts", "a.tsx"] {
+        let file = measure_source(name, code).unwrap();
+        assert_eq!(file.imports, ["./db".into()].into());
+        assert_eq!(file.todo_comments, 1);
+        assert!(file.exports);
+    }
+}
+
+#[test]
+fn exported_imports_require_a_complete_static_assignment() {
+    for code in [
+        "export import X = other('./x');",
+        "export import X = require\n(path);",
+        "export import X = require\n('./x', './y');",
+        "export import X = require('./x') with { type: 'json' };",
+        "export import X = require('./x').member;",
+        "export import X = require('./x'); export import Y = require(path);",
+    ] {
+        assert!(measure_source("a.ts", code).is_err(), "{code}");
+    }
+}
+
+#[test]
 fn rejects_edits_that_would_hide_invalid_syntax() {
     for (name, code) in [
         ("a.go", "package p\nfunc (a *A) f[T + U](x T) {}"),

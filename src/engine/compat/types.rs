@@ -54,7 +54,7 @@ pub(super) fn collect(root: Node, code: &str, changes: &mut Vec<(usize, Change)>
     }
 }
 
-fn argument_kind(child: Node) -> Option<&'static str> {
+pub(super) fn argument_kind(child: Node) -> Option<&'static str> {
     (!crate::syntax::comment(child)).then_some(child.kind())
 }
 
