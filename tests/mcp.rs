@@ -710,9 +710,29 @@ fn cr013_an_older_base_ref_is_compared_like_the_cli() {
 }
 
 #[test]
-fn cr013_a_missing_ref_or_a_folder_that_is_not_the_repo_root_is_unverified_not_an_error() {
+fn cr033_compare_changes_scopes_the_report_to_the_requested_folder() {
+    let dir = repo();
+    let api = dir.path().join("api");
+    fs::create_dir(&api).unwrap();
+    fs::write(api.join("cost.ts"), COST).unwrap();
+    git(dir.path(), &["add", "api"]);
+    git(dir.path(), &["commit", "-qm", "add api"]);
+    fs::write(api.join("cost.ts"), COST_BROKEN).unwrap();
+    fs::write(dir.path().join("cost.ts"), COST_BROKEN).unwrap();
+    let mut live = Live::start(dir.path());
+    let result = live.result("compare_changes", json!({"path": "api"}));
+    assert_eq!(result, cli_diff(dir.path(), &["api", "--diff"]));
+    assert_eq!(worsened(&result), ["cost identical_branches"]);
+    assert_eq!(result["comparison"]["changes"][0]["path"], "cost.ts");
+    live.end();
+}
+
+#[test]
+fn cr013_a_missing_ref_or_a_folder_without_functions_is_unverified_not_an_error() {
     let dir = repo();
     fs::create_dir(dir.path().join("sub")).unwrap();
+    fs::create_dir(dir.path().join("new")).unwrap();
+    fs::write(dir.path().join("new/cost.ts"), COST).unwrap();
     let mut live = Live::start(dir.path());
     for (arguments, cli) in [
         (
@@ -720,6 +740,8 @@ fn cr013_a_missing_ref_or_a_folder_that_is_not_the_repo_root_is_unverified_not_a
             vec![".", "--diff=no-such-ref"],
         ),
         (json!({"path": "sub"}), vec!["sub", "--diff"]),
+        (json!({"path": "new"}), vec!["new", "--diff"]),
+        (json!({"path": ".git"}), vec![".git", "--diff"]),
     ] {
         let response = live.call("compare_changes", arguments.clone());
         assert!(

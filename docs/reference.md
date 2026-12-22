@@ -36,9 +36,24 @@ Errors take precedence over findings. A passing result says nothing about whethe
 
 ## Compare with a base revision
 
-`--diff` compares the working tree with `HEAD`. `--diff=<ref>` uses an explicit base. Run it from a Git working tree root. CRAPy reads the base from the object database and never fetches or modifies the checkout or index. With `--json` the output is an envelope with `mode`, `verdict`, `errors`, `candidate` (the full report) and `comparison` (base and candidate verdicts, errors and metric changes). Plain `--json` is unchanged.
+`crapy <folder> --diff` compares that folder in a Git working tree with the same folder in `HEAD`. Use `--diff=<ref>` to choose another base. You can run the command from any directory in the working tree. CRAPy reads the base from the object database and never fetches or modifies the checkout or index.
+
+With `--json`, the result includes `mode`, `verdict`, `errors`, the full `candidate` report and a `comparison` with both verdicts, errors and metric changes. Paths in the report, changes and churn are relative to the scanned folder.
 
 By default the exit code follows the candidate verdict, so unchanged debt still returns 1. Add `--ratchet` to opt into the regression exit code: the top-level verdict becomes the comparison verdict, and the envelope `mode` is `ratchet`. A new violation or a larger excess returns 1. Unchanged or reduced debt returns 0. The envelope also carries `churn`. For each changed file it counts the commits that touch its base path among the last 100 first-parent commits ending at the resolved base. It records `inspected` (commits actually read), `shallow`, per-file `commits` and a `hotspots` list sorted by descending count, then path. An added path has zero. Unavailable history is `null` with an entry in `diagnostics`, and such files stay out of `hotspots`. Churn only ranks files: history depth never changes a verdict or exit code. `--ratchet` without `--diff` is a usage error and returns 2. An unverified comparison or candidate scan, an unknown ref or a non-Git path returns 2 in either mode. `cargo crapy` accepts the same options.
+
+### Monorepos
+
+Run CRAPy once per folder with its own `--config`. Each run checks only changes in that folder.
+
+```sh
+crapy api --config api/crapy.toml --diff --ratchet
+crapy web --config web/crapy.toml --diff --ratchet
+```
+
+If you move an unchanged file with existing debt from `api` to `web`, the `web` check counts that debt as new and exits `1`. From the repository root, `crapy . --diff --ratchet` checks both folders under one policy and recognizes the move, so the same debt doesn't count as new.
+
+If the base revision has no functions in a new folder, the comparison returns `unverified`. Scan it without `--diff` or `--ratchet` until the base includes those functions.
 
 ## Configure a decision
 
@@ -165,7 +180,7 @@ In JavaScript and TypeScript, CRAPy checks nested functions and unexported funct
 
 Look for `Rule` in text output. Each JSON diagnostic gives the `rule`, `file`, innermost `function` or `null` at file scope, original 1-based `line` and a suggested fix in `message`. Check `rules_unavailable` before interpreting an empty list. For example, CRAPy skips `unsafe_cast` in JavaScript.
 
-With `--diff`, the text report and `comparison.diagnostics` show only matches whose evidence line was added or changed. Read `candidate.diagnostics` for the whole working tree and `candidate.rules_unavailable` for gaps in language support.
+With `--diff`, the text report and `comparison.diagnostics` show only matches whose evidence line was added or changed. Read `candidate.diagnostics` for the whole scanned folder and `candidate.rules_unavailable` for gaps in language support.
 
 ## Understand structural health
 

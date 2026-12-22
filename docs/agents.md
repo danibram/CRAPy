@@ -9,14 +9,14 @@ All three use the same check without an MCP server, hooks or configuration chang
 
 > Check the edited path against the base before and after your edit. Explain the first new violation at its evidence line. Fix the behavior, run the relevant tests and compare again. If the check is unverified, report the missing evidence. Do not relax the policy to pass.
 
-With `crapy` on your `PATH`, run this from the Git root before and after editing.
+With `crapy` on your `PATH`, run this in the folder you want to check before and after editing.
 If `HEAD` might change, use the same `--diff=<sha>` both times.
 
 ```sh
 crapy . --diff=HEAD --ratchet
 ```
 
-`--diff=HEAD` compares the working tree with the current commit. `--ratchet` makes the
+`--diff=HEAD` compares that folder with its contents in the current commit. `--ratchet` makes the
 exit code follow the [comparison](reference.md#compare-with-a-base-revision).
 Unchanged violations can leave the full scan at `review` while the comparison returns 0.
 Exit 1 means a violation appeared or grew.
@@ -165,12 +165,12 @@ A line outside every function is a tool error.
 
 ### `compare_changes`
 
-Compares the working tree with a Git revision. The result is the full JSON document from
+Compares a folder in the working tree with a Git revision. The result is the full JSON document from
 `crapy <path> --diff=<base> --json` with the same policy and coverage reports.
 
 | Argument | Type | Notes |
 | --- | --- | --- |
-| `path` | string | Git working tree root. Use `.` if the server started there. |
+| `path` | string | Folder in a Git working tree, relative to the server root. Use `.` for the server root. |
 | `base` | string, optional | Git revision. Defaults to `HEAD`. |
 | `coverage` | array of strings, optional | Working tree report paths, one per `--coverage`. |
 | `base_coverage` | array of strings, optional | Separate base report paths, one per `--base-coverage`. |
@@ -185,7 +185,7 @@ The same distinction applies to [rule diagnostics](#check-optional-syntax-rules)
 `comparison.diagnostics` covers added or changed lines and `candidate.diagnostics`
 covers the full scan.
 
-An unresolved match appears in `errors`. A missing Git revision or an existing folder
-that is not a working tree root also yields `unverified`. In those cases the document
+An unresolved match appears in `errors`. A missing Git revision or a folder
+outside a Git working tree also yields `unverified`. In those cases the document
 can contain only `mode`, `verdict` and `errors`. The tool returns the document with
 `isError: false`.
