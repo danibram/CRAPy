@@ -179,6 +179,9 @@ impl Candidate<'_> {
         index: &Index,
         policy: &Policy,
     ) -> Option<Extract> {
+        if blocks::starts_on_else_if(self.block) {
+            return None;
+        }
         let returns = blocks::returns(self.block, code, index)?;
         let (inputs, outputs) = values::interface(bindings, self.block);
         if inputs.len() > 6 || outputs.len() > 1 {

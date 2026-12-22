@@ -217,3 +217,99 @@ fn line_warnings_and_unsupported_languages_have_no_hints() {
     assert_eq!(hints("f.js", code, &policy).len(), 1);
     assert!(hints("f.rb", "def f(a)\n  go(a)\n  go(a)\nend\n", &policy).is_empty());
 }
+
+#[test]
+fn python_extracts_the_whole_elif_chain_and_excludes_the_docstring() {
+    let flat = "    if a: go()\n".repeat(14);
+    let branch = "        if a.z:\n            go(a)\n".repeat(4);
+    let code = format!(
+        "def f(a, b):\n    'doc'\n{flat}    if b.x:\n        go()\n    elif a.y:\n{branch}"
+    );
+    let hint = hints("f.py", &code, &Policy::default()).remove(0);
+    let block = hint.extract.unwrap();
+    assert_eq!((block.line, block.end), (17, 27));
+    assert_eq!(
+        block.remaining,
+        super::Measures {
+            cognitive: 14,
+            code_lines: 15,
+            nesting: 1
+        }
+    );
+    assert_eq!(
+        block.extracted,
+        super::Measures {
+            cognitive: 10,
+            code_lines: 11,
+            nesting: 2
+        }
+    );
+}
+
+#[test]
+fn an_else_if_can_still_be_a_hotspot() {
+    let flat = "  if (a) { go(); }\n".repeat(14);
+    let branch = "    if (a.z) {\n      go(a);\n    }\n".repeat(4);
+    let body = format!("{flat}  if (b.x) {{\n    go();\n  }} else if (a.y) {{\n{branch}  }}");
+    for (path, head) in [
+        ("f.js", "function f(a, b)"),
+        ("f.c", "void f(int a, int b)"),
+        ("f.cpp", "void f(int a, int b)"),
+    ] {
+        let code = format!("{head} {{\n{body}\n}}\n");
+        let hint = hints(path, &code, &Policy::default()).remove(0);
+        let spot = &hint.hotspots[0];
+        assert_eq!((spot.line, spot.end, spot.cognitive), (18, 31, 8), "{path}");
+        let block = hint.extract.unwrap();
+        assert_eq!((block.line, block.end), (16, 31), "{path}");
+    }
+}
+
+#[test]
+fn rust_doc_comment_keeps_the_next_function_on_its_own_line() {
+    let flat = "    if a { go(); }\n".repeat(16);
+    let code = format!(
+        "fn before() {{\n    go();\n}}\n    /// Café\nfn f(a: bool) {{
+{flat}    if a {{
+        if a {{
+            if a {{ go(); }}
+        }}
+    }}
+}}\n"
+    );
+    let hint = hints("f.rs", &code, &Policy::default()).remove(0);
+    let block = hint.extract.unwrap();
+    assert_eq!((hint.line, block.line, block.end), (5, 22, 26));
+    assert_eq!(
+        block.remaining,
+        super::Measures {
+            cognitive: 16,
+            code_lines: 19,
+            nesting: 1
+        }
+    );
+    assert_eq!(
+        block.extracted,
+        super::Measures {
+            cognitive: 6,
+            code_lines: 7,
+            nesting: 3
+        }
+    );
+}
+
+#[test]
+fn a_parse_error_outside_the_edited_function_rejects_the_candidate() {
+    let body = "if (a) { go(); }\n".repeat(21);
+    let hint = javascript(&body, &Policy::default());
+    let code = format!("function f(a, b) {{\n{body}\n}}\n");
+    let start = big_code_analysis::tree_sitter::Point::new(0, 0);
+    assert_eq!(
+        engine::measure_edit(&hint, start, &code),
+        Some(hint.measures)
+    );
+    assert_eq!(
+        engine::measure_edit(&hint, start, &(code + "function broken(")),
+        None
+    );
+}

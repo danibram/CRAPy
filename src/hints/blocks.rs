@@ -97,6 +97,21 @@ pub(super) fn candidates<'a>(body: Node<'a>, index: &Index) -> Vec<Node<'a>> {
     out
 }
 
+pub(super) fn starts_on_else_if(mut block: Node) -> bool {
+    // C and C++ can also propose the compound statement on the same line as the branch.
+    let row = block.start_position().row;
+    while block.start_position().row == row {
+        if syntax::is_else_if(block) {
+            return true;
+        }
+        let Some(parent) = block.parent() else {
+            break;
+        };
+        block = parent;
+    }
+    false
+}
+
 fn longest_first(node: &Node) -> (Reverse<usize>, usize) {
     (
         Reverse(node.end_position().row - node.start_position().row),

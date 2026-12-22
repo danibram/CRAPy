@@ -5,8 +5,8 @@
 mod bindings;
 mod compat;
 use crate::{FileReport, Function, Policy, ScopeEvidence, ScopePart, hints, syntax};
-use big_code_analysis::tree_sitter::Node;
-use big_code_analysis::{Ast, FuncSpace, LANG, MetricsOptions, SpaceKind, get_from_ext};
+use big_code_analysis::tree_sitter::{Node, Point};
+use big_code_analysis::{Ast, FuncSpace, LANG, Metric, MetricsOptions, SpaceKind, get_from_ext};
 use big_code_analysis_ast::{self as tags, Checker, Getter, Search};
 use std::collections::{BTreeSet, HashMap, HashSet, VecDeque};
 use std::path::Path;
@@ -349,8 +349,7 @@ fn collect_scope_parts(
     Some(())
 }
 
-fn function(space: &FuncSpace, n: Node, code: &str, nodes: &Index<'_>) -> Function {
-    let m = &space.metrics;
+fn function(space: &FuncSpace, n: Node, code: &str, report: Option<&Index>) -> Function {
     let name = space
         .name
         .as_deref()
@@ -361,15 +360,22 @@ fn function(space: &FuncSpace, n: Node, code: &str, nodes: &Index<'_>) -> Functi
                 .map(|node| &code[node.byte_range()])
         })
         .unwrap_or("<anonymous>");
-    Function {
+    let base = Function {
         name: name.into(),
-        scope_evidence: scope_evidence(n, code, nodes),
         line: space.start_line,
         end: space.end_line,
         span_columns: Some((n.start_position().column, n.end_position().column)),
+        cognitive: space.metrics.cognitive.cognitive() as usize,
+        ..Default::default()
+    };
+    let Some(nodes) = report else {
+        return base;
+    };
+    let m = &space.metrics;
+    Function {
+        scope_evidence: scope_evidence(n, code, nodes),
         cyclomatic: m.cyclomatic.cyclomatic() as usize,
         cyclomatic_modified: m.cyclomatic.cyclomatic_modified() as usize,
-        cognitive: m.cognitive.cognitive() as usize,
         exits: m.nexits.nexits() as usize,
         parameters: m.nargs.own_args() as usize,
         maintainability: (!m.mi.is_empty())
@@ -378,8 +384,53 @@ fn function(space: &FuncSpace, n: Node, code: &str, nodes: &Index<'_>) -> Functi
         halstead_volume: finite(m.halstead.volume()),
         halstead_effort: finite(m.halstead.effort()),
         halstead_difficulty: finite(m.halstead.difficulty()),
-        ..Default::default()
+        ..base
     }
+}
+
+fn function_spaces(root: &FuncSpace) -> Vec<&FuncSpace> {
+    let mut stack = vec![root];
+    let mut functions = Vec::new();
+    while let Some(space) = stack.pop() {
+        stack.extend(space.spaces.iter().rev());
+        if space.kind == SpaceKind::Function {
+            functions.push(space);
+        }
+    }
+    functions
+}
+
+fn same_range(space: &FuncSpace, node: Node) -> bool {
+    let end = node.end_position();
+    node.start_position().row + 1 == space.start_line
+        && end.row + usize::from(end.column > 0) == space.end_line
+}
+
+pub(crate) fn measure_edit(
+    hint: &hints::Hint,
+    start: Point,
+    code: &str,
+) -> Option<hints::Measures> {
+    let lang = language(Path::new(&hint.file))?;
+    let (ast, _) = compat::parse(&hint.file, code, lang).ok()?;
+    if ast.as_tree_sitter().root_node().has_error() {
+        return None;
+    }
+    let nodes = classify(&ast);
+    let raw = ast
+        .metrics(MetricsOptions::default().with_only(&[Metric::Cognitive]))
+        .ok()?;
+    for (space, &node) in function_spaces(&raw).into_iter().zip(&nodes.functions) {
+        if node.start_position() != start || !same_range(space, node) {
+            continue;
+        }
+        let mut f = function(space, node, code, None);
+        if f.name == hint.function {
+            (f.nesting, f.code_lines) = syntax::shape(node, code, &nodes, lang.name());
+            return Some((&f).into());
+        }
+    }
+    None
 }
 
 fn flatten(
@@ -389,30 +440,24 @@ fn flatten(
     out: &mut Vec<Function>,
     language: &str,
 ) -> Result<(), String> {
-    if space.kind == SpaceKind::Function {
+    for space in function_spaces(space) {
         let line = space.start_line;
         let n = nodes
             .functions
             .get(out.len())
             .copied()
             .ok_or_else(|| format!("line {line}: missing function node"))?;
-        let end = n.end_position();
-        if n.start_position().row + 1 != line
-            || end.row + usize::from(end.column > 0) != space.end_line
-        {
+        if !same_range(space, n) {
             return Err(format!(
                 "line {line}: engine and syntax tree disagree on function range"
             ));
         }
-        let mut f = function(space, n, code, nodes);
+        let mut f = function(space, n, code, Some(nodes));
         nodes
             .owners
             .insert(n.id(), Some(ScopePart::Function(f.name.clone())));
         syntax::enrich(&mut f, n, code, nodes, language);
         out.push(f);
-    }
-    for child in &space.spaces {
-        flatten(child, nodes, code, out, language)?;
     }
     Ok(())
 }

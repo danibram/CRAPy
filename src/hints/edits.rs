@@ -3,8 +3,8 @@
 //! Verify: cargo test --locked --test hints
 
 use super::{Hint, Measures};
-use crate::measure_source;
-use big_code_analysis::tree_sitter::Node;
+use crate::engine::measure_edit;
+use big_code_analysis::tree_sitter::{Node, Point};
 use std::borrow::Cow;
 use std::ops::Range;
 
@@ -14,19 +14,6 @@ fn blank(bytes: &mut [u8]) {
             *byte = b' ';
         }
     }
-}
-
-fn read(hint: &Hint, column: usize, code: &str) -> Option<Measures> {
-    let file = measure_source(&hint.file, code).ok()?;
-    for f in &file.functions {
-        let Some((start, _)) = f.span_columns else {
-            continue;
-        };
-        if start == column && f.line == hint.line && f.name == hint.function {
-            return Some(f.into());
-        }
-    }
-    None
 }
 
 fn container(n: Node) -> bool {
@@ -48,26 +35,73 @@ fn container(n: Node) -> bool {
     )
 }
 
-pub(super) fn isolate<'a>(hint: &Hint, root: Node, code: &'a str) -> Cow<'a, str> {
-    let mut source = Cow::Borrowed(code.as_bytes());
+fn siblings(root: Node) -> Vec<(usize, usize)> {
+    let mut ranges = Vec::new();
     let mut child = root;
     while let Some(parent) = child.parent() {
         if container(parent) {
             for sibling in parent.named_children(&mut parent.walk()) {
                 if sibling != child && sibling.kind() != "package_clause" {
-                    blank(&mut source.to_mut()[sibling.byte_range()]);
+                    ranges.push((sibling.start_byte(), sibling.end_byte()));
                 }
             }
         }
         child = parent;
     }
-    if let Cow::Owned(bytes) = source
-        && let Ok(trimmed) = String::from_utf8(bytes)
-        && read(hint, root.start_position().column, &trimmed) == Some(hint.measures)
-    {
-        return Cow::Owned(trimmed);
+    ranges.sort_unstable();
+    ranges
+}
+
+pub(super) struct Isolated<'a> {
+    code: Cow<'a, str>,
+    start: Point,
+    removed_before: usize,
+}
+
+impl Isolated<'_> {
+    fn local(&self, range: Range<usize>) -> Range<usize> {
+        range.start - self.removed_before..range.end - self.removed_before
     }
-    Cow::Borrowed(code)
+}
+
+fn compact<'a>(root: Node, code: &'a str) -> Option<Isolated<'a>> {
+    let ranges = siblings(root);
+    if ranges.is_empty() {
+        return None;
+    }
+    let mut trimmed = String::new();
+    let mut cursor = 0;
+    let mut removed_before = 0;
+    for (start, end) in ranges {
+        trimmed.push_str(&code[cursor..start]);
+        // Rust doc comments include the newline before the next declaration.
+        cursor = end - usize::from(code[start..end].ends_with('\n'));
+        if end <= root.start_byte() {
+            removed_before += cursor - start;
+        }
+    }
+    trimmed.push_str(&code[cursor..]);
+    let prefix = &trimmed[..root.start_byte() - removed_before];
+    let row = prefix.matches('\n').count();
+    let column = prefix.rsplit('\n').next().unwrap_or_default().len();
+    Some(Isolated {
+        code: Cow::Owned(trimmed),
+        start: Point::new(row, column),
+        removed_before,
+    })
+}
+
+pub(super) fn isolate<'a>(hint: &Hint, root: Node, code: &'a str) -> Isolated<'a> {
+    if let Some(source) = compact(root, code)
+        && measure_edit(hint, source.start, &source.code) == Some(hint.measures)
+    {
+        return source;
+    }
+    Isolated {
+        code: Cow::Borrowed(code),
+        start: root.start_position(),
+        removed_before: 0,
+    }
 }
 
 fn interior(body: Node, python: bool) -> Option<Range<usize>> {
@@ -81,25 +115,42 @@ fn interior(body: Node, python: bool) -> Option<Range<usize>> {
 
 pub(super) fn measure(
     hint: &Hint,
-    source: &str,
+    source: &Isolated,
     body: Node,
     block: Node,
     python: bool,
 ) -> Option<(Measures, Measures)> {
-    let column = body.parent()?.start_position().column;
-    let range = interior(body, python)?;
-    let mut bytes = source.as_bytes().to_vec();
-    let statement = &mut bytes[block.byte_range()];
+    let range = source.local(interior(body, python)?);
+    let block = source.local(block.byte_range());
+    let mut bytes = source.code.as_bytes().to_vec();
+    let statement = &mut bytes[block.clone()];
     blank(statement);
     let placeholder = if python { b"pass".as_slice() } else { b";" };
     statement
         .get_mut(..placeholder.len())?
         .copy_from_slice(placeholder);
-    let remaining = read(hint, column, str::from_utf8(&bytes).ok()?)?;
+    let remaining = measure_edit(hint, source.start, str::from_utf8(&bytes).ok()?)?;
 
-    bytes[block.byte_range()].copy_from_slice(&source.as_bytes()[block.byte_range()]);
-    blank(&mut bytes[range.start..block.start_byte()]);
-    blank(&mut bytes[block.end_byte()..range.end]);
-    let extracted = read(hint, column, str::from_utf8(&bytes).ok()?)?;
+    bytes[block.clone()].copy_from_slice(&source.code.as_bytes()[block.clone()]);
+    blank(&mut bytes[range.start..block.start]);
+    blank(&mut bytes[block.end..range.end]);
+    let extracted = measure_edit(hint, source.start, str::from_utf8(&bytes).ok()?)?;
     Some((remaining, extracted))
+}
+
+#[test]
+fn compact_preserves_the_newline_in_a_rust_doc_comment() {
+    use big_code_analysis::{Ast, LANG, Source};
+
+    let code = "fn prior() {\n}\n    /// Café\nfn f() {}\n";
+    let ast = Ast::parse(Source::new(LANG::Rust, code.as_bytes())).unwrap();
+    let root = ast.as_tree_sitter().root_node();
+    let function = root.named_child(2).unwrap();
+    let source = compact(function, code).unwrap();
+    assert_eq!(source.code, "\n    \nfn f() {}\n");
+    assert_eq!(source.start, Point::new(2, 0));
+    assert_eq!(
+        &source.code[source.local(function.byte_range())],
+        "fn f() {}"
+    );
 }
