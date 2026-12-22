@@ -1,0 +1,8 @@
+{
+  "id": "ts-05-bakery",
+  "language": "typescript",
+  "file": "bakery.ts",
+  "function": "shoppingList",
+  "request": "In shoppingList, combine ingredients with the same exact name and packGrams into one purchase across all active bakes, including repeated entries in a single recipe and different uses. Compute each entry's grams with its usual batch count, waste allowance and gram rounding. Add those weights before rounding up to whole packs. Keep purchases in order of first use of each name and pack size pair. Skip cancelled and zero-batch bakes as before. Keep validating each active entry even when its ingredient already appeared.",
+  "test": "node --test"
+}
