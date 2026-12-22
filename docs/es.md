@@ -131,19 +131,6 @@ Con 5 parámetros ya se pide revisión. La tabla `[warn]` sustituye la lista de 
 
 El [perfil por lenguaje](../profiles/advisory-v2/length.toml) avisa desde 41 líneas en JavaScript, TypeScript y Python, 42 en Go y 47 en Rust. Puedes copiarlo a tu proyecto y pasarlo con `--config`. Consulta [todos los ajustes](reference.md#configure-a-decision).
 
-## Reglas opcionales
-
-Todas empiezan desactivadas. Añade `[rules]` a `crapy.toml`, copia debajo los ajustes que quieras y ejecuta `crapy src --config crapy.toml --json`. Para desactivar una regla, usa `"off"` o borra su línea.
-
-| Ajuste en `[rules]` | Avisa | No avisa | Lenguajes |
-| --- | --- | --- | --- |
-| `swallowed_error = "warn"` | `try { guardar() } catch {}` | `try { guardar() } catch (e) { throw e }` | JavaScript, MozJS, TypeScript, TSX, Python, Go, Rust |
-| `stub = "warn"` | `function pagar() { /* TODO */ }` | `function pagar() { /* TODO */ return cobrar() }` | JavaScript, MozJS, TypeScript, TSX, Python, Go, Rust |
-| `unsafe_cast = "warn"` | `x as any` | `x as unknown` | TypeScript, TSX |
-| `redundant_wrapper = "warn"` | `const total = x => sumar(x); export const importe = total(precios);` | `export const total = x => sumar(x); export const importe = total(precios);` | JavaScript, MozJS, TypeScript, TSX, Python |
-
-Estas [reglas](reference.md#optional-syntax-rules) solo avisan. No cambian la puntuación, el veredicto ni el código de salida. Consulta los avisos en `diagnostics` y los lenguajes que cada regla omite en `rules_unavailable`. Aún no hemos medido su precisión en proyectos reales. El estudio [CR-034](plans/tickets.md#v04--ast) sigue pendiente.
-
 ## Añadir cobertura
 
 Genera la cobertura con tus pruebas y ejecuta, por ejemplo, `crapy src --coverage coverage/lcov.info --functions`. CRAPy admite LCOV, Istanbul JSON, los perfiles de Go y el JSON de coverage.py. Puedes repetir `--coverage` para informes que cubran archivos distintos.

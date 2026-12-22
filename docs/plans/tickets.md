@@ -85,14 +85,14 @@ Report actionable evidence without changing default scores or verdicts.
 
 | Ticket | After | Acceptance | Suite |
 | --- | --- | --- | --- |
-| CR-024 · Configure opt-in rule diagnostics | CR-023, CR-022 | Test unknown TOML settings, off and warn. Keep numeric warning semantics and stable evidence fields. Check text, JSON and agent parity, existing exit codes and original lines after parser adaptations. | `rules` |
-| CR-025 · Detect swallowed errors | CR-024 | On JS and TS fixtures flag an empty catch after a write. Exclude rethrows, deliberate fallback and nested handler contents. Assert original evidence lines and default silence. | `rules` |
-| CR-026 · Distinguish stubs from comments | CR-025 | Flag placeholder-only bodies. Ignore implemented functions with TODO comments, abstract declarations and string literals. Verify nested scopes and disabled rules. | `rules` |
-| CR-027 · Detect TypeScript as any casts | CR-026 | Test TS and TSX casts, comments, strings and unrelated identifiers. Assert exactly one diagnostic per actual unsafe cast and none on a supported alternative. | `rules` |
+| CR-024 · Configure opt-in rule diagnostics | CR-023, CR-022 | Withdrawn by CR-034. See the [study results](../../research/rules.md). | withdrawn |
+| CR-025 · Detect swallowed errors | CR-024 | Withdrawn by CR-034. See the [study results](../../research/rules.md). | withdrawn |
+| CR-026 · Distinguish stubs from comments | CR-025 | Withdrawn by CR-034. See the [study results](../../research/rules.md). | withdrawn |
+| CR-027 · Detect TypeScript as any casts | CR-026 | Withdrawn by CR-034. See the [study results](../../research/rules.md). | withdrawn |
 | CR-028 · E2 measure artificial fragmentation | CR-023 | Add 8 to 10 pairs with equal behavior. Verify both oracle results, worst health and total loss. Require 80% detection and 80% genuine gains. Reject above 15% false positives. | study |
-| CR-029 · Gate redundant wrapper warnings | CR-027, CR-028 | If E2 passes, distinguish a one-use private forwarder from an exported adapter or validation. If not, prove the warning is absent and document the exclusion. No score change. | `rules` |
-| CR-030 · Report possible module orphans | CR-029 | Limit detection to JS and TS --context output. Exclude public entry points, re-exports, dynamic and unresolved imports. Never claim unused symbols from module-only evidence. | `rules` |
-| CR-031 · Extend supported constructs to Go, Python and Rust | CR-030 | Exercise a positive and protected counterexample in every supported grammar. Include Rust unimplemented! and Python pass. Mark missing equivalents unavailable. Publish the support matrix and test parser recovery. | `rules` |
+| CR-029 · Gate redundant wrapper warnings | CR-027, CR-028 | Withdrawn by CR-034. See the [study results](../../research/rules.md). | withdrawn |
+| CR-030 · Report possible module orphans | CR-029 | Limit detection to JS and TS --context output. Exclude public entry points, re-exports, dynamic and unresolved imports. Never claim unused symbols from module-only evidence. | `orphans` |
+| CR-031 · Extend supported constructs to Go, Python and Rust | CR-030 | Withdrawn by CR-034. See the [study results](../../research/rules.md). | withdrawn |
 | CR-032 · E5 evaluate near clones and coupling | CR-030 | Compare exact, normalized and edited cross-file clones on five documented projects. Recount blind labels, boilerplate errors and fan-in and fan-out. Apply the E5 twofold gain and false-positive cutoffs. Keep results advisory. | study |
 | CR-033 · Assess monorepo policy overrides | CR-022 | Measure separate invocations on a mixed project. Require a reproducible mismatch before proposing overrides. Test conflicts between language and subtree settings and baseline compatibility or record why the single policy suffices. | study |
 | CR-034 · E4 validate v0.4 warnings | CR-031 | Repeat blind sampling separately per rule. Verify denominators and counterexamples. Disable noisy candidates and report the decision per rule without promoting a warning to blocking. | study |

@@ -30,11 +30,3 @@ identical_branches = 0
 # cyclomatic = 10
 # parameters = 5
 # max_boolean_operators = 3
-
-# Uncomment [rules] and the checks you want. Each defaults to "off".
-# These rules only warn and leave numeric limits unchanged.
-# [rules]
-# swallowed_error = "warn"
-# stub = "warn"
-# unsafe_cast = "warn"
-# redundant_wrapper = "warn"

@@ -25,27 +25,6 @@ For example, if the comparison reports `identical_branches` at `cost.ts:2`, run
 Exit 2 means CRAPy could not verify the edit. Report what prevented the comparison
 even if CRAPy also found violations.
 
-## Check optional syntax rules
-
-All rules default to `"off"`. Under `[rules]` in `crapy.toml`, add a line
-for each check you want. The [example policy](../examples/policy.toml) has
-these lines commented out.
-
-| Setting under `[rules]` | Warns | No warning | Languages |
-| --- | --- | --- | --- |
-| `swallowed_error = "warn"` | `save().catch(() => {})` | `save().catch(log)` | JavaScript, MozJS, TypeScript, TSX, Python, Go, Rust |
-| `stub = "warn"` | `function pay() { /* TODO */ }` | `function pay() { /* TODO: retry */ return charge() }` | JavaScript, MozJS, TypeScript, TSX, Python, Go, Rust |
-| `unsafe_cast = "warn"` | `x as any` | `x as unknown` | TypeScript, TSX |
-| `redundant_wrapper = "warn"` | `const total = x => sum(x); export const bill = total(items);` | `export const total = x => sum(x); export const bill = total(items);` | JavaScript, MozJS, TypeScript, TSX, Python |
-
-Run `crapy . --diff=HEAD --ratchet --config crapy.toml --json` before and after
-the edit. Read `comparison.diagnostics` for added or changed lines and
-`candidate.rules_unavailable` for languages a rule skipped. Check the source
-at each reported line before acting on the suggested fix. These
-[rules](reference.md#optional-syntax-rules) only warn. They leave scores,
-verdicts and exit codes unchanged. We haven't measured their precision on
-real projects yet. CR-034 tracks that work.
-
 ## Act on an extraction hint
 
 For a new or worsened violation, read the hint below the finding or in
@@ -102,7 +81,7 @@ same object). All three tools use the default health model and accept an optiona
 `config` string. Pass the TOML file path relative to the server root, even when
 `path` names a subdirectory. Omit `config` to use the default policy.
 
-For example, call `analyze_path` with these arguments to use the rules in `crapy.toml`.
+For example, call `analyze_path` with these arguments to apply the limits in `crapy.toml`.
 
 ```json
 {"path": "src", "config": "crapy.toml"}
@@ -129,9 +108,7 @@ Result:
   and `limit`.
 - `next_cursor`: `null` on the last page.
 
-`verdict`, `counts` and `errors` describe the whole scan on every page. With a rule
-enabled, each page also includes the full `diagnostics` and `rules_unavailable`
-lists. The cursor moves only through `findings`.
+`verdict`, `counts` and `errors` describe the whole scan on every page. The cursor moves only through `findings`.
 
 ### `explain_function`
 
@@ -158,9 +135,6 @@ Result:
   line (they also appear in `alternatives`); `false` otherwise. When `true`, `violations` is empty:
   no finding is attributed to any of them.
 
-With a rule enabled, `rules_unavailable` covers the file and `diagnostics`
-includes only matches in the selected function. Nested functions get their
-own matches. An ambiguous selection returns an empty `diagnostics` list.
 A line outside every function is a tool error.
 
 ### `compare_changes`
@@ -181,9 +155,6 @@ can leave `comparison.candidate_verdict` at `review` while the comparison return
 Check `comparison.base_verdict` for the previous scan and `comparison.changes` for each
 metric's `before`, `after` and `worsened` values. Use `comparison.hints` for the
 edit. The full scan in `candidate.hints` can include unchanged functions.
-The same distinction applies to [rule diagnostics](#check-optional-syntax-rules).
-`comparison.diagnostics` covers added or changed lines and `candidate.diagnostics`
-covers the full scan.
 
 An unresolved match appears in `errors`. A missing Git revision or a folder
 outside a Git working tree also yields `unverified`. In those cases the document
