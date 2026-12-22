@@ -1,4 +1,4 @@
-//! Purpose: Retry rejected Go, TypeScript, JavaScript, JSX, TSX and Rust syntax once.
+//! Purpose: Retry rejected Go, TypeScript, JavaScript, JSX, TSX and Rust syntax.
 //! Invariants: Edits preserve byte offsets and must match the expected nodes in a clean tree.
 //! Verify: cargo test --locked --test parse_typescript --test type_variance --test cli
 
@@ -379,28 +379,35 @@ fn edits(root: Node, code: &str, lang: LANG) -> Vec<(usize, Change)> {
     changes
 }
 
-fn fill(bytes: &mut [u8], replacement: u8) {
-    for b in bytes {
+fn fill(bytes: &mut [u8], kind: Fill) {
+    let replacement = kind.replacement().as_bytes()[0];
+    for b in bytes.iter_mut() {
         if !matches!(b, b'\r' | b'\n') {
             *b = replacement;
         }
+    }
+    if matches!(kind, Fill::ImportType) {
+        // Keep one identifier over the keyword and blank the arguments across lines.
+        bytes[..types::IMPORT.len()].fill(b'_');
     }
 }
 
 fn apply(code: &str, changes: &[(usize, Change)]) -> (String, Vec<&'static str>) {
     let mut adjusted = code.as_bytes().to_vec();
     let mut labels = Vec::new();
+    let mut import_end = 0;
     for &(pos, change) in changes {
-        let text = change.replacement();
-        let bytes = &mut adjusted[pos..pos + change.len()];
-        if matches!(change, Change::Fill(..)) {
-            fill(bytes, text.as_bytes()[0]);
-            if matches!(change, Change::Fill(Fill::ImportType, _)) {
-                // Keep one identifier over the keyword and blank the arguments across lines.
-                bytes[..types::IMPORT.len()].fill(b'_');
+        if let Change::Fill(Fill::ImportType, len) = change {
+            if pos < import_end {
+                continue;
             }
+            import_end = pos + len;
+        }
+        let bytes = &mut adjusted[pos..pos + change.len()];
+        if let Change::Fill(kind, _) = change {
+            fill(bytes, kind);
         } else {
-            bytes.copy_from_slice(text.as_bytes());
+            bytes.copy_from_slice(change.replacement().as_bytes());
         }
         if let Change::MacroSpace(offset) = change {
             adjusted[pos + offset] = b'$';
@@ -415,27 +422,25 @@ fn apply(code: &str, changes: &[(usize, Change)]) -> (String, Vec<&'static str>)
     )
 }
 
-fn collect(root: Node, code: &str, lang: LANG) -> Vec<(usize, Change)> {
+fn collect(root: Node, code: &str, lang: LANG) -> Result<Vec<(usize, Change)>, String> {
     let mut changes = Vec::new();
     if matches!(lang, LANG::Typescript | LANG::Tsx) {
+        types::imports(root, code, &mut changes)?;
         split_imports(root, code, &mut changes);
         types::nested_tags(root, code, &mut changes);
-        if !root.has_error() && code.contains("await") {
-            types::imports(root, code, &mut changes);
-        }
     }
     if !root.has_error() {
-        return changes;
+        return Ok(changes);
     }
     match lang {
-        LANG::Go => return go::collect(root, code),
-        LANG::Rust => return edits(root, code, lang),
+        LANG::Go => return Ok(go::collect(root, code)),
+        LANG::Rust => return Ok(edits(root, code, lang)),
         LANG::Typescript | LANG::Tsx => changes.extend(edits(root, code, lang)),
         LANG::Javascript | LANG::Mozjs => {}
-        _ => return changes,
+        _ => return Ok(changes),
     }
     script_edits(root, code, lang, &mut changes);
-    changes
+    Ok(changes)
 }
 
 fn script_edits(root: Node, code: &str, lang: LANG, changes: &mut Vec<(usize, Change)>) {
@@ -461,6 +466,23 @@ impl Parsed {
             labels: Vec::new(),
             erased: Erased::default(),
         }
+    }
+
+    fn adapted(
+        original: Node,
+        retry: Ast,
+        code: &str,
+        changes: &[(usize, Change)],
+        mut labels: Vec<&'static str>,
+    ) -> Result<Self, String> {
+        types::validate_imports(original, changes, &mut labels)?;
+        let ast = using_name::restore(retry, code, changes)?;
+        let erased = Erased::collect(original, ast.as_tree_sitter().root_node(), changes);
+        Ok(Self {
+            ast,
+            labels,
+            erased,
+        })
     }
 }
 
@@ -489,25 +511,24 @@ pub(super) fn parse(name: &str, code: &str, lang: LANG) -> Result<Parsed, String
         |text: &str| Ast::parse(Source::new(lang, text.as_bytes()).with_name(Some(name.into())));
     let original = parse(code).map_err(|e| e.to_string())?;
     let root = original.as_tree_sitter().root_node();
-    if matches!(lang, LANG::Typescript | LANG::Tsx) && code.contains('<') {
-        types::validate_imports(root, code)?;
-    }
-    let changes = collect(root, code, lang);
-    if changes.is_empty() {
-        return Ok(Parsed::original(original));
-    }
-    let (adjusted, labels) = apply(code, &changes);
-    if let Ok(retry) = parse(&adjusted) {
-        let tree = retry.as_tree_sitter().root_node();
-        if !tree.has_error() && changes.iter().all(|&(pos, change)| change.valid(tree, pos)) {
-            let ast = using_name::restore(retry, code, &changes)?;
-            let erased = Erased::collect(root, ast.as_tree_sitter().root_node(), &changes);
-            return Ok(Parsed {
-                ast,
-                labels,
-                erased,
-            });
+    let mut changes = collect(root, code, lang)?;
+    // Probe all calls together, restore runtime imports, then allow one pass for nested calls.
+    for _ in 0..3 {
+        if changes.is_empty() {
+            return Ok(Parsed::original(original));
         }
+        let (adjusted, labels) = apply(code, &changes);
+        let Ok(retry) = parse(&adjusted) else {
+            break;
+        };
+        let tree = retry.as_tree_sitter().root_node();
+        if types::prune_imports(root, tree, &mut changes) {
+            continue;
+        }
+        if !tree.has_error() && changes.iter().all(|&(pos, change)| change.valid(tree, pos)) {
+            return Parsed::adapted(root, retry, code, &changes, labels);
+        }
+        break;
     }
     fallback(original, &changes)
 }

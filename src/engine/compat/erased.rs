@@ -78,13 +78,15 @@ impl Erased {
     }
 
     fn record_import(&mut self, node: Node, range: &Range<usize>, change: &Change) {
-        if node.kind() != "call_expression" || node.end_byte() > range.end {
+        if node.end_byte() > range.end {
             return;
         }
         // Only an import type edit confirms a call the first tree read as a runtime import.
         let source = match change {
-            Change::Fill(Fill::ImportType, _) => syntax::import_source(node),
-            Change::Fill(Fill::TaggedTemplate, _) => syntax::import_type_source(node),
+            Change::Fill(Fill::ImportType, _) if node.kind() == "string" => Some(node),
+            Change::Fill(Fill::TaggedTemplate, _) if node.kind() == "call_expression" => {
+                syntax::import_type_source(node)
+            }
             _ => None,
         };
         if let Some(source) = source

@@ -237,3 +237,65 @@ fn import_types_keep_each_token_and_ignore_comments_between_tokens() {
         different.functions[0].body_fingerprint()
     );
 }
+
+#[test]
+fn computed_imports_keep_type_arguments_inside_their_module_expression() {
+    let source = "function load(x) {
+        const name = import(resolve<import('./types').Name>(x)) + x;
+        return import(x as import('./paths').Path, { with: { type: 'json' } });
+    }";
+    for path in ["a.ts", "a.tsx"] {
+        let file = crapy::measure_source(path, source).unwrap();
+        assert_eq!(file.imports, ["./types".into(), "./paths".into()].into());
+        assert_eq!(file.functions[0].calls, 3);
+        assert_eq!(file.functions[0].fan_out, 2);
+    }
+}
+
+#[test]
+fn imports_on_both_sides_of_an_assertion_have_different_roles() {
+    let source = "function load() {
+        return import('./runtime') as Promise<import('./types').Row<string>>;
+    }";
+    for path in ["a.ts", "a.tsx"] {
+        let file = crapy::measure_source(path, source).unwrap();
+        assert_eq!(file.imports, ["./types".into()].into());
+        assert_eq!(file.functions[0].calls, 1);
+    }
+}
+
+#[test]
+fn invalid_import_types_in_clean_trees_stay_unverified() {
+    for source in [
+        "type Bad = import(path).Row;",
+        "interface Bad { x: typeof import('a', 'b') }",
+        "function f(x) { return x as import().Row; }",
+    ] {
+        let error = crapy::measure_source("a.ts", source).unwrap_err();
+        assert!(error.contains("parser rejected"), "{source}: {error}");
+    }
+}
+
+#[test]
+fn nested_runtime_imports_do_not_cancel_a_type_in_another_argument() {
+    let source = "function f(x) {
+        return use(import(import(import('./runtime'))), read<import('./types').Row>(x));
+    }";
+    let file = crapy::measure_source("a.ts", source).unwrap();
+    assert_eq!(file.imports, ["./types".into()].into());
+    assert_eq!(file.functions[0].calls, 5);
+    assert_eq!(file.functions[0].fan_out, 3);
+}
+
+#[test]
+fn generic_imports_on_both_sides_of_an_arrow_signature_keep_their_modules() {
+    let source = "function f() {
+        return (a: import('./a').Row<C>): import('./b').Row<C> => a;
+    }";
+    for path in ["a.ts", "a.tsx"] {
+        let file = crapy::measure_source(path, source).unwrap();
+        assert_eq!(file.imports, ["./a".into(), "./b".into()].into());
+        assert_eq!(file.functions.len(), 2);
+        assert_eq!(file.functions[0].calls, 0);
+    }
+}
