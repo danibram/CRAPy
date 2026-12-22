@@ -1041,6 +1041,37 @@ fn cr003_known_owner_controls() {
 }
 
 #[test]
+fn long_class_names_that_differ_at_the_end_keep_distinct_owners() {
+    let prefix = "x".repeat(65_535);
+    let source = format!("class {prefix}A {{ run() {{ return 1; }} }}");
+    assert_cr003_owner("a.js", &source);
+}
+
+#[test]
+fn duplicate_long_class_names_still_make_the_owner_ambiguous() {
+    let name = "x".repeat(1024);
+    let old = format!("class {name}:\n    def run(self): return 1\nclass {name}: pass\n");
+    let new = format!("class {name}:\n    def run(self): return 2\n");
+    assert_cr003_ambiguous_owner("a.py", &old, &new);
+}
+
+#[test]
+fn long_php_namespace_matches_across_declaration_styles() {
+    use crapy::{FunctionMatch, match_functions, measure_source};
+
+    let name = "x".repeat(128);
+    let old = format!("<?php namespace {name}; function run() {{ return 1; }}");
+    let new = format!("<?php namespace {name} {{ function run() {{ return 2; }} }}");
+    let before = [measure_source("a.php", &old).unwrap()];
+    let after = [measure_source("a.php", &new).unwrap()];
+    let results = match_functions(&before, &after, &[]);
+    assert!(matches!(
+        results.as_slice(),
+        [FunctionMatch::Matched { .. }]
+    ));
+}
+
+#[test]
 fn cr003_php_file_owner() {
     assert_cr003_owner("a.php", "<?php namespace A; function run() { return 1; }");
 }

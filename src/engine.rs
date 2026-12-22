@@ -311,6 +311,20 @@ impl Scope<'_> {
         }
     }
 
+    fn indexed_owner(
+        &mut self,
+        node: Node,
+        owner: &ScopePart,
+        qualifiers: &mut HashMap<usize, blake3::Hash>,
+    ) {
+        match owner {
+            // Braced declarations must match the same names read by preceding_owner.
+            ScopePart::Container("namespace_definition" | "package_statement", _)
+            | ScopePart::Function(_) => self.part(owner),
+            ScopePart::Container(kind, name) => self.named_qualifier(kind, node, name, qualifiers),
+        }
+    }
+
     fn qualifier(
         &mut self,
         kind: &'static str,
@@ -319,18 +333,28 @@ impl Scope<'_> {
         index: &mut Index,
     ) -> Option<()> {
         let name = code.get(node.byte_range())?;
+        self.named_qualifier(kind, node, name, &mut index.qualifiers);
+        Some(())
+    }
+
+    fn named_qualifier(
+        &mut self,
+        kind: &'static str,
+        node: Node,
+        name: &str,
+        qualifiers: &mut HashMap<usize, blake3::Hash>,
+    ) {
         // Sibling properties share the same ancestor nodes throughout the scan.
         // Keep literal names shorter than the hex digests so the two cannot collide.
         if name.len() < blake3::OUT_LEN * 2 {
             self.container(kind, name);
         } else {
-            let digest = match index.qualifiers.entry(node.id()) {
+            let digest = match qualifiers.entry(node.id()) {
                 Entry::Occupied(entry) => entry.into_mut(),
                 Entry::Vacant(entry) => entry.insert(blake3::hash(name.as_bytes())),
             };
             self.container(kind, &digest.to_hex());
         }
-        Some(())
     }
 }
 
@@ -464,7 +488,7 @@ fn collect_scope_parts(
         }
         _ => {
             if let Some(owner) = index.owners.get(&ancestor.id()) {
-                scope.part(owner.as_ref()?);
+                scope.indexed_owner(ancestor, owner.as_ref()?, &mut index.qualifiers);
             } else if ancestor != node && !transparent_ancestor(ancestor, index) {
                 return None;
             }
