@@ -647,7 +647,12 @@ fn nested_repository(dir: &Path) -> Result<bool> {
     if literal_lookup(&marker)?.as_deref() != Some(&marker) {
         return Ok(false);
     }
-    if io(fs::symlink_metadata(&marker))?.is_dir() {
+    // Git creates HEAD even before the first commit. A stray .git directory
+    // still needs the metadata check when a rule makes it visible.
+    if io(fs::symlink_metadata(&marker))?.is_dir()
+        && let Err(error) = fs::symlink_metadata(marker.join("HEAD"))
+        && error.kind() == std::io::ErrorKind::NotFound
+    {
         check_metadata_rules(dir)?;
     }
     Ok(true)
@@ -695,21 +700,47 @@ fn walk_error(error: ignore::Error) -> String {
     error.to_string()
 }
 
+pub(crate) struct RepositoryWalk<'a> {
+    root: &'a Path,
+    overrides: ignore::overrides::OverrideBuilder,
+}
+
+impl<'a> RepositoryWalk<'a> {
+    pub(crate) fn new(root: &'a Path) -> Self {
+        Self {
+            root,
+            overrides: ignore::overrides::OverrideBuilder::new(root),
+        }
+    }
+
+    pub(crate) fn level(&self, depth: usize) -> Result<ignore::Walk> {
+        let exclusions = self.overrides.build().map_err(walk_error)?;
+        Ok(discovery_walker(self.root)
+            .overrides(exclusions)
+            .max_depth(Some(depth))
+            .build())
+    }
+
+    pub(crate) fn descend(&mut self, path: &Path) -> Result<bool> {
+        safe_path(path)?;
+        if nested_repository(&self.root.join(path))? {
+            exclude_repository(&mut self.overrides, path)?;
+            return Ok(false);
+        }
+        Ok(true)
+    }
+}
+
 fn candidate_files(source: &Path, candidate: &Path) -> Result<(BTreeSet<PathBuf>, Vec<PathBuf>)> {
     let mut inventory = BTreeSet::new();
     let mut paths = BTreeSet::new();
-    let mut overrides = ignore::overrides::OverrideBuilder::new(source);
+    let mut walk = RepositoryWalk::new(source);
     let mut frontier = vec![PathBuf::new()];
     let mut depth = 1;
     while !frontier.is_empty() {
         candidate_inventory(source, candidate, &frontier, &mut inventory)?;
         frontier = Vec::new();
-        let exclusions = overrides.build().map_err(walk_error)?;
-        for entry in discovery_walker(source)
-            .overrides(exclusions)
-            .max_depth(Some(depth))
-            .build()
-        {
+        for entry in walk.level(depth)? {
             let entry = entry.map_err(|error| error.to_string())?;
             if entry.depth() != depth {
                 continue;
@@ -722,12 +753,9 @@ fn candidate_files(source: &Path, candidate: &Path) -> Result<(BTreeSet<PathBuf>
                 continue;
             };
             if kind.is_dir() {
-                safe_path(path)?;
-                if nested_repository(entry.path())? {
-                    exclude_repository(&mut overrides, path)?;
-                    continue;
+                if walk.descend(path)? {
+                    frontier.push(path.to_owned());
                 }
-                frontier.push(path.to_owned());
             } else if kind.is_file() && engine::supported(path) {
                 safe_path(path)?;
                 paths.insert(path.to_owned());

@@ -4,7 +4,7 @@
 
 mod orphans;
 
-use crate::FileReport;
+use crate::{FileReport, ScanRoot};
 use petgraph::{Direction, algo::kosaraju_scc, graphmap::DiGraphMap};
 use serde::Serialize;
 use std::collections::{BTreeMap, BTreeSet};
@@ -89,7 +89,7 @@ fn resolve<'a>(file: &str, import: &str, paths: &BTreeSet<&'a str>) -> Option<&'
         .find_map(|candidate| paths.get(candidate.as_str()).copied())
 }
 
-pub fn analyze(files: &[FileReport], root: Option<&Path>) -> Modules {
+pub fn analyze(files: &[FileReport], root: &ScanRoot) -> Modules {
     let mut graph = DiGraphMap::<&str, ()>::new();
     let mut result = Modules::default();
     let sources = files
@@ -129,8 +129,6 @@ pub fn analyze(files: &[FileReport], root: Option<&Path>) -> Modules {
         }
     }
     result.cycles.sort();
-    if let Some(root) = root {
-        result.possible_orphans = orphans::find(root, files, &result).unwrap_or_default();
-    }
+    result.possible_orphans = orphans::find(root, files, &result).unwrap_or_default();
     result
 }
