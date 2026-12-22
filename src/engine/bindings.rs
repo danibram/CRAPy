@@ -3,16 +3,74 @@
 //! Verify: cargo test --locked --test compare
 
 use big_code_analysis::tree_sitter::Node;
-use std::collections::{HashMap, hash_map::Entry};
+use std::collections::{HashMap, HashSet, hash_map::Entry};
+use std::fmt::Write;
 
 mod keys;
 
 use keys::static_key;
 
+fn bare_method_key(text: &str) -> bool {
+    for (i, c) in text.char_indices() {
+        if c.is_alphabetic() || matches!(c, '_' | '$') || i > 0 && c.is_ascii_digit() {
+            continue;
+        }
+        return false;
+    }
+    !text.is_empty()
+}
+
+pub(super) fn method_name(method: Node, code: &str) -> Option<String> {
+    let key = static_key(method, code)?;
+    let mut name = String::new();
+    for token in method.children(&mut method.walk()) {
+        if matches!(token.kind(), "static" | "get" | "set") {
+            name.push_str(token.kind());
+            name.push(' ');
+        }
+    }
+    // Quotes keep empty keys, private names and computed expressions distinct.
+    if let Ok(text) = String::from_utf16(&key) {
+        if bare_method_key(&text) {
+            name.push_str(&text);
+        } else {
+            write!(name, "{text:?}").unwrap();
+        }
+    } else {
+        name.push('"');
+        for unit in key {
+            write!(name, "\\u{unit:04x}").unwrap();
+        }
+        name.push('"');
+    }
+    Some(name)
+}
+
 #[derive(Default)]
 pub(super) struct Properties<'a> {
-    keys: HashMap<usize, Option<blake3::Hash>>,
+    keys: HashMap<usize, Option<MemberKey>>,
     patterns: HashMap<usize, Result<ObjectPattern<'a>, ()>>,
+    array_slots: HashMap<usize, HashMap<usize, usize>>,
+    array_patterns: HashMap<usize, ArrayPattern<'a>>,
+    indexed_objects: HashSet<usize>,
+    duplicates: HashSet<usize>,
+}
+
+#[derive(Clone, Copy)]
+pub(super) enum MemberKey {
+    Property(blake3::Hash),
+    Prototype,
+}
+
+fn resolve_member_key(member: Node, code: &str) -> Option<MemberKey> {
+    let units = static_key(member, code)?;
+    if member.kind() == "pair"
+        && units.iter().copied().eq("__proto__".encode_utf16())
+        && member.child_by_field_name("key")?.kind() != "computed_property_name"
+    {
+        return Some(MemberKey::Prototype);
+    }
+    Some(MemberKey::Property(key_digest(units)))
 }
 
 fn key_digest(units: impl IntoIterator<Item = u16>) -> blake3::Hash {
@@ -21,12 +79,84 @@ fn key_digest(units: impl IntoIterator<Item = u16>) -> blake3::Hash {
 }
 
 impl<'a> Properties<'a> {
-    pub(super) fn key(&mut self, member: Node, code: &str) -> Option<blake3::Hash> {
+    pub(super) fn member_key(&mut self, member: Node, code: &str) -> Option<MemberKey> {
         match self.keys.entry(member.id()) {
             Entry::Occupied(entry) => *entry.get(),
-            Entry::Vacant(entry) => *entry.insert(static_key(member, code).map(key_digest)),
+            Entry::Vacant(entry) => *entry.insert(resolve_member_key(member, code)),
         }
     }
+
+    fn key(&mut self, member: Node, code: &str) -> Option<blake3::Hash> {
+        match self.member_key(member, code)? {
+            MemberKey::Property(key) => Some(key),
+            MemberKey::Prototype => None,
+        }
+    }
+
+    fn array_slot(&mut self, array: Node, child: Node) -> Result<usize, ()> {
+        let slots = match self.array_slots.entry(array.id()) {
+            Entry::Occupied(entry) => entry.into_mut(),
+            Entry::Vacant(entry) => {
+                let mut slots = HashMap::new();
+                for (slot, element) in array_elements(array) {
+                    if element.kind() == "spread_element" {
+                        break;
+                    }
+                    slots.insert(element.id(), slot);
+                }
+                entry.insert(slots)
+            }
+        };
+        slots.get(&child.id()).copied().ok_or(())
+    }
+
+    pub(super) fn index_object(&mut self, object: Node, code: &str) {
+        if object.named_child_count() < 2 || !self.indexed_objects.insert(object.id()) {
+            return;
+        }
+        let mut seen = HashMap::new();
+        for member in object.named_children(&mut object.walk()) {
+            let Some(key) = self.key(member, code) else {
+                continue;
+            };
+            let slots = seen.entry(key).or_insert([None, None]);
+            for &slot in property_slots(member) {
+                if let Some(previous) = slots[slot].replace(member.id()) {
+                    self.duplicates.extend([previous, member.id()]);
+                }
+            }
+        }
+    }
+
+    pub(super) fn has_duplicate_owner(&self, node: Node) -> bool {
+        if self.duplicates.is_empty() {
+            return false;
+        }
+        let mut ancestor = Some(node);
+        while let Some(member) = ancestor {
+            if self.duplicates.contains(&member.id()) {
+                return true;
+            }
+            ancestor = member.parent();
+        }
+        false
+    }
+}
+
+// A getter and setter can coexist. A data property replaces both.
+fn property_slots(member: Node) -> &'static [usize] {
+    const GET: usize = 0;
+    const SET: usize = 1;
+    if member.kind() == "method_definition" {
+        for token in member.children(&mut member.walk()) {
+            match token.kind() {
+                "get" => return &[GET],
+                "set" => return &[SET],
+                _ => {}
+            }
+        }
+    }
+    &[GET, SET]
 }
 
 pub(super) fn target_for_function<'a>(
@@ -110,6 +240,9 @@ fn project<'a>(
         }
         let step = match value.kind() {
             "object" => PathStep::Property(properties.key(child, code).ok_or(())?),
+            "array" if needs_array_index(value) => {
+                PathStep::Slot(properties.array_slot(value, child)?)
+            }
             "array" => {
                 let (slot, _) = array_elements(value)
                     .take_while(|(_, element)| element.kind() != "spread_element")
@@ -119,17 +252,7 @@ fn project<'a>(
             }
             _ => return Err(()),
         };
-        let binding = match (pattern.kind(), step) {
-            ("object_pattern", PathStep::Property(key)) => {
-                property_binding(properties, pattern, key, code)?
-            }
-            ("object_pattern", PathStep::Slot(slot)) => {
-                let key = key_digest(slot.to_string().encode_utf16());
-                property_binding(properties, pattern, key, code)?
-            }
-            ("array_pattern", PathStep::Slot(slot)) => slot_binding(pattern, slot)?,
-            _ => return Err(()),
-        };
+        let binding = pattern_binding(properties, pattern, step, code)?;
         let Some(binding) = binding else {
             return Ok(None);
         };
@@ -141,6 +264,28 @@ fn project<'a>(
                 return Err(());
             }
         }
+    }
+}
+
+fn pattern_binding<'a>(
+    properties: &mut Properties<'a>,
+    pattern: Node<'a>,
+    step: PathStep,
+    code: &str,
+) -> Result<Option<Node<'a>>, ()> {
+    match (pattern.kind(), step) {
+        ("object_pattern", PathStep::Property(key)) => {
+            property_binding(properties, pattern, key, code)
+        }
+        ("object_pattern", PathStep::Slot(slot)) => {
+            let key = key_digest(slot.to_string().encode_utf16());
+            property_binding(properties, pattern, key, code)
+        }
+        ("array_pattern", PathStep::Slot(slot)) if needs_array_index(pattern) => {
+            indexed_slot_binding(properties, pattern, slot)
+        }
+        ("array_pattern", PathStep::Slot(slot)) => slot_binding(pattern, slot),
+        _ => Err(()),
     }
 }
 
@@ -225,6 +370,48 @@ fn lookup<'a>(
         None if !pattern.has_rest => Ok(None),
         _ => Err(()),
     }
+}
+
+fn indexed_slot_binding<'a>(
+    properties: &mut Properties<'a>,
+    pattern: Node<'a>,
+    slot: usize,
+) -> Result<Option<Node<'a>>, ()> {
+    let pattern = match properties.array_patterns.entry(pattern.id()) {
+        Entry::Occupied(entry) => entry.into_mut(),
+        Entry::Vacant(entry) => entry.insert(ArrayPattern::new(pattern)),
+    };
+    if let Some(start) = pattern.rest
+        && slot >= start
+    {
+        return Err(());
+    }
+    Ok(pattern.bindings.get(&slot).copied())
+}
+
+#[derive(Default)]
+struct ArrayPattern<'a> {
+    bindings: HashMap<usize, Node<'a>>,
+    rest: Option<usize>,
+}
+
+impl<'a> ArrayPattern<'a> {
+    fn new(pattern: Node<'a>) -> Self {
+        let mut result = Self::default();
+        for (slot, binding) in array_elements(pattern) {
+            if binding.kind() == "rest_pattern" {
+                result.rest = Some(slot);
+                break;
+            }
+            result.bindings.insert(slot, binding);
+        }
+        result
+    }
+}
+
+// A single element between brackets needs no lookup table.
+fn needs_array_index(array: Node) -> bool {
+    array.child_count() > 3
 }
 
 fn slot_binding(pattern: Node<'_>, slot: usize) -> Result<Option<Node<'_>>, ()> {

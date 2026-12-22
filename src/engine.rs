@@ -304,6 +304,27 @@ impl Scope<'_> {
         }
     }
 
+    fn member(&mut self, key: bindings::MemberKey) {
+        match key {
+            bindings::MemberKey::Property(key) => self.container("static_property", &key.to_hex()),
+            bindings::MemberKey::Prototype => self.container("prototype", ""),
+        }
+    }
+
+    fn indexed_owner(
+        &mut self,
+        node: Node,
+        owner: &ScopePart,
+        qualifiers: &mut HashMap<usize, blake3::Hash>,
+    ) {
+        match owner {
+            // Braced declarations must match the same names read by preceding_owner.
+            ScopePart::Container("namespace_definition" | "package_statement", _)
+            | ScopePart::Function(_) => self.part(owner),
+            ScopePart::Container(kind, name) => self.named_qualifier(kind, node, name, qualifiers),
+        }
+    }
+
     fn qualifier(
         &mut self,
         kind: &'static str,
@@ -312,18 +333,28 @@ impl Scope<'_> {
         index: &mut Index,
     ) -> Option<()> {
         let name = code.get(node.byte_range())?;
+        self.named_qualifier(kind, node, name, &mut index.qualifiers);
+        Some(())
+    }
+
+    fn named_qualifier(
+        &mut self,
+        kind: &'static str,
+        node: Node,
+        name: &str,
+        qualifiers: &mut HashMap<usize, blake3::Hash>,
+    ) {
         // Sibling properties share the same ancestor nodes throughout the scan.
         // Keep literal names shorter than the hex digests so the two cannot collide.
         if name.len() < blake3::OUT_LEN * 2 {
             self.container(kind, name);
         } else {
-            let digest = match index.qualifiers.entry(node.id()) {
+            let digest = match qualifiers.entry(node.id()) {
                 Entry::Occupied(entry) => entry.into_mut(),
                 Entry::Vacant(entry) => entry.insert(blake3::hash(name.as_bytes())),
             };
             self.container(kind, &digest.to_hex());
         }
-        Some(())
     }
 }
 
@@ -414,9 +445,9 @@ fn collect_scope_parts(
 ) -> Option<()> {
     if index.has_js_bindings
         && ancestor.kind() == "pair"
-        && let Some(key) = index.properties.key(ancestor, code)
+        && let Some(key) = index.properties.member_key(ancestor, code)
     {
-        scope.container("static_property", &key.to_hex());
+        scope.member(key);
         return Some(());
     }
     let qualifier = match ancestor.kind() {
@@ -439,6 +470,7 @@ fn collect_scope_parts(
             .child_by_field_name("key")
             .filter(|key| matches!(key.kind(), "property_identifier" | "string" | "number"))?,
         "object" if index.has_js_bindings => {
+            index.properties.index_object(ancestor, code);
             let parent = ancestor.parent()?;
             if !matches!(parent.kind(), "variable_declarator" | "pair")
                 || parent.child_by_field_name("value") != Some(ancestor)
@@ -456,7 +488,7 @@ fn collect_scope_parts(
         }
         _ => {
             if let Some(owner) = index.owners.get(&ancestor.id()) {
-                scope.part(owner.as_ref()?);
+                scope.indexed_owner(ancestor, owner.as_ref()?, &mut index.qualifiers);
             } else if ancestor != node && !transparent_ancestor(ancestor, index) {
                 return None;
             }
@@ -474,6 +506,13 @@ impl AmbiguousOwners {
         let mut duplicates = HashSet::new();
         let mut hash = OwnerKey::default();
         for owner in std::mem::take(&mut nodes.owner_nodes) {
+            // Each object counts its own static keys. Unsupported literals still use the full path.
+            if nodes.has_js_bindings
+                && owner.kind() == "pair"
+                && nodes.properties.member_key(owner, code).is_some()
+            {
+                continue;
+            }
             hash.path.reset();
             if scope_evidence(owner, code, nodes, Scope::Owner(&mut hash)) {
                 let key = hash.path.finalize();
@@ -498,11 +537,12 @@ impl AmbiguousOwners {
     }
 }
 
-fn function<'a>(
+fn function(
     space: &FuncSpace,
-    n: Node<'a>,
+    n: Node,
     code: &str,
-    report: Option<&mut Index<'a>>,
+    nodes: &Index,
+    scope: Option<ScopeEvidence>,
 ) -> Function {
     let name = space
         .name
@@ -514,20 +554,28 @@ fn function<'a>(
                 .map(|node| &code[node.byte_range()])
         })
         .unwrap_or("<anonymous>");
+    let name = if nodes.has_js_bindings
+        && n.kind() == "method_definition"
+        && let Some(method) = bindings::method_name(n, code)
+    {
+        method
+    } else {
+        name.into()
+    };
     let base = Function {
-        name: name.into(),
+        name,
         line: space.start_line,
         end: space.end_line,
         span_columns: Some((n.start_position().column, n.end_position().column)),
         cognitive: space.metrics.cognitive.cognitive() as usize,
         ..Default::default()
     };
-    let Some(nodes) = report else {
+    let Some(scope_evidence) = scope else {
         return base;
     };
     let m = &space.metrics;
     Function {
-        scope_evidence: function_scope(n, code, nodes),
+        scope_evidence,
         cyclomatic: m.cyclomatic.cyclomatic() as usize,
         cyclomatic_modified: m.cyclomatic.cyclomatic_modified() as usize,
         exits: m.nexits.nexits() as usize,
@@ -578,7 +626,7 @@ pub(crate) fn measure_edit(
         if node.start_position() != start || !same_range(space, node) {
             continue;
         }
-        let mut f = function(space, node, code, None);
+        let mut f = function(space, node, code, &nodes, None);
         if f.name == hint.function {
             (f.nesting, f.code_lines) = syntax::shape(node, code, &nodes, lang.name());
             return Some((&f).into());
@@ -606,7 +654,8 @@ fn flatten(
                 "line {line}: engine and syntax tree disagree on function range"
             ));
         }
-        let mut f = function(space, n, code, Some(nodes));
+        let scope = function_scope(n, code, nodes);
+        let mut f = function(space, n, code, nodes, Some(scope));
         nodes
             .owners
             .insert(n.id(), Some(ScopePart::Function(f.name.clone())));
@@ -660,10 +709,11 @@ pub(crate) fn scan(source: &Source, code: &str) -> Result<ScannedFile, String> {
         return Err("Missing engine metrics for recognized functions".into());
     }
     let ambiguous_owners = AmbiguousOwners::collect(&mut nodes, code);
-    for function in &mut file.functions {
+    for (function, &node) in file.functions.iter_mut().zip(&nodes.functions) {
         function.ambiguous_owner = function.lexical_scope().is_some_and(|scope| {
             (1..=scope.len()).any(|end| ambiguous_owners.contains(&scope[..end]))
         });
+        function.ambiguous_owner |= nodes.properties.has_duplicate_owner(node);
     }
     file.bca = Some(raw);
     let hints = hints::collect(&file, code, &nodes, source.policy);
@@ -672,6 +722,65 @@ pub(crate) fn scan(source: &Source, code: &str) -> Result<ScannedFile, String> {
 
 #[cfg(test)]
 mod tests {
+    fn array_targets(source: &str) -> Vec<Option<&str>> {
+        let parsed = super::compat::parse("a.js", source, super::LANG::Javascript).unwrap();
+        let mut nodes = super::classify(&parsed.ast, parsed.erased);
+        let owner = nodes.owner_nodes[0];
+        let value = owner.child_by_field_name("value");
+        let mut targets = Vec::new();
+        for function in nodes.functions {
+            let target = super::bindings::target_for_function(
+                &mut nodes.properties,
+                owner,
+                value,
+                function,
+                source,
+            );
+            targets.push(match target {
+                Some(node) => source.get(node.byte_range()),
+                None => None,
+            });
+        }
+        targets
+    }
+
+    #[test]
+    fn array_bindings_count_holes_and_unwrap_defaults() {
+        assert_eq!(
+            array_targets(
+                "const [, a, /* gap */ , b = 0] = [()=>0, ()=>1, , /* value */ ()=>3, ()=>4];"
+            ),
+            [None, Some("a"), Some("b"), None]
+        );
+    }
+
+    #[test]
+    fn nested_arrays_resolve_each_slot_in_its_own_pattern() {
+        assert_eq!(
+            array_targets(
+                "const [[a], [b, c], [d, e]] = [[()=>1, ()=>2], [()=>3], [()=>4, ()=>5]];"
+            ),
+            [Some("a"), None, Some("b"), Some("d"), Some("e")]
+        );
+    }
+
+    #[test]
+    fn array_bindings_keep_the_pattern_from_rest_or_spread_onward() {
+        assert_eq!(
+            array_targets("const [a, , ...tail] = [()=>0, ()=>1, ()=>2, ()=>3];"),
+            [
+                Some("a"),
+                None,
+                Some("[a, , ...tail]"),
+                Some("[a, , ...tail]")
+            ]
+        );
+        assert_eq!(
+            array_targets("const [a, b, c] = [()=>0, ...[()=>1], ()=>2];"),
+            [Some("a"), Some("[a, b, c]"), Some("[a, b, c]")]
+        );
+    }
+
     #[test]
     fn duplicate_pattern_keys_leave_other_methods_bound() {
         let source = r#"const { run: first, ["run"]: second, keep: local, ...rest } = {
@@ -698,5 +807,64 @@ mod tests {
         assert_eq!(report.functions.len(), 2);
         assert!(report.functions[0].ambiguous_owner);
         assert!(!report.functions[1].ambiguous_owner);
+    }
+
+    #[test]
+    fn duplicate_properties_do_not_depend_on_the_object_parent() {
+        for template in [
+            "module.exports = OBJECT;",
+            "export default defineConfig(OBJECT);",
+            "function make() { return OBJECT; }",
+            "const items = [OBJECT];",
+        ] {
+            let source = template.replace(
+                "OBJECT",
+                "{ slot: { run() {} }, slot: { run() {} }, other: { keep() {} }, other, safe() {} }",
+            );
+            let report = crate::measure_source("a.js", &source).unwrap();
+            let mut members = Vec::new();
+            for function in &report.functions {
+                if function.name != "make" {
+                    members.push((function.name.as_str(), function.ambiguous_owner));
+                }
+            }
+            assert_eq!(
+                members,
+                [
+                    ("run", true),
+                    ("run", true),
+                    ("keep", true),
+                    ("safe", false)
+                ],
+                "{source}"
+            );
+        }
+    }
+
+    #[test]
+    fn shorthand_and_methods_can_shadow_a_property() {
+        for sibling in [r"sl\u006ft", "slot() {}", "get slot() {}", "set slot(v) {}"] {
+            let source = format!("const api = {{ ['slot']: {{ run() {{}} }}, {sibling} }};");
+            let report = crate::measure_source("a.ts", &source).unwrap();
+            assert_eq!(report.functions[0].name, "run");
+            for function in report.functions {
+                assert!(function.ambiguous_owner, "{sibling}");
+            }
+        }
+    }
+
+    #[test]
+    fn only_colon_syntax_sets_the_prototype() {
+        let source = r#"const api = {
+            "__pr\u006fto__": { inherited() {} },
+            ['__proto__']: { own() {} },
+            __proto__() { function inner() {} }
+        };"#;
+        let report = crate::measure_source("a.js", source).unwrap();
+        assert_eq!(report.functions.len(), 4);
+        assert!(!report.functions[0].ambiguous_owner);
+        for function in &report.functions[1..] {
+            assert!(function.ambiguous_owner);
+        }
     }
 }
