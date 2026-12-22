@@ -10,6 +10,7 @@ use big_code_analysis::{Ast, LANG, Source, tree_sitter::Node};
 #[derive(Clone, Copy)]
 enum Change {
     TypeExport,
+    TsxAny,
     Variance { spaces: &'static str, name: usize },
     UsingName([u8; 5]),
     Signature,
@@ -21,6 +22,7 @@ impl Change {
     fn label(self) -> &'static str {
         match self {
             Self::TypeExport => "typescript_type_export",
+            Self::TsxAny => "tsx_angle_assertion",
             Self::Variance { .. } => "typescript_variance",
             Self::UsingName(_) => "typescript_using_name",
             Self::Signature => "typescript_call_signatures",
@@ -32,6 +34,7 @@ impl Change {
     fn replacement(&self) -> &str {
         match self {
             Self::TypeExport => "    ",
+            Self::TsxAny => "!    ",
             Self::Variance { spaces, .. } => spaces,
             Self::UsingName(name) => str::from_utf8(name).expect("ASCII identifier"),
             Self::Signature => ";",
@@ -54,6 +57,7 @@ impl Change {
         };
         match self {
             Self::TypeExport => valid_type_export(n),
+            Self::TsxAny => valid_tsx_assertion(n, pos),
             Self::Variance { name, .. } => variance::valid(n, pos, name),
             Self::UsingName(_) => using_name::valid(n, pos),
             Self::Signature => {
@@ -63,7 +67,7 @@ impl Change {
                     && n.next_named_sibling()
                         .is_some_and(|s| s.kind() == "call_signature")
             }
-            Self::MacroToken => n.kind() == "@" && in_macro(n),
+            Self::MacroToken => valid_macro_token(n),
             Self::MacroSpace(_) => {
                 n.kind() == "metavariable"
                     && n.start_byte() == pos
@@ -73,6 +77,34 @@ impl Change {
             }
         }
     }
+}
+
+fn valid_macro_token(n: Node) -> bool {
+    n.kind() == "@" && in_macro(n)
+}
+
+// TSX parses <any> as an opening tag. Retry only unmatched tags inside a parse error.
+// A unary operator keeps the operand and all original byte offsets in the retry.
+fn tsx_assertions(root: Node, code: &str, changes: &mut Vec<(usize, Change)>) {
+    for (pos, _) in code.match_indices("<any>") {
+        let Some(tag) = root.descendant_for_byte_range(pos, pos + 5) else {
+            continue;
+        };
+        if tag.kind() == "jsx_opening_element" && tag.parent().as_ref().is_some_and(Node::is_error)
+        {
+            changes.push((pos, Change::TsxAny));
+        }
+    }
+}
+
+fn valid_tsx_assertion(n: Node, pos: usize) -> bool {
+    // After the first unmatched tag, JSX recovery can read literal text as more tags.
+    if crate::syntax::comment(n) || n.kind() == "string_fragment" {
+        return true;
+    }
+    n.kind() == "unary_expression"
+        && n.start_byte() == pos
+        && n.child_by_field_name("operator").as_ref().map(Node::kind) == Some("!")
 }
 
 fn valid_type_export(n: Node) -> bool {
@@ -105,6 +137,14 @@ fn signatures(root: Node, code: &str, changes: &mut Vec<(usize, Change)>) {
             changes.push((pos - 1, Change::Signature));
         }
         start += line.len();
+    }
+}
+
+fn typescript_recovery(root: Node, code: &str, lang: LANG, changes: &mut Vec<(usize, Change)>) {
+    signatures(root, code, changes);
+    using_name::collect(root, code, changes);
+    if lang == LANG::Tsx {
+        tsx_assertions(root, code, changes);
     }
 }
 
@@ -150,8 +190,7 @@ fn edits(root: Node, code: &str, lang: LANG) -> Vec<(usize, Change)> {
         pending.extend(n.children(&mut n.walk()).filter(|c| c.has_error()));
     }
     if unresolved_typescript_error {
-        signatures(root, code, &mut changes);
-        using_name::collect(root, code, &mut changes);
+        typescript_recovery(root, code, lang, &mut changes);
     }
     changes
 }

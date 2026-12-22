@@ -1,4 +1,4 @@
-//! Purpose: Find empty error handlers during the file's syntax walk.
+//! Purpose: Find empty error handlers, stubs and casts to any during the file's syntax walk.
 //! Invariants: Only accepted files contribute diagnostics. Rules never affect scoring.
 //! Verify: cargo test --locked --test rules && cargo test --locked --lib rules
 
@@ -7,7 +7,35 @@ use big_code_analysis::tree_sitter::Node;
 use serde::{Deserialize, Deserializer, Serialize, de::IntoDeserializer};
 use std::collections::BTreeMap;
 
-const SWALLOWED_ERROR: &str = "swallowed_error";
+mod stub;
+
+struct Rule {
+    id: &'static str,
+    message: &'static str,
+    supports: fn(&str) -> bool,
+    matches: fn(Node, &str) -> bool,
+}
+
+const SWALLOWED_ERROR: Rule = Rule {
+    id: "swallowed_error",
+    message: "Handle the error, rethrow it, or add a comment explaining why it can be ignored.",
+    supports: javascript_family,
+    matches: empty_handler,
+};
+
+const STUB: Rule = Rule {
+    id: "stub",
+    message: "Implement the function or remove the unused placeholder.",
+    supports: javascript_family,
+    matches: stub::is_stub,
+};
+
+const UNSAFE_CAST: Rule = Rule {
+    id: "unsafe_cast",
+    message: "Check the value's type before using it instead of casting it to any.",
+    supports: typescript,
+    matches: cast_to_any,
+};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "lowercase")]
@@ -17,10 +45,21 @@ pub enum RuleLevel {
     Warn,
 }
 
+impl RuleLevel {
+    fn off(&self) -> bool {
+        *self == Self::Off
+    }
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Rules {
+    #[serde(skip_serializing_if = "RuleLevel::off")]
     pub swallowed_error: RuleLevel,
+    #[serde(skip_serializing_if = "RuleLevel::off")]
+    pub stub: RuleLevel,
+    #[serde(skip_serializing_if = "RuleLevel::off")]
+    pub unsafe_cast: RuleLevel,
 }
 
 // Serde also accepts positional arrays for structs and nested tables for enum variants.
@@ -44,11 +83,23 @@ pub struct UnavailableRule {
     pub language: String,
 }
 
-fn supports_swallowed_error(language: &str) -> bool {
-    matches!(language, "javascript" | "typescript" | "tsx" | "mozjs")
+fn javascript_family(language: &str) -> bool {
+    matches!(language, "javascript" | "mozjs") || typescript(language)
+}
+
+fn typescript(language: &str) -> bool {
+    matches!(language, "typescript" | "tsx")
 }
 
 impl Rules {
+    fn configured(&self) -> [(RuleLevel, &'static Rule); 3] {
+        [
+            (self.swallowed_error, &SWALLOWED_ERROR),
+            (self.stub, &STUB),
+            (self.unsafe_cast, &UNSAFE_CAST),
+        ]
+    }
+
     pub(crate) fn disabled(&self) -> bool {
         self == &Self::default()
     }
@@ -56,11 +107,13 @@ impl Rules {
     pub(crate) fn unavailable(&self, summary: &Summary) -> Vec<UnavailableRule> {
         let mut missing = Vec::new();
         for language in summary.languages.keys() {
-            if self.swallowed_error == RuleLevel::Warn && !supports_swallowed_error(language) {
-                missing.push(UnavailableRule {
-                    rule: SWALLOWED_ERROR,
-                    language: language.clone(),
-                });
+            for (level, rule) in self.configured() {
+                if level == RuleLevel::Warn && !(rule.supports)(language) {
+                    missing.push(UnavailableRule {
+                        rule: rule.id,
+                        language: language.clone(),
+                    });
+                }
             }
         }
         missing
@@ -68,38 +121,71 @@ impl Rules {
 }
 
 pub(crate) struct Checks<'tree> {
-    swallowed_error: bool,
-    handlers: Vec<Node<'tree>>,
+    active: Vec<&'static Rule>,
+    sites: Vec<(&'static Rule, Node<'tree>)>,
 }
 
 impl<'tree> Checks<'tree> {
     pub(crate) fn new(policy: Option<&Policy>, language: &str) -> Self {
+        let mut active = Vec::new();
+        if let Some(policy) = policy {
+            for (level, rule) in policy.rules.configured() {
+                if level == RuleLevel::Warn && (rule.supports)(language) {
+                    active.push(rule);
+                }
+            }
+        }
         Self {
-            swallowed_error: matches!(policy, Some(p) if p.rules.swallowed_error == RuleLevel::Warn)
-                && supports_swallowed_error(language),
-            handlers: Vec::new(),
+            active,
+            sites: Vec::new(),
         }
     }
 
     pub(crate) fn observe(&mut self, node: Node<'tree>, code: &str) {
-        if self.swallowed_error && empty_handler(node, code) {
-            self.handlers.push(node);
+        for rule in &self.active {
+            if (rule.matches)(node, code) {
+                self.sites.push((rule, node));
+            }
         }
     }
 
     pub(crate) fn finish(self, file: &str, index: &Index) -> Vec<Diagnostic> {
-        let mut diagnostics = Vec::with_capacity(self.handlers.len());
-        for site in self.handlers {
+        let mut diagnostics = Vec::with_capacity(self.sites.len());
+        for (rule, site) in self.sites {
             diagnostics.push(Diagnostic {
-                rule: SWALLOWED_ERROR,
+                rule: rule.id,
                 file: file.into(),
                 function: index.enclosing_function(site).map(str::to_owned),
                 line: site.start_position().row + 1,
-                message: "Handle the error, rethrow it, or add a comment explaining why it can be ignored.",
+                message: rule.message,
             });
         }
         diagnostics
     }
+}
+
+fn non_comment(node: &Node) -> bool {
+    !syntax::comment(*node)
+}
+
+fn cast_to_any(node: Node, code: &str) -> bool {
+    let target = match node.kind() {
+        "as_expression" => node
+            .named_children(&mut node.walk())
+            .filter(non_comment)
+            .nth(1),
+        "type_assertion" => first_expression(node).and_then(single_type),
+        "unary_expression" => return code[node.byte_range()].starts_with("<any>"),
+        _ => return false,
+    };
+    matches!(target, Some(ty) if ty.kind() == "predefined_type" && &code[ty.byte_range()] == "any")
+}
+
+fn single_type(arguments: Node) -> Option<Node> {
+    let mut cursor = arguments.walk();
+    let mut types = arguments.named_children(&mut cursor).filter(non_comment);
+    let first = types.next()?;
+    types.next().is_none().then_some(first)
 }
 
 fn empty_handler(node: Node, code: &str) -> bool {
@@ -121,19 +207,18 @@ fn empty_body(handler: Node) -> bool {
 }
 
 fn first_expression(node: Node) -> Option<Node> {
-    let mut child = node.named_child(0)?;
-    while syntax::comment(child) {
-        child = child.next_named_sibling()?;
-    }
-    Some(child)
+    node.named_children(&mut node.walk()).find(non_comment)
 }
 
 fn first_argument(call: Node) -> Option<Node> {
-    let mut first = first_expression(call.child_by_field_name("arguments")?)?;
-    while first.kind() == "parenthesized_expression" {
-        first = first_expression(first)?;
+    unparenthesized(first_expression(call.child_by_field_name("arguments")?)?)
+}
+
+fn unparenthesized(mut node: Node) -> Option<Node> {
+    while node.kind() == "parenthesized_expression" {
+        node = first_expression(node)?;
     }
-    Some(first)
+    Some(node)
 }
 
 fn catch_callback(property: Node) -> Option<Node> {
@@ -173,6 +258,8 @@ mod tests {
     fn diagnostics(path: &str, code: &str) -> Vec<Diagnostic> {
         let mut policy = Policy::default();
         policy.rules.swallowed_error = RuleLevel::Warn;
+        policy.rules.stub = RuleLevel::Warn;
+        policy.rules.unsafe_cast = RuleLevel::Warn;
         let source = Source {
             path,
             policy: Some(&policy),
@@ -204,5 +291,61 @@ mod tests {
         assert_eq!(hits.len(), 2);
         assert_eq!(hits[0].line, 1);
         assert_eq!(hits[1].line, 5);
+    }
+
+    #[test]
+    fn only_a_literal_error_message_can_mark_a_throw_as_a_stub() {
+        let code = "class A {
+            pay() { throw (Error(/* reason */ ('Not implemented'))); }
+            log() { throw new Error(`TODO: ${reason}`); }
+            save() { throw new Error('TODO' + reason); }
+            check() { throw new Error(reason, 'TODO'); }
+            fail() { throw new Error('Nothing to do'); }
+            read() { throw new Error('TODO'); retry(); }
+            write() { /* TODOS */ }
+        }";
+        let hits = diagnostics("a.ts", code);
+        assert_eq!(hits.len(), 1, "{hits:?}");
+        assert_eq!(hits[0].function.as_deref(), Some("pay"));
+    }
+
+    #[test]
+    fn casts_require_the_whole_target_and_keep_the_expression_line() {
+        let code = "function f(x: unknown) {
+            const a = x as any[], b = x as Array<any>, c = x as string | any;
+            const y = x as /* type */ any as any;
+            return (x
+                as unknown) as any;
+        }";
+        for path in ["a.ts", "a.tsx"] {
+            let hits = diagnostics(path, code);
+            assert_eq!(hits.len(), 3, "{hits:?}");
+            assert_eq!(hits[0].line, 3);
+            assert_eq!(hits[1].line, 3);
+            assert_eq!(hits[2].line, 4);
+        }
+        let hits = diagnostics(
+            "a.ts",
+            "const a = <any[]>x, b = <Array<any>>x, c = </*type*/ any>x;",
+        );
+        assert_eq!(hits.len(), 1);
+    }
+
+    #[test]
+    fn tsx_distinguishes_angle_assertions_from_jsx_tags() {
+        let code = "const element = <any>text</any>;
+            const f = (x: unknown) => <div>{<any>x}</div>;";
+        let hits = diagnostics("a.tsx", code);
+        assert_eq!(hits.len(), 1);
+        assert_eq!(hits[0].rule, "unsafe_cast");
+        assert_eq!(hits[0].function.as_deref(), Some("f"));
+        assert_eq!(hits[0].line, 2);
+
+        let hits = diagnostics(
+            "a.tsx",
+            "const value = <any>x; // <any>x\nconst text = '<any>x';",
+        );
+        assert_eq!(hits.len(), 1);
+        assert_eq!(hits[0].function, None);
     }
 }
