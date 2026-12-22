@@ -96,7 +96,7 @@ Report actionable evidence without changing default scores or verdicts.
 | CR-032 · E5 evaluate near clones and coupling | CR-030 | Compare exact, normalized and edited cross-file clones on five documented projects. Recount blind labels, boilerplate errors and fan-in and fan-out. Apply the E5 twofold gain and false-positive cutoffs. Keep results advisory. | study |
 | CR-033 · Assess monorepo policy overrides | CR-022 | Measure separate invocations on a mixed project. Require a reproducible mismatch before proposing overrides. Test conflicts between language and subtree settings and baseline compatibility or record why the single policy suffices. | study |
 | CR-034 · E4 validate v0.4 warnings | CR-031 | Repeat blind sampling separately per rule. Verify denominators and counterexamples. Disable noisy candidates and report the decision per rule without promoting a warning to blocking. | study |
-| CR-035 · Check v0.4 release readiness | CR-034, CR-032, CR-033, CR-067 | Run all default and opt-in cases. Compare 0.3 output with rules disabled. Verify supported-language docs, exclusion decisions and a local package without changing the default model. | `release` |
+| CR-035 · Check v0.4 release readiness | CR-034, CR-032, CR-033, CR-067, CR-068, CR-069, CR-070 | Run all default and opt-in cases. Compare 0.3 output with rules disabled. Verify supported-language docs, exclusion decisions and a local package without changing the default model. | `release` |
 
 ## v0.4 · Feedback
 
@@ -105,6 +105,9 @@ Report actionable evidence without changing default scores or verdicts.
 | CR-065 · Say what to change | CR-064 | For each flagged function, use the syntax tree with no model to identify the lines that contribute the most complexity. Show which block to extract, how much complexity would remain in the function and how many values enter and leave the block. Say when no extraction helps. Verify that text, JSON and comparison reports agree and that scores and verdicts stay unchanged. | `hints` |
 | CR-066 · Measure whether the feedback improves code | CR-065, CR-028 | Run [E8](validation.md#e8-measure-whether-the-feedback-improves-code) on the same tasks with the same model and budget in three arms: without CRAPy, with CRAPy alone and with CRAPy plus hints. Fix the decision rule before running. Require passing tests and have two models compare final code in pairs, blind to the arm. Publish the outcome even if the hints show no improvement. In that case, make no improvement claim for 1.0. | study |
 | CR-067 · Parse everyday TypeScript | CR-064 | Across 30 pinned projects, verify that the parser now rejects 18 of 9,624 files, down from 76. Require identical results for every file the parser already accepted. Broken code must still return `unverified`. | `parse_typescript` |
+| CR-068 · Parse more everyday TypeScript | CR-067 | Accept imported types with suffixes, null characters in text, [tagged templates with array types](../../tests/parse_templates.rs) and comparisons with a variable named `unique`. Fail if the parser rejects any file it previously accepted. Broken code must still return `unverified`. | `parse_typescript_2` |
+| CR-069 · Make extraction hints optional | CR-066 | Compute and show hints only with `hints = true`. Keep findings, verdicts and exit codes unchanged. On the [300-module bundles](../../tests/hints_bundle.rs), require scans with hints to take less than four times as long as scans without them. | `hints_optin` |
+| CR-070 · Scan directories in parallel | CR-067 | Divide files among available cores. Repeated scans must produce the same report byte for byte, with files and errors in path order. | `parallel_scan` |
 
 ## v1.0 · Stable
 
