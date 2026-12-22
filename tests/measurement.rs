@@ -145,6 +145,9 @@ fn cr063_a_docstring_is_not_code() {
         "\"\"\"One.\"\"\"",
         "\"\"\"One.\n\n    Two.\n    Three.\n    \"\"\"",
         "'one'",
+        "('one')",
+        "((r'one'))",
+        "(\n        # note\n        'one'\n    )",
         "r\"\"\"One \\d.\n    Two.\n    \"\"\"",
         "# note\n    \"\"\"One.\n    Two.\n    \"\"\"",
     ] {
@@ -170,6 +173,10 @@ fn cr063_docstrings_of_methods_and_inner_classes_are_not_code() {
 #[test]
 fn cr063_other_strings_are_code() {
     for (code, lines) in [
+        ("def f():\n    (('one',))\n    return 1\n", 2),
+        ("def f():\n    (('one').strip())\n    return 1\n", 2),
+        ("def f():\n    ((f'one'))\n    return 1\n", 2),
+        ("def f():\n    (b'one')\n    return 1\n", 2),
         (
             "def f(a):\n    a = 1\n    \"\"\"One.\n    Two.\n    \"\"\"\n    return a\n",
             5,

@@ -1,3 +1,7 @@
+//! Purpose: Resolve static JavaScript property keys for destructuring.
+//! Invariants: Unknown or oversized numeric keys leave the binding unresolved.
+//! Verify: cargo test --locked --test compare
+
 use big_code_analysis::tree_sitter::Node;
 
 use super::wrapped_expression;
@@ -107,8 +111,13 @@ fn hex_digits(chars: &mut impl Iterator<Item = char>, count: usize) -> Option<u3
 }
 
 const MAX_SAFE_INTEGER: u64 = (1 << 53) - 1;
+const MAX_NUMBER_BYTES: usize = 128;
 
 fn number_key(raw: &str) -> Option<String> {
+    // Each property can revisit this literal. Bound the work before stripping separators.
+    if raw.len() > MAX_NUMBER_BYTES {
+        return None;
+    }
     let raw = raw.replace('_', "");
     let (digits, bigint) = raw
         .strip_suffix('n')
@@ -134,7 +143,10 @@ fn number_key(raw: &str) -> Option<String> {
             .all(|byte| byte.is_ascii_digit())
             .then(|| digits.to_owned());
     }
+    decimal_key(digits)
+}
 
+fn decimal_key(digits: &str) -> Option<String> {
     let value: f64 = digits.parse().ok()?;
     if !(0.0..=MAX_SAFE_INTEGER as f64).contains(&value) {
         return None;
@@ -192,4 +204,20 @@ fn radix_bigint(raw: &str, radix: u32) -> Option<String> {
         .rev()
         .map(|digit| char::from_digit(digit, 10))
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{MAX_NUMBER_BYTES, number_key};
+
+    #[test]
+    fn numeric_key_limit_includes_prefix_separators_and_suffix() {
+        let digits = "0_".repeat((MAX_NUMBER_BYTES - 4) / 2);
+        assert_eq!(number_key(&format!("0x{digits}fn")).as_deref(), Some("15"));
+        assert_eq!(number_key(&format!("0x{digits}ffn")), None);
+        assert_eq!(
+            number_key(&format!("{}n", "1".repeat(MAX_NUMBER_BYTES))),
+            None
+        );
+    }
 }

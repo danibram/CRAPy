@@ -261,11 +261,23 @@ fn observe_condition(
     group
 }
 
+fn unparenthesized(mut expression: Node) -> Option<Node> {
+    fn is_expression(child: &Node) -> bool {
+        !child.is_extra()
+    }
+
+    while expression.kind() == "parenthesized_expression" {
+        let mut cursor = expression.walk();
+        expression = expression.named_children(&mut cursor).find(is_expression)?;
+    }
+    Some(expression)
+}
+
 fn is_docstring(n: Node, language: &str, code: &str) -> bool {
     if language != "python" || n.kind() != "expression_statement" || n.child_count() != 1 {
         return false;
     }
-    let Some(string) = n.child(0) else {
+    let Some(string) = n.child(0).and_then(unparenthesized) else {
         return false;
     };
     if string.kind() != "string" || !first_in_definition(n) {
