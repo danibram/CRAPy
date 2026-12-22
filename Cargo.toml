@@ -36,7 +36,6 @@ include = [
     "!/tests/guide.rs",
     "!/tests/hints_output.rs",
     "!/tests/no_rules.rs",
-    "/calibration/measure.rs",
 ]
 
 [features]
