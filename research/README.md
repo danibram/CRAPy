@@ -1,6 +1,6 @@
 # Evidence behind the review limits and scores
 
-[Back to CRAPy](../README.md) · [Run the verification checks](quality-audit.md#verification-record)
+[Back to CRAPy](../README.md) · [Run the verification checks](quality-audit.md#verification-record) · [Release readiness](readiness.md)
 
 ## Five-language audit
 
