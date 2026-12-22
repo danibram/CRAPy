@@ -868,6 +868,25 @@ fn cr080_inherited_allowlist_rejects_stray_metadata_but_skips_nested_repositorie
     assert!(snapshots.edits().is_empty());
 }
 
+#[cfg(unix)]
+#[test]
+fn cr086_anchored_metadata_rules_apply_relative_to_the_link() {
+    let repo = fixture();
+    let root = repo.path();
+    commit_file(root, "cost.ts", FIVE);
+    fs::create_dir_all(root.join("src/.git")).unwrap();
+    let rules = root.join("rules.txt");
+    fs::write(&rules, "/.git/\n").unwrap();
+    std::os::unix::fs::symlink("../rules.txt", root.join("src/.ignore")).unwrap();
+    read_snapshots(root, None, Path::new(".")).unwrap();
+
+    fs::write(&rules, "!/.git/\n").unwrap();
+    let error = read_snapshots(root, None, Path::new("."))
+        .err()
+        .expect("linked rule exposed src/.git without HEAD");
+    assert!(error.contains("Unsafe snapshot path"), "{error}");
+}
+
 fn stage_gitlink(root: &Path, path: &str) {
     let head = git(root, &["rev-parse", "HEAD"]);
     let entry = format!("160000,{head},{path}");

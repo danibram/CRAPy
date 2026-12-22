@@ -658,20 +658,33 @@ fn nested_repository(root: &Path, path: &Path) -> Result<bool> {
     Ok(true)
 }
 
+fn metadata_rule(root: &Path, dir: &Path, name: &str) -> Option<ignore::gitignore::Gitignore> {
+    let mut path = dir.join(name);
+    // The walk can prune this directory before copy_candidate_rules checks the link.
+    if fs::symlink_metadata(&path).ok()?.is_symlink() {
+        if fs::read_link(&path).ok()?.is_absolute() {
+            return None;
+        }
+        path = path.canonicalize().ok()?;
+        safe_path(path.strip_prefix(root).ok()?).ok()?;
+    }
+    if !path.is_file() {
+        return None;
+    }
+    let mut rules = ignore::gitignore::GitignoreBuilder::new(dir);
+    rules.add(path);
+    rules.build().ok()
+}
+
 fn check_metadata_rules(root: &Path, marker: &Path) -> Result<()> {
     for name in [".ignore", ".gitignore"] {
         for dir in marker.ancestors().skip(1) {
             if !dir.starts_with(root) {
                 break;
             }
-            let path = dir.join(name);
-            if !fs::symlink_metadata(&path)
-                .as_ref()
-                .is_ok_and(fs::Metadata::is_file)
-            {
+            let Some(rules) = metadata_rule(root, dir, name) else {
                 continue;
-            }
-            let (rules, _) = ignore::gitignore::Gitignore::new(path);
+            };
             match rules.matched(marker, true) {
                 ignore::Match::Whitelist(_) => {
                     return Err(format!("Unsafe snapshot path {marker:?}"));
