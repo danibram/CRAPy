@@ -47,11 +47,12 @@ fn main() {
 """
 CLOSED = [
     "ChangeReport", "Contribution", "Dimension", "Distribution", "Estimate", "Experimental", "FileReport",
-    "Finding", "Function", "FunctionComparison", "MetricChange", "Report", "Summary",
-    "git::Churn", "hints::Extract", "hints::Hint", "hints::Hotspot", "hints::Measures",
+    "Finding", "Function", "FunctionComparison", "MetricChange", "MissingMeasurement", "Report",
+    "RuleWorsening", "Summary", "git::Churn", "git::FileChurn", "hints::Extract", "hints::Hint", "hints::Hotspot", "hints::Measures",
 ]
 OPEN = ["ChangedHunk", "LengthWarning", "LineChange", "Policy"]
 ENUMS = {
+    "ChangeStatus": ["Matched", "Added", "Removed"],
     "HealthModel": ["V1", "V2", "V3", "V3Language"],
     "ComparisonError<'_>": [
         "Incompatible { .. }", "Scan { .. }", "Path { .. }", "Edit { .. }", "Hunk { .. }", "Ambiguous { .. }", "MissingMeasurement { .. }",
