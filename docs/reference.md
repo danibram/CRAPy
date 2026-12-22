@@ -108,13 +108,14 @@ See the [migration guide](migration.md#keep-the-earlier-crapy-limits) for change
 
 ### Optional syntax rules
 
-All three rules are off by default. Add this table to `crapy.toml` and run `crapy src --config crapy.toml --json`. Omit a rule or set it to `"off"` to disable it. CRAPy rejects unknown rule names and levels other than `"warn"` and `"off"`.
+All rules are off by default. Add this table to `crapy.toml` and run `crapy src --config crapy.toml --json`. Omit a rule or set it to `"off"` to disable it. CRAPy rejects unknown rule names and levels other than `"warn"` and `"off"`.
 
 ```toml
 [rules]
 swallowed_error = "warn"
 stub = "warn"
 unsafe_cast = "warn"
+redundant_wrapper = "warn"
 ```
 
 These rules run independently of the numeric `[warn]` limits, even on functions that already need review. They only warn and never change scores, verdicts or exit codes. We haven't measured their precision on real projects yet. [CR-034](plans/tickets.md#v04--ast) tracks that study.
@@ -124,10 +125,12 @@ These rules run independently of the numeric `[warn]` limits, even on functions 
 | `swallowed_error` | `try { write() } catch {}` | `try { write() } catch (e) { throw e }` | JavaScript, MozJS, TypeScript, TSX |
 | `stub` | `function pay() { throw new Error("Not implemented") }` | `function pay() { /* TODO: retry */ return charge() }` | JavaScript, MozJS, TypeScript, TSX |
 | `unsafe_cast` | `x as any` | `x as unknown` | TypeScript, TSX |
+| `redundant_wrapper` | `const total = x => sum(x); export const bill = total(items);` | `const valid = x => types.has(x); export const ok = valid(type);` | JavaScript, MozJS, TypeScript, TSX |
 
 - `swallowed_error` flags an empty `catch` block or an empty inline callback passed as the first argument to `.catch()`, such as `save().catch(() => {})`. A comment inside the block, a fallback return or any other statement prevents the warning. CRAPy does not check whether the receiver is a promise.
 - `stub` flags a function whose body contains only comments with a `TODO` or `FIXME` marker, or whose only statement throws an error with a literal placeholder message such as `"Not implemented"`. Empty bodies, abstract declarations and functions that return the string `"TODO"` pass.
 - `unsafe_cast` reports each assertion whose target is exactly `any`, including `<any>x`. It ignores `x as any[]`, type annotations, comments and strings.
+- `redundant_wrapper` flags a private function that only calls another function by name with the same arguments in order. The wrapper's name must appear just once outside its declaration, as a direct call. Property names don't count. CRAPy checks nested functions and unexported functions in files that use `import`, `export`, `require` or `module.exports`. It skips methods, async functions, generators, generic functions, type predicates, default or destructured parameters, casts and functions with comments inside.
 
 Look for `Rule` in text output. Each JSON diagnostic gives the `rule`, `file`, innermost `function` or `null` at file scope, original 1-based `line` and a suggested fix in `message`. Check `rules_unavailable` before interpreting an empty list. For example, CRAPy skips `unsafe_cast` in JavaScript.
 

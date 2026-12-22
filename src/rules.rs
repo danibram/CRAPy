@@ -1,4 +1,4 @@
-//! Purpose: Find empty error handlers, stubs and casts to any during the file's syntax walk.
+//! Purpose: Find empty error handlers, stubs, casts to any and redundant wrappers during the syntax walk.
 //! Invariants: Only accepted files contribute diagnostics. Rules never affect scoring.
 //! Verify: cargo test --locked --test rules && cargo test --locked --lib rules
 
@@ -8,33 +8,46 @@ use serde::{Deserialize, Deserializer, Serialize, de::IntoDeserializer};
 use std::collections::BTreeMap;
 
 mod stub;
+mod wrapper;
+
+enum Matcher {
+    Local(fn(Node, &str) -> bool),
+    RedundantWrapper,
+}
 
 struct Rule {
     id: &'static str,
     message: &'static str,
     supports: fn(&str) -> bool,
-    matches: fn(Node, &str) -> bool,
+    matcher: Matcher,
 }
 
 const SWALLOWED_ERROR: Rule = Rule {
     id: "swallowed_error",
     message: "Handle the error, rethrow it, or add a comment explaining why it can be ignored.",
     supports: javascript_family,
-    matches: empty_handler,
+    matcher: Matcher::Local(empty_handler),
 };
 
 const STUB: Rule = Rule {
     id: "stub",
     message: "Implement the function or remove the unused placeholder.",
     supports: javascript_family,
-    matches: stub::is_stub,
+    matcher: Matcher::Local(stub::is_stub),
 };
 
 const UNSAFE_CAST: Rule = Rule {
     id: "unsafe_cast",
     message: "Check the value's type before using it instead of casting it to any.",
     supports: typescript,
-    matches: cast_to_any,
+    matcher: Matcher::Local(cast_to_any),
+};
+
+const REDUNDANT_WRAPPER: Rule = Rule {
+    id: "redundant_wrapper",
+    message: "Call the forwarded function directly at the only call site and remove the wrapper.",
+    supports: javascript_family,
+    matcher: Matcher::RedundantWrapper,
 };
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, Serialize)]
@@ -60,6 +73,8 @@ pub struct Rules {
     pub stub: RuleLevel,
     #[serde(skip_serializing_if = "RuleLevel::off")]
     pub unsafe_cast: RuleLevel,
+    #[serde(skip_serializing_if = "RuleLevel::off")]
+    pub redundant_wrapper: RuleLevel,
 }
 
 // Serde also accepts positional arrays for structs and nested tables for enum variants.
@@ -114,11 +129,12 @@ fn typescript(language: &str) -> bool {
 }
 
 impl Rules {
-    fn configured(&self) -> [(RuleLevel, &'static Rule); 3] {
+    fn configured(&self) -> [(RuleLevel, &'static Rule); 4] {
         [
             (self.swallowed_error, &SWALLOWED_ERROR),
             (self.stub, &STUB),
             (self.unsafe_cast, &UNSAFE_CAST),
+            (self.redundant_wrapper, &REDUNDANT_WRAPPER),
         ]
     }
 
@@ -145,6 +161,7 @@ impl Rules {
 pub(crate) struct Checks<'tree> {
     active: Vec<&'static Rule>,
     sites: Vec<(&'static Rule, Node<'tree>)>,
+    wrappers: wrapper::References<'tree>,
 }
 
 impl<'tree> Checks<'tree> {
@@ -160,12 +177,17 @@ impl<'tree> Checks<'tree> {
         Self {
             active,
             sites: Vec::new(),
+            wrappers: wrapper::References::default(),
         }
     }
 
-    pub(crate) fn observe(&mut self, node: Node<'tree>, code: &str) {
+    pub(crate) fn observe(&mut self, node: Node<'tree>, code: &'tree str) {
         for rule in &self.active {
-            if (rule.matches)(node, code) {
+            let candidate = match rule.matcher {
+                Matcher::Local(matches) => matches(node, code),
+                Matcher::RedundantWrapper => self.wrappers.observe(node, code),
+            };
+            if candidate {
                 self.sites.push((rule, node));
             }
         }
@@ -175,6 +197,11 @@ impl<'tree> Checks<'tree> {
         let mut diagnostics = Vec::with_capacity(self.sites.len());
         for (rule, site) in self.sites {
             let (function, owner) = index.enclosing_function(site).unzip();
+            if matches!(rule.matcher, Matcher::RedundantWrapper)
+                && !self.wrappers.confirmed(site, function, index)
+            {
+                continue;
+            }
             diagnostics.push(Diagnostic {
                 rule: rule.id,
                 file: file.into(),
@@ -284,11 +311,42 @@ mod tests {
         policy.rules.swallowed_error = RuleLevel::Warn;
         policy.rules.stub = RuleLevel::Warn;
         policy.rules.unsafe_cast = RuleLevel::Warn;
+        policy.rules.redundant_wrapper = RuleLevel::Warn;
         let source = Source {
             path,
             policy: Some(&policy),
         };
         scan(&source, code).unwrap().diagnostics
+    }
+
+    #[test]
+    fn wrappers_keep_their_own_line_when_the_call_comes_first() {
+        let code = "module.exports = total(1);\nfunction total(x) { return sum(x); }";
+        for path in ["a.js", "a.jsm", "a.ts", "a.tsx"] {
+            let hits = diagnostics(path, code);
+            assert_eq!(hits.len(), 1, "{path}");
+            assert_eq!(hits[0].rule, "redundant_wrapper");
+            assert_eq!(hits[0].function.as_deref(), Some("total"));
+            assert_eq!(hits[0].line, 2);
+        }
+    }
+
+    #[test]
+    fn ambiguous_bindings_and_changes_to_the_call_prevent_wrapper_warnings() {
+        for code in [
+            "const total = x => sum(x); export const api = { total }; total(1);",
+            "function f() { const total = x => sum(x); } function g() { total(1); }",
+            "export function f() { const total = x => sum?.(x); return total(1); }",
+            "const total = (...x: number[]) => sum(x); export const a = total(1);",
+            "const total = (x: number = 1) => sum(x); export const a = total(1);",
+            "const total: (x: unknown) => x is number = x => test(x); export const a = total(1);",
+            "const total: <T>(x: T) => T = x => sum(x); export const a = total(1);",
+            "const total = (x: number) => sum(/* amount */ x); export const a = total(1);",
+            "const total = (x: number) => sum<number>(x); export const a = total(1);",
+            "const total = x => sum(x); log('module.exports', obj.require(), total(1));",
+        ] {
+            assert!(diagnostics("a.ts", code).is_empty(), "{code}");
+        }
     }
 
     #[test]

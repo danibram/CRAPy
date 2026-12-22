@@ -1013,6 +1013,39 @@ fn rust_repetition_spacing_keeps_the_original_file_and_function_lines() {
 }
 
 #[test]
+fn redundant_wrapper_only_adds_a_diagnostic() {
+    let dir = tempdir().unwrap();
+    let root = dir.path();
+    let args = ["a.js", "--config", "policy.toml"];
+    let policy = root.join("policy.toml");
+    fs::write(
+        root.join("a.js"),
+        "const sum = require('./sum');\nconst total = (a, b) => sum(a, b);\nshow(total(1, 2));",
+    )
+    .unwrap();
+    for (limits, exit) in [("", 0), ("parameters = 1", 1)] {
+        fs::write(&policy, limits).unwrap();
+        let plain = run(root, &args, exit);
+        fs::write(
+            &policy,
+            format!("{limits}\n[rules]\nredundant_wrapper = 'warn'"),
+        )
+        .unwrap();
+        let mut warned = run(root, &args, exit);
+        let hits = warned
+            .as_object_mut()
+            .unwrap()
+            .remove("diagnostics")
+            .unwrap();
+        assert_eq!(hits.as_array().unwrap().len(), 1);
+        assert_eq!(hits[0]["rule"], "redundant_wrapper");
+        assert_eq!(hits[0]["line"], 2);
+        warned["policy"].as_object_mut().unwrap().remove("rules");
+        assert_eq!(warned, plain);
+    }
+}
+
+#[test]
 fn advisory_limits_leave_verdict_findings_and_scores_unchanged() {
     let dir = tempdir().unwrap();
     let root = dir.path();

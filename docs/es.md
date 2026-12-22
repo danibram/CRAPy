@@ -140,6 +140,7 @@ Todas empiezan desactivadas. Añade `[rules]` a `crapy.toml`, copia debajo los a
 | `swallowed_error = "warn"` | `try { guardar() } catch {}` | `try { guardar() } catch (e) { throw e }` | JavaScript, MozJS, TypeScript, TSX |
 | `stub = "warn"` | `function pagar() { /* TODO */ }` | `function pagar() { /* TODO */ return cobrar() }` | JavaScript, MozJS, TypeScript, TSX |
 | `unsafe_cast = "warn"` | `x as any` | `x as unknown` | TypeScript, TSX |
+| `redundant_wrapper = "warn"` | `const total = x => sumar(x); export const importe = total(precios);` | `export const total = x => sumar(x); export const importe = total(precios);` | JavaScript, MozJS, TypeScript, TSX |
 
 Estas [reglas](reference.md#optional-syntax-rules) solo avisan. No cambian la puntuación, el veredicto ni el código de salida. Consulta los avisos en `diagnostics` y los lenguajes que cada regla omite en `rules_unavailable`. Aún no hemos medido su precisión en proyectos reales. El estudio [CR-034](plans/tickets.md#v04--ast) sigue pendiente.
 

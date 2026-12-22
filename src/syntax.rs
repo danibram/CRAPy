@@ -372,7 +372,7 @@ fn metadata(n: Node, code: &str, file: &mut FileReport) {
 
 pub fn inspect<'tree>(
     root: Node<'tree>,
-    code: &str,
+    code: &'tree str,
     file: &mut FileReport,
     checks: &mut crate::rules::Checks<'tree>,
 ) -> Result<(), String> {
