@@ -42,7 +42,7 @@ class Route(unittest.TestCase):
         self.found = tickets()
 
     def test_every_ticket_is_there_once_and_every_requirement_exists(self):
-        self.assertEqual(sorted(self.found), [f"CR-{n:03d}" for n in range(1, 67)])
+        self.assertEqual(sorted(self.found), [f"CR-{n:03d}" for n in range(1, 68)])
         for name, (_, after, _) in self.found.items():
             self.assertLessEqual(after, set(self.found), name)
             self.assertNotIn(name, needs(name, self.found), f"{name} needs itself")
@@ -57,6 +57,7 @@ class Route(unittest.TestCase):
         needed = needs("CR-055", self.found)
         for name in ("CR-064", "CR-065", "CR-066", "CR-027", "CR-028", "CR-034", "CR-053", "CR-062"):
             self.assertIn(name, needed)
+        self.assertIn("CR-067", needed)
         self.assertLessEqual({"CR-064"}, self.found["CR-065"][1])
         self.assertLessEqual({"CR-065", "CR-028"}, self.found["CR-066"][1])
 
