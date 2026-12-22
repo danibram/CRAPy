@@ -85,10 +85,14 @@ Allow half a day to one day after PR-2. Use three repositories with existing deb
 
 ## E8. Measure whether the feedback improves code
 
-Run CR-066 after CR-065 and [E2](#e2-distinguish-extraction-from-fragmentation). Compare the hints with both ordinary CRAPy output and a run without CRAPy.
+Run CR-066 after CR-065 and [E2](#e2-distinguish-extraction-from-fragmentation). E8 leaves the agent recipe tests in [`tests/agents.rs`](../../tests/agents.rs) unchanged.
 
-- [ ] Before the first run, record the tasks, tests, judging rubric and decision rule. Specify the minimum gain over each comparison arm and how to count test failures, ties and disagreements between judges.
-- [ ] Run each task three times: without CRAPy, with CRAPy but no hints, and with CRAPy and hints. Reset the starting tree and agent session each time. Use the same prompt, agent model version and budget across arms. Rotate the order of the arms.
+The [E8 runner](../../benchmark/README.md#e8-feedback-study) rotates four arms. In `none` and `sentence`, `./check` runs only the public tests. Only `sentence` appends "Leave the code you touch easy to maintain." to the common prompt. The `crapy` arm adds CRAPy findings to the test output. The `hints` arm also shows extraction hints.
+
+The primary comparisons are `hints` against `none` and `hints` against `crapy`. Always publish `hints` against `sentence` and `crapy` against `none` alongside them.
+
+- [ ] Before the first run, record the tasks, tests, judging rubric and decision rule. Specify the minimum gain for each primary comparison and how to count test failures, ties and disagreements between judges.
+- [ ] Run each task in all four arms for each repetition. Reset the starting tree and agent session each time. Keep the tests, agent, model version and budget the same across arms. Only the check output or the extra sentence may differ.
 - [ ] Run the same tests on each final tree. Record every failure. Only code that passes all tests can win.
 - [ ] For each task, give two models all pairs of passing solutions in random order. Show the task and final code. Hide the arm, tool output and session history. Have each model independently choose the easier code to maintain or record a tie. Use E2 examples to distinguish useful extraction from fragmentation.
-- [ ] Report test results and both judges' blind votes for each pair. Apply the recorded rule and publish the findings even if the hints lose or the result is inconclusive. Claim an improvement for 1.0 only if the hints meet the rule against both alternatives.
+- [ ] Report test results and both judges' blind votes for each pair. Apply the recorded rule and publish the findings even if the hints lose or the result is inconclusive. Claim an improvement for 1.0 only if the hints meet the rule in both primary comparisons.

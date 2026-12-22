@@ -83,6 +83,21 @@ python3 benchmark/feedback.py --tasks /path/to/tasks --out /path/to/run \
   --crapy target/debug/crapy --model claude-sonnet-5-6 --repeats 2
 ```
 
-Each task runs twice by default in each arm. `./check` runs the original tests alone in `none`, adds findings under the default limits in `crapy` and includes extraction advice in `hints`. Each trial gets a fresh checkout, $1 and 900 seconds.
+The runner rotates four arms and runs each task twice per arm by default. Each trial gets a fresh checkout and Claude session with `SHELL=/bin/bash`, $1 and 900 seconds. The common prompt ends with "Run `./check` before you start and again before you finish, and fix what it reports."
 
-Rerun the same command to resume. The runner appends one line per trial to `records.jsonl` and saves the code under `final/<task>-<repeat>-<arm>/`.
+| Arm | Prompt | What `./check` runs |
+| --- | --- | --- |
+| `none` | Common prompt | Original public tests only |
+| `sentence` | Common prompt plus "Leave the code you touch easy to maintain." | Original public tests only |
+| `crapy` | Common prompt | Public tests and CRAPy with default limits, without extraction hints |
+| `hints` | Common prompt | Public tests and the same CRAPy checks with extraction hints |
+
+Rerun the same command to resume. Under `--out`, the runner appends one line per trial to `records.jsonl`. Each record includes `prompt_sha256`, the hash of the prompt Claude received. The runner saves the final code in `final/<task>-<repeat>-<arm>/` and the raw Claude transcript in `streams/<task>-<repeat>-<arm>.jsonl`.
+
+After all trials finish, sign in to Claude Code and Codex and use the same directories to run the blind comparison.
+
+```sh
+python3 benchmark/feedback_judge.py --tasks /path/to/tasks --out /path/to/run
+```
+
+Opus and Astra see each pair of distinct passing solutions in both orders. A change of winner counts as a tie for that judge. Only a solution that passes both test suites can win. Rerun the command to resume from `votes.jsonl`. The judge writes pass counts and per-task scores to `summary.json` once all votes are in.
