@@ -1,4 +1,4 @@
-# Purpose: Check that comparison errors are short sentences, also when thousands of functions look alike.
+# Purpose: Check that doubts about a match are short sentences, also when thousands of functions look alike.
 # Invariants: Standard library, Git and the built CLI only. Every repository is temporary.
 # Verify: cargo build --locked --bins && python3 -I tests/acceptance/cr075_ambiguity.py -v
 """Compare callbacks without names and read the errors."""
@@ -55,17 +55,28 @@ class Ambiguity(Repository):
         self.commit()
         self.write(name, after)
 
-    def test_an_error_names_the_places_and_nothing_internal(self):
-        self.change("a.js", "call((x) => 1);\ncall((x) => 2);\n", "call((x) => 3);\ncall((x) => 4);\n")
-        code, change = self.report(".", "--diff", "--ratchet")
-        self.assertEqual((code, len(change["errors"])), (2, 4))
-        self.assertEqual(change["errors"], change["comparison"]["errors"])
-        base = next(error for error in change["errors"] if error.startswith("a.js:1") and "base" in error)
+    def check(self, sentences):
+        self.assertEqual(len(sentences), 4)
+        base = next(line for line in sentences if line.startswith("a.js:1") and "in the base has" in line)
         for part in ("2", "candidate", "a.js:2"):
             self.assertIn(part, base)
-        for error in change["errors"]:
-            self.assertLess(len(error), 300)
-            self.assertNotRegex(error, r"[{}]|None|Some\(|\\\"")
+        for line in sentences:
+            self.assertLess(len(line), 300)
+            self.assertNotRegex(line, r"[{}]|None|Some\(|\\\"")
+
+    def test_a_doubt_names_the_places_and_nothing_internal(self):
+        self.change("a.js", "call((x) => 1);\ncall((x) => 2);\n", "call((x) => 3);\ncall((x) => 4);\n")
+        code, change = self.report(".", "--diff", "--ratchet")
+        self.assertEqual((code, change["errors"]), (0, []))
+        self.check(change["comparison"]["unmatched"])
+
+    def test_a_doubt_that_blocks_is_an_error_with_the_same_words(self):
+        body = "if (x) { return %d; } else { return %d; }"
+        self.change("a.js", *("".join(f"call((x) => {{ {body % (n, n)} }});\n" for n in side) for side in ((1, 2), (3, 4))))
+        code, change = self.report(".", "--diff", "--ratchet")
+        self.assertEqual((code, len(change["errors"])), (2, 2))
+        self.assertEqual(change["errors"], change["comparison"]["errors"])
+        self.check(change["comparison"]["unmatched"] + change["errors"])
         text = self.crapy(".", "--diff", "--ratchet").stdout
         for error in change["errors"]:
             self.assertIn("Unverified  " + error, text)
@@ -91,11 +102,12 @@ class Ambiguity(Repository):
         timer.cancel()
         process.returncode = os.waitstatus_to_exitcode(status)
         megabytes = usage.ru_maxrss / (1 << 20 if sys.platform == "darwin" else 1 << 10)
-        self.assertEqual(process.returncode, 2)
+        self.assertEqual(process.returncode, 0)
         report = json.loads(output)
-        self.assertEqual(len(report["errors"]), 2 * count)
-        self.assertTrue(all(str(count) in error for error in report["errors"]))
-        self.assertLess(sum(map(len, report["errors"])) / len(report["errors"]), 600)
+        unmatched = report["comparison"]["unmatched"]
+        self.assertEqual((report["errors"], len(unmatched)), ([], 2 * count))
+        self.assertTrue(all(str(count) in line for line in unmatched))
+        self.assertLess(sum(map(len, unmatched)) / len(unmatched), 600)
         self.assertLess(megabytes, 400)
 
     def test_an_error_keeps_its_exit_code_when_both_pipes_close(self):
