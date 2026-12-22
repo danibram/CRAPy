@@ -21,6 +21,8 @@ pub(super) enum Action<'tree> {
     BindPython {
         end: usize,
     },
+    RequireNonlocal,
+    WriteNonlocal,
     Use {
         target: Node<'tree>,
         parent: Node<'tree>,
@@ -152,28 +154,37 @@ impl<'code, 'tree> Walk<'code, 'tree> {
         match parent.kind() {
             "nonlocal_statement" => {
                 self.nonlocal.insert(key);
+                self.events.push(Event {
+                    at: pos,
+                    name,
+                    action: Action::RequireNonlocal,
+                });
                 return true;
             }
             "global_statement" => {
                 self.declare(name, pos, function.body, function.node.end_byte());
                 return true;
             }
-            _ if self.nonlocal.contains(&key) => return false,
             _ => {}
         }
-        if let Some(end) = python_binding_end(target, parent, function.node, function.depth > 0) {
-            if function.depth > 0 {
-                self.declare(name, pos, function.body, end);
-            } else {
-                self.events.push(Event {
-                    at: pos,
-                    name,
-                    action: Action::BindPython { end },
-                });
-            }
+        let nested = function.depth > 0;
+        let Some(end) = python_binding_end(target, parent, function.node, nested) else {
+            return false;
+        };
+        let action = if self.nonlocal.contains(&key) {
+            Action::WriteNonlocal
+        } else if nested {
+            self.declare(name, pos, function.body, end);
             return true;
-        }
-        false
+        } else {
+            Action::BindPython { end }
+        };
+        self.events.push(Event {
+            at: pos,
+            name,
+            action,
+        });
+        true
     }
 
     fn observe(&mut self, function: Function<'tree>, node: Node<'tree>) {

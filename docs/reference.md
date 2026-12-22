@@ -207,7 +207,7 @@ Line numbers start at 1. Ranges include both endpoints. Each measurement object 
 | `hotspots[].cognitive` | Drop in the caller's cognitive complexity when CRAPy replaces this block with a placeholder. |
 | `extract` | One proposed extraction, or `null` when the text says "No suitable block to extract." Hotspots can still point to code worth reviewing. |
 | `extract.line`, `extract.end` | Lines to move into a helper. |
-| `extract.inputs` | Names from the surrounding scope that the block reads or writes. |
+| `extract.inputs` | Names from the surrounding scope that the block reads, writes or declares `nonlocal` in Python. |
 | `extract.outputs` | Names the block defines or writes that the caller may read later, including on another loop iteration. |
 | `extract.returns` | If `true`, the block can return early. Preserve that exit in the caller. |
 | `extract.remaining` | Measurements of the caller with a placeholder in place of the block. |
@@ -215,6 +215,8 @@ Line numbers start at 1. Ranges include both endpoints. Each measurement object 
 | `extract.enough` | If `true`, both measured bodies meet the cognitive, nesting and length limits. If `false`, the caller still exceeds at least one of them. Other rules can still trigger `review`. |
 
 CRAPy counts the names a closure reads or changes in the surrounding function. Parameters and local variables hide outer names in the closure body. CRAPy resolves parameter defaults in the enclosing scope. In JavaScript, an arrow function inherits `this` and an ordinary function has its own `this`.
+
+In Python, a closure that declares `nonlocal total` needs an enclosing binding for `total`. A `for total in items:` statement in that closure writes to the enclosing binding. A comprehension such as `[total for total in items]` keeps its own loop variable.
 
 If a closure outside the proposed block reads a name the block changes, CRAPy lists that name as an output. The closure can run after the block even if you defined it earlier.
 

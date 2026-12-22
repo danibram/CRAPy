@@ -117,6 +117,42 @@ fn python_loop_targets_and_nonlocal_expressions_have_distinct_owners() {
     assert_eq!(block.outputs, ["total".to_owned()].into());
 }
 
+fn python_nonlocal_loop(body: &str) -> Extract {
+    let code = format!(
+        "def f(total, items):
+    if ready():
+        if valid():
+            if open():
+                def update():
+                    nonlocal total
+                    {body}
+                update()
+    return total
+"
+    );
+    nested_extract("f.py", &code)
+}
+
+#[test]
+fn python_for_rebinds_a_nonlocal_target() {
+    let block = python_nonlocal_loop("for total in items: log(total)");
+    assert_eq!(
+        block.inputs,
+        ["items".to_owned(), "total".to_owned()].into()
+    );
+    assert_eq!(block.outputs, ["total".to_owned()].into());
+}
+
+#[test]
+fn python_comprehension_shadows_the_required_nonlocal_binding() {
+    let block = python_nonlocal_loop("log([total for total in items])");
+    assert_eq!(
+        block.inputs,
+        ["items".to_owned(), "total".to_owned()].into()
+    );
+    assert!(block.outputs.is_empty());
+}
+
 #[test]
 fn a_comprehension_reads_the_iterable_before_binding_its_target() {
     let policy = crate::Policy {

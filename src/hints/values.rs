@@ -17,6 +17,7 @@ pub(super) struct Binding<'a> {
     declaration: Option<usize>,
     end: usize,
     first_capture: Option<usize>,
+    nonlocal_declarations: Vec<usize>,
     reads: Vec<usize>,
     writes: Vec<usize>,
 }
@@ -64,7 +65,10 @@ impl Binding<'_> {
             Some(pos) => pos < block.start_byte(),
             None => matches!(self.name, "this" | "self"),
         };
-        visible && (written || intersects(&self.reads, block.byte_range()))
+        visible
+            && (written
+                || intersects(&self.reads, block.byte_range())
+                || intersects(&self.nonlocal_declarations, block.byte_range()))
     }
 
     fn output(&self, block: Node, written: bool) -> bool {
@@ -321,6 +325,7 @@ impl<'a> Locals<'a> {
             declaration,
             end,
             first_capture: None,
+            nonlocal_declarations: Vec::new(),
             reads: Vec::new(),
             writes: Vec::new(),
         });
@@ -339,6 +344,14 @@ impl<'a> Locals<'a> {
         }
     }
 
+    fn binding(&mut self, name: &'a str, at: usize, root: Node) -> &mut Binding<'a> {
+        let i = match self.resolve(name, at) {
+            Some(i) => i,
+            None => self.define(name, None, root.end_byte()),
+        };
+        &mut self.bindings[i]
+    }
+
     fn observe(&mut self, event: Event<'a, '_>, root: Node) {
         let Event { at, name, action } = event;
         match action {
@@ -346,17 +359,17 @@ impl<'a> Locals<'a> {
                 self.define(name, Some(pos), end);
             }
             Action::BindPython { end } => self.bind_python(name, at, end),
+            Action::RequireNonlocal => {
+                self.binding(name, at, root).nonlocal_declarations.push(at);
+            }
+            Action::WriteNonlocal => self.binding(name, at, root).writes.push(at),
             Action::Use {
                 target,
                 parent,
                 captured,
-            } => {
-                let i = match self.resolve(name, at) {
-                    Some(i) => i,
-                    None => self.define(name, None, root.end_byte()),
-                };
-                self.bindings[i].record(target, parent, at, captured);
-            }
+            } => self
+                .binding(name, at, root)
+                .record(target, parent, at, captured),
         }
     }
 }
