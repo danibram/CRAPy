@@ -30,6 +30,8 @@ In Rust `Policy` literals, `cyclomatic`, `parameters` and `max_boolean_operators
 
 Include a wildcard arm `_` in each `match` on `HealthModel` or `ComparisonError` to handle variants that minor releases may add.
 
+When destructuring a result such as `FunctionLocation`, include `..` to ignore future fields. For example, use `let FunctionLocation { path, function, .. } = change.location;`.
+
 ## Moving from crap4ts to CRAPy
 
 [CRAPy](../README.md) supersedes [crap4ts 0.6](https://github.com/danibram/crap4ts/tree/41e37bb). The main change is what can fail a build. A `crap4ts --baseline … --fail-regression` job compares revisions. CRAPy evaluates the selected source as it exists now. An unchanged legacy function can trigger review on the first run.

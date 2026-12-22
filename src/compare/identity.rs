@@ -1,8 +1,21 @@
+//! Purpose: Match functions across scans using paths, names and fingerprints.
+//! Invariants: Ambiguous matches retain their candidates in source order.
+//! Verify: cargo test --locked --test compare
+
 use super::{ComparisonSide, TouchedFunctions};
 use crate::{FileReport, Function, ScopePart};
 use std::collections::{HashMap, HashSet};
 
+/// A function and its path in the scan that supplied it.
+/// Include `..` when destructuring a location so new fields can be added.
+///
+/// ```compile_fail,E0638
+/// # fn read(location: crapy::FunctionLocation<'_>) {
+/// let crapy::FunctionLocation { path, function } = location;
+/// # }
+/// ```
 #[derive(Debug, Clone, Copy)]
+#[non_exhaustive]
 pub struct FunctionLocation<'a> {
     pub path: &'a str,
     pub function: &'a Function,
