@@ -728,7 +728,7 @@ fn cr033_compare_changes_scopes_the_report_to_the_requested_folder() {
 }
 
 #[test]
-fn cr013_a_missing_ref_or_folder_without_a_base_is_unverified_not_an_error() {
+fn cr013_a_missing_ref_or_a_folder_without_functions_is_unverified_not_an_error() {
     let dir = repo();
     fs::create_dir(dir.path().join("sub")).unwrap();
     fs::create_dir(dir.path().join("new")).unwrap();

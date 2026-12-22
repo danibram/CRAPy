@@ -51,6 +51,8 @@ crapy api --config api/crapy.toml --diff --ratchet
 crapy web --config web/crapy.toml --diff --ratchet
 ```
 
+If you move an unchanged file with existing debt from `api` to `web`, the `web` check counts that debt as new and exits `1`. From the repository root, `crapy . --diff --ratchet` checks both folders under one policy and recognizes the move, so the same debt doesn't count as new.
+
 If the base revision has no functions in a new folder, the comparison returns `unverified`. Scan it without `--diff` or `--ratchet` until the base includes those functions.
 
 ## Configure a decision
