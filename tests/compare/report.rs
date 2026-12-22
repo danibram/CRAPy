@@ -2,6 +2,9 @@
 //! Invariants: Both snapshots use the same policy unless the test checks incompatibility.
 //! Verify: cargo test --locked --test compare
 
+#[path = "ambiguity.rs"]
+mod ambiguity;
+
 use super::cr002_hunk as hunk;
 use crapy::{
     Bound, ChangeReport, ChangeStatus, ComparisonError, ComparisonSide, Measurement, PathEdit,
@@ -669,6 +672,7 @@ fn cr004_exposed_callback_requires_identity_evidence() {
             side: ComparisonSide::Candidate,
             function,
             candidates,
+            total: 1,
         }] if function.function.line == 2 && candidates.len() == 1
     ));
     assert!(report.changes.is_empty());
@@ -741,6 +745,7 @@ fn cr004_same_line_callback_membership() {
             side: ComparisonSide::Candidate,
             function,
             candidates,
+            total: 1,
         }] if function.function.line == 2 && candidates.len() == 1
     ));
     assert!(report.changes.is_empty());
@@ -1408,14 +1413,14 @@ fn cr004_b26_move_requires_intact_declaration_to_resolve_competition() {
             };
             for (line, origin) in [(1, name), (2, "cost")] {
                 assert!(report.errors.iter().any(|error| matches!(error,
-                    ComparisonError::Ambiguous { side, function, candidates }
+                    ComparisonError::Ambiguous { side, function, candidates, .. }
                         if *side == a_side && function.path == "a.ts"
                             && function.function.line == line && function.function.name == origin
                             && matches!(candidates.as_slice(), [peer] if peer.path == "b.ts")
                 )));
             }
             assert!(report.errors.iter().any(|error| matches!(error,
-                ComparisonError::Ambiguous { side, function, candidates }
+                ComparisonError::Ambiguous { side, function, candidates, .. }
                     if *side == b_side && function.path == "b.ts"
                         && candidates.iter().map(|peer| (peer.path, peer.function.line))
                             .eq([("a.ts", 1), ("a.ts", 2)])
@@ -1513,7 +1518,7 @@ fn cr004_b26_intact_inner_move_requires_same_external_owner() {
                     (b_side, "b.ts", 1, &[("a.ts", 1), ("a.ts", 2)][..]),
                 ] {
                     assert!(report.errors.iter().any(|error| matches!(error,
-                        ComparisonError::Ambiguous { side: actual, function, candidates }
+                        ComparisonError::Ambiguous { side: actual, function, candidates, .. }
                             if *actual == side && function.path == path
                                 && function.function.line == line && function.function.name == "inner"
                                 && candidates.iter().all(|peer| peer.function.name == "inner")
@@ -1625,7 +1630,7 @@ fn check_multiline_owner_edits(wrapper: &str) {
             for line in [2 + offset, 4 + offset] {
                 assert!(
                     report.errors.iter().any(|error| matches!(error,
-                        ComparisonError::Ambiguous { side: actual, function, candidates }
+                        ComparisonError::Ambiguous { side: actual, function, candidates, .. }
                             if *actual == side && function.path == "cost.ts"
                                 && function.function.line == line
                                 && candidates.iter().map(|peer| (peer.path, peer.function.line))
@@ -1766,7 +1771,7 @@ fn cr004_b27_unresolved_binding_target_edits_preserve_ambiguity() {
                 for line in [3, 6] {
                     assert!(
                         report.errors.iter().any(|error| matches!(error,
-                            ComparisonError::Ambiguous { side: actual, function, candidates }
+                            ComparisonError::Ambiguous { side: actual, function, candidates, .. }
                                 if *actual == side && function.path == path
                                     && function.function.name == function_name
                                     && function.function.line == line
@@ -2250,4 +2255,82 @@ fn cr004_b27_static_property_key_spellings() {
             );
         }
     }
+}
+
+#[test]
+fn cr075_untouched_overloads_follow_a_rename_and_multiple_hunks() {
+    let policy = Policy {
+        max_crap: Some(1),
+        ..Policy::default()
+    };
+    let overloads =
+        "function cost(x: number) { return x; }\nfunction cost(x: string) { return x; }\n";
+    let base = scan(
+        &[("cost.ts", &format!("// old\n{overloads}"))],
+        policy.clone(),
+        Some("SF:cost.ts\nDA:2,0\nDA:3,1\nend_of_record\n"),
+    );
+    let moved = overloads.replace("}\nfunction", "}\n// added\n// more\nfunction");
+    let candidate = scan(
+        &[("moved.ts", &moved)],
+        policy,
+        Some("SF:moved.ts\nDA:1,0\nDA:4,0\nend_of_record\n"),
+    );
+    let edits = [PathEdit {
+        old_path: Some("cost.ts"),
+        new_path: Some("moved.ts"),
+        hunks: &[hunk((1, 1), (1, 0)), hunk((3, 0), (2, 2))],
+    }];
+    let report = compare(&base, &candidate, &edits);
+    assert!(report.errors.is_empty(), "{:?}", report.errors);
+    assert_eq!(report.verdict, "review");
+    let [row] = report.changes.as_slice() else {
+        panic!("Expected one coverage regression");
+    };
+    let old = row.base_location.unwrap();
+    assert_eq!((old.path, old.function.line), ("cost.ts", 3));
+    assert_eq!((row.location.path, row.line), ("moved.ts", 4));
+    assert_eq!(row.status, ChangeStatus::Matched);
+    assert_eq!(row.metric, "crap");
+    assert!(row.worsened);
+}
+
+#[test]
+fn cr075_coverage_pairs_preserve_ambiguity_for_edited_callbacks() {
+    let policy = Policy {
+        max_crap: Some(1),
+        ..Policy::default()
+    };
+    let base = scan(
+        &[("cost.ts", "call(() => 1);\ncall(() => 1);\n")],
+        policy.clone(),
+        Some("SF:cost.ts\nDA:1,1\nDA:2,1\nend_of_record\n"),
+    );
+    let candidate = scan(
+        &[("cost.ts", "call(() => 2);\ncall(() => 1);\n")],
+        policy,
+        Some("SF:cost.ts\nDA:1,1\nDA:2,0\nend_of_record\n"),
+    );
+    let report = compare(
+        &base,
+        &candidate,
+        &[first_line_edit(&[hunk((1, 1), (1, 1))])],
+    );
+    assert_eq!(report.verdict, "unverified");
+    assert_eq!(report.errors.len(), 2);
+    for error in &report.errors {
+        let ComparisonError::Ambiguous {
+            function, total, ..
+        } = error
+        else {
+            panic!("{error}");
+        };
+        assert_eq!(function.function.line, 1);
+        assert_eq!(*total, 2);
+    }
+    let [row] = report.changes.as_slice() else {
+        panic!("Expected one coverage regression");
+    };
+    assert_eq!((row.metric, row.line), ("crap", 2));
+    assert!(row.worsened);
 }

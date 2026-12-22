@@ -3,7 +3,7 @@
 //! Verify: cargo test --locked --test orphans --test cli
 
 use super::{Modules, relative_path};
-use crate::{FileReport, discovery_walker, engine};
+use crate::{FileReport, ScanRoot, discovery_walker, engine, git::RepositoryWalk};
 use std::collections::{BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
 use std::{fs, io};
@@ -189,12 +189,57 @@ fn candidates<'a>(base: &Path, files: &'a [FileReport], modules: &Modules) -> Op
     (!search.by_first_word.is_empty()).then_some(search)
 }
 
-pub(super) fn find(root: &Path, files: &[FileReport], modules: &Modules) -> Option<Vec<String>> {
-    let root = root.canonicalize().ok()?;
+pub(super) fn find(
+    scan: &ScanRoot,
+    files: &[FileReport],
+    modules: &Modules,
+) -> Option<Vec<String>> {
+    let root = scan.path.as_ref()?.canonicalize().ok()?;
     let project = project_root(&root)?;
     let mut search = candidates(root.strip_prefix(project).ok()?, files, modules)?;
-    search_project(project, &mut search)?;
+    if scan.snapshot {
+        search_repository(project, &mut search)?;
+    } else {
+        search_project(project, &mut search)?;
+    }
     Some(search.finish())
+}
+
+fn search_repository(project: &Path, search: &mut Search) -> Option<()> {
+    let mut walk = RepositoryWalk::new(project);
+    let mut depth = 1;
+    loop {
+        let mut more = false;
+        for entry in walk.level(depth).ok()? {
+            let entry = entry.ok()?;
+            if entry.error().is_some() {
+                return None;
+            }
+            if entry.depth() == depth {
+                more |= inspect_entry(project, search, &mut walk, &entry)?;
+            }
+        }
+        if !more {
+            return Some(());
+        }
+        depth += 1;
+    }
+}
+
+fn inspect_entry(
+    project: &Path,
+    search: &mut Search,
+    walk: &mut RepositoryWalk<'_>,
+    entry: &ignore::DirEntry,
+) -> Option<bool> {
+    let kind = entry.file_type()?;
+    if kind.is_dir() {
+        return walk.descend(entry.path().strip_prefix(project).ok()?).ok();
+    }
+    if kind.is_file() {
+        search.inspect(project, entry.path())?;
+    }
+    Some(false)
 }
 
 fn search_project(project: &Path, search: &mut Search) -> Option<()> {

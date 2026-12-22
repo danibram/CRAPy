@@ -349,6 +349,12 @@ pub struct Distribution {
     pub max: f64,
 }
 
+#[derive(Debug)]
+struct ScanRoot {
+    path: Option<PathBuf>,
+    snapshot: bool,
+}
+
 #[derive(Debug, Serialize)]
 #[non_exhaustive]
 pub struct Report {
@@ -367,7 +373,7 @@ pub struct Report {
     #[serde(skip_serializing_if = "graph::Modules::is_empty")]
     pub modules: graph::Modules,
     #[serde(skip)]
-    scan_root: Option<PathBuf>,
+    scan_root: ScanRoot,
     pub errors: Vec<String>,
     pub files: Vec<FileReport>,
 }
@@ -429,12 +435,12 @@ impl Report {
 
     /// Use the original project directory for orphan checks on a candidate snapshot.
     pub fn with_context_at(mut self, root: &Path) -> Self {
-        self.scan_root = std::path::absolute(root).ok();
+        self.scan_root.path = std::path::absolute(root).ok();
         self.with_context()
     }
 
     pub fn with_context(mut self) -> Self {
-        self.modules = graph::analyze(&self.files, self.scan_root.as_deref());
+        self.modules = graph::analyze(&self.files, &self.scan_root);
         self.clones = clone_groups(&self.files, &self.policy);
         self.summary.duplicate_functions = Some(self.clones.iter().map(Vec::len).sum());
         self
@@ -718,7 +724,10 @@ fn analyze_files(
         warnings: vec![],
         clones: vec![],
         modules: graph::Modules::default(),
-        scan_root: std::path::absolute(root).ok(),
+        scan_root: ScanRoot {
+            path: std::path::absolute(root).ok(),
+            snapshot: snapshot.is_some(),
+        },
         errors,
         files: vec![],
     };

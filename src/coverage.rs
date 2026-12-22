@@ -38,23 +38,49 @@ fn source_path(
     Ok((snapshot.source.join(relative), snapshot.module_root))
 }
 
-fn normalize(key: PathBuf, lookup: &BTreeMap<PathBuf, Option<&PathBuf>>) -> PathBuf {
+fn normalize(
+    key: PathBuf,
+    lookup: &BTreeMap<PathBuf, Option<&PathBuf>>,
+    snapshot: Option<Snapshot<'_>>,
+) -> PathBuf {
     if !key.is_absolute() {
         return key.strip_prefix(".").unwrap_or(&key).to_path_buf();
     }
-    // A symlink in the working tree can replace a regular file from the base.
     if lookup.contains_key(&key) {
         return key;
     }
+    match snapshot {
+        Some(snapshot) => resolve_checkout(key, snapshot.source),
+        None => key.canonicalize().unwrap_or(key),
+    }
+}
+
+fn resolve_checkout(key: PathBuf, source: &Path) -> PathBuf {
+    // A symlink in the working tree can replace a regular file from the base.
+    if key.starts_with(source) {
+        return key;
+    }
     // A deleted path can still have an existing prefix such as a checkout symlink.
-    for prefix in key.ancestors() {
-        if let Ok(real) = prefix.canonicalize()
-            && let Ok(rest) = key.strip_prefix(prefix)
+    let mut prefix = PathBuf::new();
+    let mut parts = key.components();
+    while let Some(part) = parts.next() {
+        prefix.push(part);
+        if prefix.is_absolute()
+            && let Ok(real) = prefix.canonicalize()
+            && real.starts_with(source)
         {
-            return real.join(rest);
+            return real.join(parts.as_path());
         }
     }
     key
+}
+
+fn duplicate(kind: &str, file: &Path, snapshot: Option<Snapshot<'_>>) -> String {
+    let path = match snapshot {
+        Some(s) => crate::source_path(Some(s.root), file),
+        None => file,
+    };
+    format!("Multiple coverage {kind} for {}", path.display())
 }
 
 #[derive(serde::Deserialize)]
@@ -239,14 +265,14 @@ impl Coverage {
             ..Default::default()
         };
         for (key, lines) in self.records {
-            let normalized = normalize(key, &lookup);
+            let normalized = normalize(key, &lookup, snapshot);
             let Some(entry) = lookup.get(&normalized) else {
                 continue;
             };
             let file =
                 entry.ok_or_else(|| format!("Ambiguous coverage path {}", normalized.display()))?;
             if result.records.insert(file.clone(), lines).is_some() {
-                return Err(format!("Multiple coverage paths for {}", file.display()));
+                return Err(duplicate("paths", file, snapshot));
             }
         }
         Ok(result)
@@ -282,7 +308,7 @@ impl<'a> Reports<'a> {
                     lines,
                 };
                 if reports.files.insert(file.clone(), record).is_some() {
-                    return Err(format!("Multiple coverage reports for {}", file.display()));
+                    return Err(duplicate("reports", &file, snapshot));
                 }
             }
         }
@@ -337,6 +363,17 @@ mod tests {
     use super::{Coverage, Snapshot};
     use std::fs;
 
+    #[test]
+    fn outside_snapshot_error_names_the_rejected_file() {
+        let snapshot = Snapshot {
+            root: std::path::Path::new("base"),
+            source: std::path::Path::new("src"),
+            module_root: None,
+        };
+        let error = super::source_path("other/f.js".into(), Some(snapshot)).unwrap_err();
+        assert_eq!(error, "File outside snapshot: other/f.js");
+    }
+
     fn check_base_record(name: &std::path::Path, snapshot: Snapshot<'_>) {
         let report = format!("SF:{}\nDA:1,1\nend_of_record\n", name.display());
         let files = [snapshot.root.join("gone/old.js")];
@@ -368,11 +405,15 @@ mod tests {
         {
             use std::os::unix::fs::symlink;
             symlink(&source, dir.join("alias")).unwrap();
-            check_base_record(&dir.join("alias/gone/old.js"), snapshot);
+            let alias = dir.join("alias/gone/old.js");
+            check_base_record(&alias, snapshot);
             fs::create_dir(source.join("gone")).unwrap();
-            fs::write(source.join("gone/other.js"), "function other() {}").unwrap();
+            let target = source.join("gone/other.js");
+            fs::write(&target, "function other() {}").unwrap();
             symlink("other.js", &old).unwrap();
             check_base_record(&old, snapshot);
+            check_base_record(&alias, snapshot);
+            assert_eq!(super::normalize(alias, &Default::default(), None), target);
         }
     }
 }

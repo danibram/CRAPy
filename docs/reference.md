@@ -52,9 +52,15 @@ Errors take precedence over findings. A passing result says nothing about whethe
 
 `crapy <folder> --diff` compares that folder in a Git working tree with the same folder in `HEAD`. Use `--diff=<ref>` to choose another base. You can run the command from any directory in the working tree. CRAPy reads the base from the object database and never fetches or modifies the checkout or index.
 
-`--diff` skips submodules and other nested folders with their own `.git` file or directory, so run it inside a submodule to compare its code.
+`--diff` skips submodules and other nested repositories, including their ignore rules. With `--diff --context`, mentions inside those repositories do not count when CRAPy checks for orphan modules. Run CRAPy inside a submodule to compare its code.
 
 With `--json`, the result includes `mode`, `verdict`, `errors`, the full `candidate` report and a `comparison` with both verdicts, errors and metric changes. Paths in the report, changes and churn are relative to the scanned folder.
+
+If CRAPy cannot pair a function with confidence, it reports the file, first line, name and side. The message gives the total number of possible matches on the other side and lists up to three locations in source order. Text output, both JSON error lists and the MCP `compare_changes` tool use the same message.
+
+```text
+Unverified  a.js:1 The unnamed function in the base has 2 possible matches in the candidate at a.js:1, a.js:2.
+```
 
 Use `--functions` or `--explain` to print the candidate's function details after the comparison header. With `--context`, the candidate includes the same duplicate groups and module analysis as a scan of the working directory. Closing the output pipe early keeps the verdict's exit code.
 
@@ -236,6 +242,8 @@ Follow a hint only if you can give the helper a meaningful name. CRAPy infers in
 
 ## Call CRAPy from Rust
 
+Use `Display` to print a `ComparisonError` from `compare_changes`. In `ComparisonError::Ambiguous`, `total` counts all distinct possible matches. The `candidates` vector holds the first 20 in source order, or all of them when `total` is 20 or less. Use `match_functions` if you need every location.
+
 For a function in `report.files[i].functions`, `report.findings_for(function)` and `report.warnings_for(function)` return `Vec<&Finding>` in the current order of each vector. `report.hint_for(function)` returns `Option<&Hint>`. You can sort, filter or clear the rows. A function from a separate scan of the same source gets empty vectors and no hint.
 
 CRAPy uses a private identity to distinguish functions, even callbacks with the same name on the same line. JSON omits this identity. A finding's `line` can point to evidence inside the function.
@@ -347,7 +355,9 @@ With `--diff`, `--coverage` applies only to the candidate. Pass `--base-coverage
 
 Both sides match paths against the selected working tree folder. For example, when you scan `src`, a report can name `src/f.js` by its absolute path, by `src/f.js` or by `f.js` if that suffix is unique. The base can still match a file you deleted. Both sides use the nearest `go.mod` in the working tree for Go imports. On Unix, two hard links to the same report count as one file and cannot cover both sides.
 
-With `max_crap` set, CRAPy compares scores even when a matched function has no source edits. If both scans measured CRAP and the score rose above the cap or increased further beyond it, `comparison.changes` includes a `crap` row for that function. For example, losing all coverage on a function with cyclomatic complexity 2 raises CRAP from 2 to 6. With `max_crap = 2`, `--ratchet` returns 1.
+With `max_crap` set, CRAPy compares scores for untouched functions, including anonymous callbacks and functions that share a name. When the usual matching rules leave an untouched function without a match, CRAPy uses its position in the file. It accounts for file renames and lines added or removed above the function. It pairs functions on the same line in source order. These pairs affect only the coverage check.
+
+If both scans measured CRAP and the score rose above the cap or increased further beyond it, `comparison.changes` includes a `crap` row for that function. For example, losing all coverage on a function with cyclomatic complexity 2 raises CRAP from 2 to 6. With `max_crap = 2`, `--ratchet` returns 1.
 
 For a mixed source tree with reports in separate files, run the following command.
 

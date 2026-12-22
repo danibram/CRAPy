@@ -3,12 +3,15 @@
 //! Verify: cargo test --locked --test compare
 
 use super::{
-    ChangedHunk, ComparisonSide, FunctionLocation, FunctionMatch, TouchedFunctions,
-    compare_function, identity::match_function_files, ranges::touched_file_pair,
+    ChangedHunk, ComparisonSide, FunctionLocation, FunctionMatch, compare_function,
+    identity::{MatchEvidence, match_function_files},
+    ranges::touched_file_pair,
 };
 use crate::{Bound, FileReport, Measurement, Report, health};
 use std::borrow::Cow;
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+
+pub(super) const CANDIDATE_LIMIT: usize = 20;
 
 /// A scan of a directory snapshot. Use the same logical scope for both revisions.
 /// Scope identifies the repository and scan selection independently of checkout location.
@@ -85,7 +88,10 @@ pub enum ComparisonError<'a> {
     Ambiguous {
         side: ComparisonSide,
         function: FunctionLocation<'a>,
+        /// The first 20 possible matches in source order, or all matches if fewer.
         candidates: Vec<FunctionLocation<'a>>,
+        /// Number of distinct possible matches before truncation.
+        total: usize,
     },
     MissingMeasurement {
         side: ComparisonSide,
@@ -285,63 +291,69 @@ fn validate_hunk_sequence(
 type MembershipEdits<'a, 'b> = BTreeMap<&'a str, (&'b PathEdit<'b>, Option<&'a str>)>;
 
 pub(super) struct Selection<'a, 'b> {
-    touched: &'b TouchedFunctions<'a>,
+    pub(super) compare_coverage: bool,
+    touched_old: HashSet<*const crate::Function>,
+    touched_new: HashSet<*const crate::Function>,
     old: &'b MembershipEdits<'a, 'b>,
     new: &'b MembershipEdits<'a, 'b>,
 }
 
-pub(super) type Positions<'a> = BTreeMap<(&'a str, &'a str, usize), Vec<FunctionLocation<'a>>>;
+pub(super) type Positions<'a> =
+    HashMap<(&'a str, &'a str, usize, usize), Vec<FunctionLocation<'a>>>;
 
 enum Peers<'s, 'a> {
     Known(&'s [FunctionLocation<'a>]),
-    Unresolved(&'s Positions<'a>, &'a str),
+    Unresolved(&'s Positions<'a>, &'a str, &'s mut usize),
 }
 
 impl<'a> Selection<'a, '_> {
-    pub(super) fn includes(
+    pub(super) fn untouched_line(
         &self,
         side: ComparisonSide,
         location: FunctionLocation<'a>,
         language: &'a str,
         positions: &Positions<'a>,
-    ) -> bool {
-        let (functions, edits) = match side {
-            ComparisonSide::Base => (&self.touched.old, self.old),
-            ComparisonSide::Candidate => (&self.touched.new, self.new),
+    ) -> Option<usize> {
+        let (touched, edits) = match side {
+            ComparisonSide::Base => (&self.touched_old, self.old),
+            ComparisonSide::Candidate => (&self.touched_new, self.new),
         };
-        for f in functions {
-            if std::ptr::eq(*f, location.function) {
-                return true;
-            }
+        if touched.contains(&std::ptr::from_ref(location.function)) {
+            return None;
         }
-        membership_changed_on_side(
+        let mut line = location.function.line;
+        let changed = membership_changed_on_side(
             side,
             &location,
-            Peers::Unresolved(positions, language),
+            Peers::Unresolved(positions, language, &mut line),
             edits,
-        )
+        );
+        (!changed).then_some(line)
     }
 }
 
-fn membership_changed(
-    pair: &FunctionMatch<'_>,
-    old_edits: &MembershipEdits<'_, '_>,
-    new_edits: &MembershipEdits<'_, '_>,
-) -> bool {
+fn requires_comparison(pair: &FunctionMatch<'_>, selection: &Selection<'_, '_>) -> bool {
     let FunctionMatch::Matched { old, new } = pair else {
         return true;
     };
-    membership_changed_on_side(
-        ComparisonSide::Base,
-        old,
-        Peers::Known(std::slice::from_ref(new)),
-        old_edits,
-    ) || membership_changed_on_side(
-        ComparisonSide::Candidate,
-        new,
-        Peers::Known(std::slice::from_ref(old)),
-        new_edits,
-    )
+    selection
+        .touched_old
+        .contains(&std::ptr::from_ref(old.function))
+        || selection
+            .touched_new
+            .contains(&std::ptr::from_ref(new.function))
+        || membership_changed_on_side(
+            ComparisonSide::Base,
+            old,
+            Peers::Known(std::slice::from_ref(new)),
+            selection.old,
+        )
+        || membership_changed_on_side(
+            ComparisonSide::Candidate,
+            new,
+            Peers::Known(std::slice::from_ref(old)),
+            selection.new,
+        )
 }
 
 fn membership_changed_on_side(
@@ -382,12 +394,13 @@ fn membership_changed_on_side(
     let end = map_line(function.end);
     let candidates = match peers {
         Peers::Known(items) => items,
-        Peers::Unresolved(positions, language) => {
-            let Some(path) = opposite_path else {
+        Peers::Unresolved(positions, language, line) => {
+            *line = start;
+            let (Some(path), Some((column, _))) = (opposite_path, function.span_columns) else {
                 return true;
             };
             positions
-                .get(&(path, language, start))
+                .get(&(path, language, start, column))
                 .map(Vec::as_slice)
                 .unwrap_or_default()
         }
@@ -437,28 +450,20 @@ fn coverage_change<'a>(
     None
 }
 
-fn collect_matches<'a>(
-    report: &mut ChangeReport<'a>,
-    policy: &crate::Policy,
-    matches: Vec<FunctionMatch<'a>>,
-    selection: Selection<'a, '_>,
-) {
-    for pair in matches {
-        if !pair.is_touched(selection.touched)
-            && !membership_changed(&pair, selection.old, selection.new)
-        {
-            report.changes.extend(coverage_change(pair, policy));
-            continue;
-        }
-        collect_pair(report, policy, pair);
-    }
-}
-
 fn collect_pair<'a>(
     report: &mut ChangeReport<'a>,
     policy: &crate::Policy,
+    selection: &Selection<'a, '_>,
     pair: FunctionMatch<'a>,
+    evidence: MatchEvidence,
 ) {
+    let total = match evidence {
+        MatchEvidence::Identity { total } if requires_comparison(&pair, selection) => total,
+        _ => {
+            report.changes.extend(coverage_change(pair, policy));
+            return;
+        }
+    };
     match pair {
         FunctionMatch::Matched { old, new } => {
             collect_changes(report, policy, Some(old), Some(new))
@@ -474,6 +479,7 @@ fn collect_pair<'a>(
                 side,
                 function,
                 candidates,
+                total,
             });
         }
     }
@@ -630,10 +636,7 @@ fn compare_changes_with_separator<'a>(
         .collect();
     let old_omitted = omitted_paths(base, &known_paths, separator);
     let new_omitted = omitted_paths(candidate, &known_paths, separator);
-    let mut touched = TouchedFunctions {
-        old: Vec::new(),
-        new: Vec::new(),
-    };
+    let (mut touched_old, mut touched_new) = (HashSet::new(), HashSet::new());
     let mut mappings = Vec::new();
     let mut old_edits = BTreeMap::new();
     let mut new_edits = BTreeMap::new();
@@ -696,8 +699,8 @@ fn compare_changes_with_separator<'a>(
                     report.errors.push(edit_error(edit, reason));
                     continue;
                 }
-                touched.old.extend(selection.old);
-                touched.new.extend(selection.new);
+                touched_old.extend(selection.old.into_iter().map(std::ptr::from_ref));
+                touched_new.extend(selection.new.into_iter().map(std::ptr::from_ref));
             }
             Err((side, error)) => {
                 let path = match side {
@@ -729,8 +732,8 @@ fn compare_changes_with_separator<'a>(
             (Some(old), Some(new)) if old.path != new.path => {
                 mappings.push((old.path.as_str(), new.path.as_str()));
                 if edit.old_path != edit.new_path && old.language != new.language {
-                    touched.old.extend(&old.functions);
-                    touched.new.extend(&new.functions);
+                    touched_old.extend(old.functions.iter().map(std::ptr::from_ref));
+                    touched_new.extend(new.functions.iter().map(std::ptr::from_ref));
                 }
             }
             (Some(_), None)
@@ -804,16 +807,15 @@ fn compare_changes_with_separator<'a>(
         .iter()
         .map(|(path, file)| (*file, !new_without_path_claim.contains(path.as_ref())));
     let selection = Selection {
-        touched: &touched,
+        compare_coverage: policy.max_crap.is_some(),
+        touched_old,
+        touched_new,
         old: &old_edits,
         new: &new_edits,
     };
-    collect_matches(
-        &mut report,
-        policy,
-        match_function_files(old, new, &mappings, Some(&selection)),
-        selection,
-    );
+    match_function_files(old, new, &mappings, Some(&selection), |pair, total| {
+        collect_pair(&mut report, policy, &selection, pair, total);
+    });
     report.changes.sort_by_cached_key(|row| {
         (
             comparison_path(row.location.path, separator),
