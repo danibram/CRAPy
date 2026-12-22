@@ -62,9 +62,21 @@ fn resolve_checkout(
 ) -> PathBuf {
     // A symlink in the working tree can replace a regular file from the base.
     // Stop at the first match so the rest of the path keeps its snapshot name.
-    let (mut prefix, rest) = match key.strip_prefix(source) {
+    let mut links_left = 40;
+    let mut path = key.clone();
+    while let Some(candidate) = checkout_step(&path, source, &mut links_left) {
+        if lookup.contains_key(&candidate) {
+            return candidate;
+        }
+        path = candidate;
+    }
+    key
+}
+
+fn checkout_step(path: &Path, source: &Path, links_left: &mut usize) -> Option<PathBuf> {
+    let (mut prefix, rest) = match path.strip_prefix(source) {
         Ok(rest) => (source.to_owned(), rest),
-        Err(_) => (PathBuf::new(), key.as_path()),
+        Err(_) => (PathBuf::new(), path),
     };
     // A deleted path can still have an existing prefix such as a checkout symlink.
     let mut parts = rest.components();
@@ -73,15 +85,16 @@ fn resolve_checkout(
         if !prefix.is_absolute() {
             continue;
         }
-        let Ok(real) = prefix.canonicalize() else {
-            break;
-        };
-        let candidate = real.join(parts.as_path());
-        if lookup.contains_key(&candidate) {
-            return candidate;
+        if let Ok(target) = prefix.read_link() {
+            *links_left = links_left.checked_sub(1)?;
+            return Some(prefix.parent()?.join(target).join(parts.as_path()));
+        }
+        let real = prefix.canonicalize().ok()?;
+        if real != prefix {
+            return Some(real.join(parts.as_path()));
         }
     }
-    key
+    None
 }
 
 fn duplicate(kind: &str, file: &Path, snapshot: Option<Snapshot<'_>>) -> String {
