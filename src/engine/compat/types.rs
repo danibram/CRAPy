@@ -213,11 +213,13 @@ fn complete_arguments(expr: Node) -> Option<Node> {
 
 // A nested instantiation can make the parser silently read the outer brackets as comparisons.
 pub(super) fn nested_tags(root: Node, code: &str, changes: &mut Vec<(usize, Change)>) {
-    for (pos, _) in code.match_indices(">>`") {
-        if let Some(template) = template_at(root, pos + 2)
+    for (close, _) in code.match_indices(">`") {
+        if code[..close].trim_end().ends_with('>')
+            && let Some(template) = template_at(root, close + 1)
             && let Some(start) = nested_start(template)
         {
-            changes.push((start, Change::Fill(Fill::TaggedTemplate, pos + 2 - start)));
+            let len = template.start_byte() - start;
+            changes.push((start, Change::Fill(Fill::TaggedTemplate, len)));
         }
     }
 }
