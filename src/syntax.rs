@@ -18,6 +18,14 @@ fn adds_nesting(n: Node) -> bool {
     }
 }
 
+pub(crate) fn is_else_if(n: Node) -> bool {
+    match n.kind() {
+        "elif_clause" | "elsif" => true,
+        "if_statement" | "if_expression" => continues_if(n),
+        _ => false,
+    }
+}
+
 fn continues_if(n: Node) -> bool {
     let Some(parent) = n.parent() else {
         return false;
@@ -255,40 +263,74 @@ fn first_in_definition(statement: Node) -> bool {
         && previous_kind(statement).is_none()
 }
 
-fn record_token(f: &mut Function, n: Node, lines: &mut BTreeSet<usize>, in_docstring: bool) {
-    if n.child_count() == 0 && n.end_byte() > n.start_byte() {
-        f.tokens += 1;
-        if !in_docstring {
-            lines.extend(n.start_position().row..=n.end_position().row);
-        }
+fn record_token(n: Node, lines: &mut BTreeSet<usize>, in_docstring: bool) -> bool {
+    if n.child_count() != 0 || n.end_byte() == n.start_byte() {
+        return false;
     }
+    if !in_docstring {
+        lines.extend(n.start_position().row..=n.end_position().row);
+    }
+    true
 }
 
-pub fn enrich(f: &mut Function, root: Node, code: &str, nodes: &Index, language: &str) {
+struct Details<'a, 'f> {
+    function: &'f mut Function,
+    targets: BTreeSet<&'a str>,
+    probe: Option<crate::experimental::Probe<'a>>,
+}
+
+fn walk_body<'a>(
+    root: Node,
+    code: &'a str,
+    nodes: &Index,
+    language: &str,
+    mut details: Option<&mut Details<'a, '_>>,
+) -> (usize, usize) {
     let body = root.child_by_field_name("body").unwrap_or(root);
-    let mut probe = crate::experimental::Probe::new(language, root, body, code, nodes);
-    let mut targets = BTreeSet::new();
+    let mut deepest = 0;
     let mut lines = BTreeSet::new();
     let mut stack = vec![(body, 0, false, false)];
     while let Some((n, depth, in_group, in_docstring)) = stack.pop() {
         if comment(n) || (n != root && nodes.boundaries.contains(&n.id())) {
             continue;
         }
-        let group = observe_condition(f, n, code, in_group);
         let nesting = depth + usize::from(adds_nesting(n));
-        f.nesting = f.nesting.max(nesting);
-        record_call(n, nodes, code, &mut f.calls, &mut targets);
+        deepest = deepest.max(nesting);
         let in_docstring = in_docstring || is_docstring(n, language, code);
-        record_token(f, n, &mut lines, in_docstring);
-        if let Some(extra) = &mut probe {
-            extra.observe(n, nesting, f.tokens, nodes);
+        let token = record_token(n, &mut lines, in_docstring);
+        let mut group = false;
+        if let Some(full) = &mut details {
+            let f = &mut full.function;
+            group = observe_condition(f, n, code, in_group);
+            record_call(n, nodes, code, &mut f.calls, &mut full.targets);
+            f.tokens += usize::from(token);
+            if let Some(extra) = &mut full.probe {
+                extra.observe(n, nesting, f.tokens, nodes);
+            }
         }
         for i in (0..n.child_count()).rev() {
             stack.push((n.child(i as u32).unwrap(), nesting, group, in_docstring));
         }
     }
+    (deepest, lines.len())
+}
+
+pub(crate) fn shape(root: Node, code: &str, nodes: &Index, language: &str) -> (usize, usize) {
+    walk_body(root, code, nodes, language, None)
+}
+
+pub fn enrich(f: &mut Function, root: Node, code: &str, nodes: &Index, language: &str) {
+    let body = root.child_by_field_name("body").unwrap_or(root);
+    let mut details = Details {
+        function: f,
+        targets: BTreeSet::new(),
+        probe: crate::experimental::Probe::new(language, root, body, code, nodes),
+    };
+    let (nesting, code_lines) = walk_body(root, code, nodes, language, Some(&mut details));
+    let Details { targets, probe, .. } = details;
+    f.nesting = nesting;
+    f.code_lines = code_lines;
     f.fan_out = targets.len();
-    f.code_lines = lines.len();
     f.fingerprint = Some(fingerprint(body, code));
     f.signature_fingerprint = Some(fingerprint_tree(root, code, Some(body)));
     f.experimental = probe.map(|extra| extra.finish(f.cognitive, f.code_lines));

@@ -18,3 +18,5 @@ crapy . --diff=HEAD --ratchet
 | 0 | `continue` | Proceed. No violation appeared or grew. |
 | 1 | `review` | Run `crapy <file> --explain` on the file with the first new or worsened violation. Cite the rule and `file:line` from the comparison. |
 | 2 | `unverified` | Report the CLI error and the missing evidence, such as a base commit. Never count this as a pass. |
+
+Follow an extraction hint only if you can give the block a meaningful name. Check the inferred inputs, outputs and side effects. Preserve early returns in the caller. Run the tests and compare again. Stop splitting once both functions meet the limits.

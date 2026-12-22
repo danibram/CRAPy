@@ -68,6 +68,24 @@ Open line 2 and check whether express shipping should cost more. The [revised fu
 
 CRAPy checks complexity, parameters, length, nesting, boolean expressions and identical branches. Structural health ranges from 0 to 100. Higher scores indicate simpler structure. The optional CRAP score combines complexity with test coverage. [Coverage formats](docs/reference.md#add-coverage) include LCOV, Istanbul JSON, Go coverprofiles and coverage.py JSON.
 
+### Read an extraction hint
+
+Run `cargo run --locked -- tests/acceptance/cr064.py` from the CRAPy checkout. The report includes this hint for [`draw`](tests/acceptance/cr064.py#L84-L105).
+
+```text
+tests/acceptance/cr064.py:84 draw  cognitive 22.00 (max 20)
+  Lines 100-102 contribute 5 cognitive points.
+  Extract lines 97-102 with 4 inputs [per_language, queues, seen, taken]. This leaves cognitive 9.
+  The caller keeps 15 code lines and nesting 2.
+  The block has no outputs and no early return.
+  The extracted function has cognitive 7, nesting 2, 6 code lines.
+  Both functions meet the cognitive, nesting and length limits. Stop here.
+```
+
+Lines 100 to 102 account for five points. CRAPy suggests moving the [whole loop](tests/acceptance/cr064.py#L97-L102) into a helper. That would leave `draw` at 9 points, down from 22.
+
+Only extract a block if you can name what it does. Here, `take_one_per_project` fits. Check the [inputs and outputs](docs/reference.md#extraction-hints) first. Even with "no outputs", the loop removes items from the queues and updates `seen` and `taken` in place. Preserve those changes, run the tests and scan again. Stop splitting once both functions meet the limits.
+
 ## Use in GitHub Actions
 
 CRAPy comments on functions that need review. In [PR #2](https://github.com/danibram/CRAPy/pull/2), the [first check](https://github.com/danibram/CRAPy/pull/2#issuecomment-7838257669) flagged `discount`. After three new test cases, the [next comment](https://github.com/danibram/CRAPy/pull/2#issuecomment-7838296875) showed how the score changed.

@@ -25,6 +25,23 @@ For example, if the comparison reports `identical_branches` at `cost.ts:2`, run
 Exit 2 means CRAPy could not verify the edit. Report what prevented the comparison
 even if CRAPy also found violations.
 
+## Act on an extraction hint
+
+For a new or worsened violation, read the hint below the finding or in
+[`comparison.hints`](reference.md#extraction-hints) with `--json`. Use `hotspots`
+to locate complex code and `extract` for the proposed block. If `extract` is
+`null`, review the control flow without forcing a split.
+
+Follow the hint only if you can give the block a meaningful name.
+In [`draw`](../README.md#read-an-extraction-hint), `take_one_per_project` describes
+the whole loop. Check the inputs and outputs against the source. CRAPy infers
+them by name and scope, so check for mutations through aliases even when
+`outputs` is empty. If `returns` is true, preserve the early exit in the caller.
+
+Run the relevant tests and repeat the comparison after each edit. If `enough`
+is false, check which limit the caller still exceeds. Stop splitting once
+both functions meet the limits. A lower number alone is no reason to split again.
+
 ## Why the Skill is the default
 
 Sonnet solved 15 of 15 tasks with the Skill in both [E1](../research/e1.md) and
@@ -102,6 +119,8 @@ Result:
 - `verdict` and `health`: the function's verdict and structural health.
 - `points_lost`: the `metric` and `points` that lower the health.
 - `violations`: `rule` and `line` for each limit the function exceeds.
+- `hint` contains the [extraction hint](reference.md#extraction-hints) or `null` if
+  the function is ambiguous or has no hint.
 - `alternatives`: other functions (`name`, `line`, `end`) that tie with the chosen one, for example
   two arrow functions declared on the same line.
 - `ambiguous`: `true` when two or more functions share the chosen one's name, first line and last
@@ -126,7 +145,8 @@ Compares the working tree with a Git revision. The result is the full JSON docum
 Read `comparison.verdict` to decide whether the edit made a limit worse. Unchanged debt
 can leave `comparison.candidate_verdict` at `review` while the comparison returns `continue`.
 Check `comparison.base_verdict` for the previous scan and `comparison.changes` for each
-metric's `before`, `after` and `worsened` values.
+metric's `before`, `after` and `worsened` values. Use `comparison.hints` for the
+edit. The full scan in `candidate.hints` can include unchanged functions.
 
 An unresolved match appears in `errors`. A missing Git revision or an existing folder
 that is not a working tree root also yields `unverified`. In those cases the document

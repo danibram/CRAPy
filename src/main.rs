@@ -7,6 +7,7 @@
 
 #[cfg(feature = "mcp")]
 mod mcp;
+mod output;
 
 use clap::Parser;
 use crapy::{
@@ -224,20 +225,7 @@ fn print_report(report: &Report, details: bool, explain: bool) {
     if details || explain {
         print_functions(report, explain);
     }
-    for (prefix, items) in [("", &report.findings), ("Warning  ", &report.warnings)] {
-        for item in items {
-            println!(
-                "{prefix}{}:{} {}  {} {:.2} ({} {})",
-                item.file,
-                item.line,
-                item.function,
-                item.metric,
-                item.value,
-                item.bound,
-                item.limit
-            );
-        }
-    }
+    output::print_findings(report);
     for group in &report.clones {
         println!("Duplicate body  {}", group.join(" | "));
     }
@@ -299,7 +287,6 @@ fn scan_snapshots(
 /// Scans both snapshots and returns the envelope plus its exit code.
 fn run_diff(cli: &Cli, reference: &str) -> Result<(serde_json::Value, u8), String> {
     let (snapshots, base, candidate) = scan_snapshots(cli, reference)?;
-    let edits = snapshots.edits();
     let scan = |revision, report| Scan {
         revision,
         scope: ".",
@@ -308,8 +295,9 @@ fn run_diff(cli: &Cli, reference: &str) -> Result<(serde_json::Value, u8), Strin
     let change = compare_changes(
         scan(snapshots.base_sha(), &base),
         scan(snapshots.candidate_id(), &candidate),
-        &edits,
+        &snapshots.edits(),
     );
+    let groups = output::group_changes(&change, &candidate);
     let changes: Vec<_> = change
         .changes
         .iter()
@@ -366,8 +354,12 @@ fn run_diff(cli: &Cli, reference: &str) -> Result<(serde_json::Value, u8), Strin
             "verdict": change.verdict,
             "errors": errors,
             "changes": changes,
+            "hints": groups.iter().filter_map(output::FunctionChange::hint).collect::<Vec<_>>(),
         },
     });
+    if !cli.json {
+        print_diff(&change, churn, &groups);
+    }
     Ok((envelope, code))
 }
 
@@ -412,40 +404,19 @@ fn run(cli: &Cli) -> Result<Report, String> {
     })
 }
 
-fn print_diff(envelope: &serde_json::Value) {
-    let c = &envelope["comparison"];
+fn print_diff(change: &ChangeReport, churn: &crapy::git::Churn, groups: &[output::FunctionChange]) {
     println!(
         "Diff {} -> {}  candidate {}  comparison {}",
-        c["base"].as_str().unwrap_or(""),
-        c["candidate"].as_str().unwrap_or(""),
-        c["candidate_verdict"].as_str().unwrap_or(""),
-        c["verdict"].as_str().unwrap_or("")
+        change.base_revision, change.candidate_revision, change.candidate_verdict, change.verdict
     );
-    for change in c["changes"].as_array().into_iter().flatten() {
-        println!(
-            "  {}:{} {} {} {} -> {} (limit {})",
-            change["path"].as_str().unwrap_or(""),
-            change["evidence_line"],
-            change["function"].as_str().unwrap_or(""),
-            change["metric"].as_str().unwrap_or(""),
-            change["before"],
-            change["after"],
-            change["limit"]
-        );
+    for group in groups {
+        group.print();
     }
-    for spot in envelope["churn"]["hotspots"]
-        .as_array()
-        .into_iter()
-        .flatten()
-    {
-        println!(
-            "  Churn {}  {} commits",
-            spot["path"].as_str().unwrap_or(""),
-            spot["commits"]
-        );
+    for (path, commits) in churn.hotspots() {
+        println!("  Churn {path}  {commits} commits");
     }
-    for err in envelope["errors"].as_array().into_iter().flatten() {
-        println!("Unverified  {err}");
+    for err in &change.errors {
+        println!("Unverified  {err:?}");
     }
 }
 
@@ -454,8 +425,6 @@ fn execute(cli: &Cli) -> Result<u8, String> {
         let (envelope, code) = run_diff(cli, reference)?;
         if cli.json {
             println!("{envelope}");
-        } else {
-            print_diff(&envelope);
         }
         return Ok(code);
     }

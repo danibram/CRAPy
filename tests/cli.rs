@@ -1559,3 +1559,50 @@ fn cr064_ratchet_preserves_both_line_counts_when_the_exemption_ends() {
     assert_eq!(worsened[0]["before"], 84);
     assert_eq!(worsened[0]["after"], 83);
 }
+
+#[test]
+fn cr065_same_name_functions_keep_their_own_metrics_and_evidence() {
+    let dir = tempdir().unwrap();
+    let code = "class A { cost(a,b,c,d,e,f) {
+  return a && b && c && d && e;
+} }
+class B { cost(a,b,c,d,e,f,g) { return a; } }
+";
+    fs::write(dir.path().join("cost.js"), code).unwrap();
+    let out = Command::new(env!("CARGO_BIN_EXE_crapy"))
+        .current_dir(dir.path())
+        .arg(".")
+        .output()
+        .unwrap();
+    let text = String::from_utf8(out.stdout).unwrap();
+    assert_eq!(text.matches("Warning  cost.js:").count(), 2, "{text}");
+    assert!(text.contains("Warning  cost.js:1 cost  parameters 6.00 (max 5)  max_boolean_operators 4.00 (max 3) at line 2"), "{text}");
+    assert!(
+        text.contains("Warning  cost.js:4 cost  parameters 7.00 (max 5)\n"),
+        "{text}"
+    );
+}
+
+#[test]
+fn cr065_diff_points_to_the_worsened_condition() {
+    let repo = cr006_repo();
+    let root = repo.path();
+    let code = "export function cost(a: number) {
+  if (a) { return a; } else { return a; }
+}
+";
+    fs::write(root.join("cost.ts"), code).unwrap();
+    let out = Command::new(env!("CARGO_BIN_EXE_crapy"))
+        .current_dir(root)
+        .args([".", "--diff=HEAD", "--ratchet"])
+        .output()
+        .unwrap();
+    let text = String::from_utf8(out.stdout).unwrap();
+    assert_eq!(out.status.code(), Some(1), "{text}");
+    assert_eq!(text.matches("cost.ts:").count(), 1, "{text}");
+    assert!(text.contains("cost.ts:2 cost"), "{text}");
+    assert!(
+        text.contains("identical_branches 0 -> 1 (limit 0)"),
+        "{text}"
+    );
+}
