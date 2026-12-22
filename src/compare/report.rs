@@ -406,16 +406,15 @@ fn membership_changed_on_side(
         }
     };
     !candidates.iter().any(|candidate| {
-        Some(candidate.path) == opposite_path
-            && candidate.function.line == start
-            && candidate.function.end == end
+        let span = (
+            Some(candidate.path),
+            candidate.function.line,
+            candidate.function.end,
+        );
+        span == (opposite_path, start, end)
             && function.span_columns.is_some()
             && candidate.function.span_columns == function.span_columns
-            && candidate.function.name == function.name
-            && candidate.function.scope_evidence == function.scope_evidence
-            && candidate.function.ambiguous_owner == function.ambiguous_owner
-            && candidate.function.signature_fingerprint == function.signature_fingerprint
-            && candidate.function.body_fingerprint() == function.body_fingerprint()
+            && candidate.same_declaration(location)
     })
 }
 

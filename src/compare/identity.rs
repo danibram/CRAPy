@@ -3,11 +3,11 @@
 //! Verify: cargo test --locked --test compare
 
 mod candidates;
+mod pairing;
 
 use super::{ComparisonSide, TouchedFunctions, report::Selection};
 use crate::{FileReport, Function, METHOD_KIND, ScopePart};
-use candidates::Names;
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{HashMap, HashSet};
 
 /// A function and its path in the scan that supplied it.
 /// Include `..` when destructuring a location so new fields can be added.
@@ -22,6 +22,28 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 pub struct FunctionLocation<'a> {
     pub path: &'a str,
     pub function: &'a Function,
+    scope: Scope<'a>,
+}
+
+#[derive(Debug, Clone, Copy, Hash, PartialEq, Eq)]
+struct Scope<'a> {
+    method: Option<usize>,
+    parts: &'a [ScopePart],
+}
+
+impl FunctionLocation<'_> {
+    fn same_owner(&self, other: &Self) -> bool {
+        self.scope == other.scope
+            && self.function.scope_evidence.complete == other.function.scope_evidence.complete
+            && self.function.ambiguous_owner == other.function.ambiguous_owner
+    }
+
+    pub(super) fn same_declaration(&self, other: &Self) -> bool {
+        self.same_owner(other)
+            && self.function.name == other.function.name
+            && self.function.signature_fingerprint == other.function.signature_fingerprint
+            && self.function.body_fingerprint() == other.function.body_fingerprint()
+    }
 }
 
 #[derive(Debug)]
@@ -101,6 +123,10 @@ fn entries<'a>(
             location: FunctionLocation {
                 path: &file.path,
                 function,
+                scope: Scope {
+                    method: None,
+                    parts: &function.scope_evidence.parts,
+                },
             },
             mapped_path,
             language: &file.language,
@@ -137,6 +163,17 @@ impl<'a> Entry<'a> {
         ))
     }
 
+    fn scoped_name_key(&self, exact: bool) -> Option<impl Eq + std::hash::Hash + use<'a>> {
+        if !named(&self.location.function.name) {
+            return None;
+        }
+        let scope = self.name_scope()?;
+        Some((
+            self.name_key()?,
+            if exact { self.location.scope } else { scope },
+        ))
+    }
+
     fn move_name_key(&self) -> Option<(&'a str, &'a str, &'a str)> {
         Some((
             self.language,
@@ -166,11 +203,16 @@ impl<'a> Entry<'a> {
         if !self.known_owner {
             return None;
         }
-        Some((self.intact_key()?, self.location.function.lexical_scope()?))
+        Some((self.intact_key()?, self.location.scope))
     }
 
-    fn name_scope(&self) -> Option<&'a [ScopePart]> {
-        Some(split_kind(self.location.function.lexical_scope()?).0)
+    fn name_scope(&self) -> Option<Scope<'a>> {
+        self.location.function.lexical_scope()?;
+        let scope = self.location.scope;
+        Some(Scope {
+            parts: split_kind(scope.parts).0,
+            ..scope
+        })
     }
 }
 
@@ -206,7 +248,7 @@ fn local_anonymous_groups<'a>(
             continue;
         };
         if entry.known_owner {
-            let scope = entry.location.function.lexical_scope();
+            let scope = entry.location.scope;
             counts.entry((name, scope)).or_default()[side] += 1;
         } else {
             unknown.insert(name);
@@ -216,7 +258,7 @@ fn local_anonymous_groups<'a>(
     let is_local = |entry: &Entry<'a>| {
         entry.known_owner
             && entry.name_key().is_some_and(|name| {
-                let scope = entry.location.function.lexical_scope();
+                let scope = entry.location.scope;
                 !unknown.contains(&name)
                     && counts
                         .get(&(name, scope))
@@ -249,14 +291,6 @@ pub fn match_functions<'a>(
     results
 }
 
-type MethodKey<'a> = (&'a str, &'a [ScopePart], &'a str);
-
-struct NamePairs<'a> {
-    pairs: Vec<Option<usize>>,
-    used: Vec<bool>,
-    methods: HashMap<MethodKey<'a>, &'a [ScopePart]>,
-}
-
 fn split_kind(scope: &[ScopePart]) -> (&[ScopePart], Option<&str>) {
     match scope.split_last() {
         Some((ScopePart::Container(METHOD_KIND, kind), rest)) => (rest, Some(kind)),
@@ -273,97 +307,6 @@ fn enclosing_method(scope: &[ScopePart]) -> Option<(usize, &str)> {
         }
     }
     None
-}
-
-impl<'a> NamePairs<'a> {
-    fn compatible(&self, old: &Entry<'a>, new: &Entry<'a>, exact: bool) -> bool {
-        let (Some(left), Some(right)) = (
-            old.location.function.lexical_scope(),
-            new.location.function.lexical_scope(),
-        ) else {
-            return true;
-        };
-        let (left, old_kind) = split_kind(left);
-        let (right, new_kind) = split_kind(right);
-        if left.len() != right.len() || exact && old_kind != new_kind {
-            return false;
-        }
-        // Only a paired method can carry its nested functions across a change of kind.
-        if let Some((i, name)) = enclosing_method(left) {
-            let key = (old.location.path, &left[..i], name);
-            return self.methods.get(&key).copied() == Some(&right[..i]) && left[i..] == right[i..];
-        }
-        left == right
-    }
-
-    fn record(&mut self, i: usize, j: usize, old: &Entry<'a>, new: &Entry<'a>) {
-        self.pairs[i] = Some(j);
-        self.used[j] = true;
-        let FunctionLocation { path, function } = old.location;
-        if let (Some(left), Some(right)) = (
-            function.lexical_scope(),
-            new.location.function.lexical_scope(),
-        ) && split_kind(left).1.is_some()
-        {
-            self.methods.insert((path, left, &function.name), right);
-        }
-    }
-}
-
-fn can_pair(old: &Entry<'_>, new: &Entry<'_>) -> bool {
-    if !new.known_owner {
-        return false;
-    }
-    if named(&old.location.function.name) {
-        return true;
-    }
-    // A changed owner kind prevents the usual intact declaration lookup.
-    old.name_scope() != new.name_scope()
-        && old.intact_key().is_some()
-        && old.intact_key() == new.intact_key()
-}
-
-fn name_levels(old: &[Entry<'_>]) -> BTreeMap<usize, Vec<usize>> {
-    let mut levels = BTreeMap::<_, Vec<_>>::new();
-    for (i, entry) in old.iter().enumerate() {
-        let function = entry.location.function;
-        if entry.known_owner
-            && let Some(scope) = entry.name_scope()
-            && (named(&function.name) || enclosing_method(scope).is_some())
-        {
-            levels.entry(scope.len()).or_default().push(i);
-        }
-    }
-    levels
-}
-
-fn pair_names<'a>(
-    old: &[Entry<'a>],
-    new: &[Entry<'a>],
-    old_names: &[Names<'_, 'a>],
-    reverse_names: &[Names<'_, 'a>],
-) -> (Vec<Option<usize>>, Vec<bool>) {
-    let mut matches = NamePairs {
-        pairs: vec![None; old.len()],
-        used: vec![false; new.len()],
-        methods: HashMap::new(),
-    };
-    for indices in name_levels(old).values() {
-        for exact in [true, false] {
-            for &i in indices {
-                if matches.pairs[i].is_none()
-                    && let Some(j) =
-                        old_names[i].unique(&old[i], &matches, ComparisonSide::Base, exact)
-                    && can_pair(&old[i], &new[j])
-                    && reverse_names[j].unique(&new[j], &matches, ComparisonSide::Candidate, exact)
-                        == Some(i)
-                {
-                    matches.record(i, j, &old[i], &new[j]);
-                }
-            }
-        }
-    }
-    (matches.pairs, matches.used)
 }
 
 pub(super) enum MatchEvidence {
@@ -436,62 +379,31 @@ pub(super) fn match_function_files<'a>(
 ) {
     let old = entries(old, &path_mappings.iter().copied().collect());
     let new = entries(new, &HashMap::new());
-    let new_names = candidates::by_name(&new);
-    let base_names = candidates::by_name(&old);
-    let old_names = candidates::name_matches(&old, &new_names, &new);
-    let reverse_names = candidates::name_matches(&new, &base_names, &old);
-    let (mut pairs, mut used) = pair_names(&old, &new, &old_names, &reverse_names);
-    let old_declarations = groups(&old, |i, entry| {
-        entry.declaration_key().filter(|_| pairs[i].is_none())
-    });
-    let new_declarations = groups(&new, |j, entry| {
-        entry.declaration_key().filter(|_| !used[j])
-    });
-    // Competing local declarations still make an edit ambiguous.
-    let mut intact_pairs = Vec::new();
-    for (key, candidates) in old_declarations {
-        if let [i] = candidates.as_slice()
-            && let Some([j]) = new_declarations.get(&key).map(Vec::as_slice)
-            && !old_names[*i].iter().any(|k| k != j && !used[*k])
-            && !reverse_names[*j]
-                .iter()
-                .any(|k| k != i && pairs[*k].is_none())
-        {
-            intact_pairs.push((*i, *j));
-        }
-    }
-
-    for (i, j) in intact_pairs {
-        pairs[i] = Some(j);
-        used[j] = true;
-    }
-
+    let (old, new) = pairing::pair(old, new);
+    let mut pairs = old.pairs;
+    let used: Vec<_> = new.pairs.iter().map(Option::is_some).collect();
+    let (old_names, new_names) = (old.names, new.names);
+    let (old, new) = (old.entries, new.entries);
     let (old_local, new_local) = local_anonymous_groups(&old, &new, &pairs, &used);
     let paired: Vec<_> = pairs.iter().map(Option::is_some).collect();
     let base = candidates::select(&old, &new, &used, ComparisonSide::Base, selection);
     let candidate = candidates::select(&new, &old, &paired, ComparisonSide::Candidate, selection);
     base.pair_untouched(&candidate, &mut pairs, &used, selection);
     let limit = selection.map(|_| super::report::CANDIDATE_LIMIT);
-    let mut forward = candidates::Links::new(&new, &used, &new_local, limit);
+    let mut forward = candidates::Links::new(&new, &used, &new_local, new_names, limit);
     for (i, entry) in old.iter().enumerate() {
         if let Some(j) = pairs[i] {
             emit(entry.matched(&new[j]), MatchEvidence::matched(paired[i]));
         } else if base.untouched[i].is_none() {
-            let (pair, total) =
-                forward.unresolved(ComparisonSide::Base, entry, old_names[i], old_local[i]);
+            let (pair, total) = forward.unresolved(ComparisonSide::Base, entry, old_local[i]);
             emit(pair, MatchEvidence::Identity { total });
         }
     }
 
-    let mut reverse = candidates::Links::new(&old, &paired, &old_local, limit);
+    let mut reverse = candidates::Links::new(&old, &paired, &old_local, old_names, limit);
     for (j, entry) in new.iter().enumerate() {
         if !used[j] && candidate.untouched[j].is_none() {
-            let (pair, total) = reverse.unresolved(
-                ComparisonSide::Candidate,
-                entry,
-                reverse_names[j],
-                new_local[j],
-            );
+            let (pair, total) = reverse.unresolved(ComparisonSide::Candidate, entry, new_local[j]);
             emit(pair, MatchEvidence::Identity { total });
         }
     }
