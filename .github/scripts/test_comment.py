@@ -92,9 +92,7 @@ class CommentTests(unittest.TestCase):
         entries = "\n".join(
             json.dumps([81 + i, body]) for i, body in enumerate(history)
         )
-        replies = [entries, ""]
-        if mode == "true":
-            replies.insert(0, sha)
+        replies = [sha, entries, sha, ""] if mode == "true" else [entries, ""]
         with patch.object(comment, "api", side_effect=replies) as api:
             comment.publish(
                 {"number": 7, "head": {"sha": sha}},
@@ -103,7 +101,8 @@ class CommentTests(unittest.TestCase):
                 mode,
                 refresh=refresh,
             )
-            self.assertIn("github-actions[bot]", api.call_args_list[-2].args[-1])
+            listing = api.call_args_list[1 if mode == "true" else 0]
+            self.assertIn("github-actions[bot]", listing.args[-1])
             self.assertIn(operation, api.call_args.args)
             if operation == "PATCH":
                 self.assertIn("issues/comments/", api.call_args.args[0])
@@ -172,6 +171,15 @@ class CommentTests(unittest.TestCase):
             comment.publish(self.pr, self.source, self.report, "true")
             api.assert_called_once()
             self.assertNotIn("body", api.call_args.kwargs)
+
+    def test_push_during_comment_lookup_prevents_update(self):
+        first = self.send("true", "aaaaaaa", self.report, [], "POST")
+        replies = [self.pr["head"]["sha"], json.dumps([81, first]), "bbbbbbb"]
+        with patch.object(comment, "api", side_effect=replies) as api:
+            comment.publish(self.pr, self.source, self.report, "true")
+            self.assertEqual(api.call_count, 3)
+            self.assertEqual(api.call_args_list[0], api.call_args_list[-1])
+            self.assertFalse(any("body" in call.kwargs for call in api.call_args_list))
 
     def test_missing_data_is_distinct_from_zero(self):
         first = self.send(

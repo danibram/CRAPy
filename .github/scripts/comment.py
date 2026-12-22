@@ -203,23 +203,7 @@ def api(endpoint, *options, body=None):
     )
 
 
-def publish(pr, source, report, mode, *, refresh=False):
-    slug = os.environ["GITHUB_REPOSITORY"]
-    repo = f"{os.environ['GITHUB_SERVER_URL']}/{slug}"
-    run = f"{repo}/actions/runs/{os.environ['GITHUB_RUN_ID']}"
-    number = pr["number"]
-    sha = pr["head"]["sha"]
-    root = f"repos/{slug}"
-    if (
-        mode == "true"
-        and api(f"{root}/pulls/{number}", "--jq", ".head.sha").strip() != sha
-    ):
-        print("Skipping the comment because the PR has a newer commit.")
-        return
-    scope = hashlib.sha256(os.fsencode(os.path.relpath(source))).hexdigest()[:16]
-    key = sha if mode == "per-commit" else "latest"
-    marker = f"<!-- crapy:{scope}:{key} -->"
-    endpoint = f"{root}/issues/{number}/comments"
+def comment_history(endpoint, scope, marker):
     query = (
         '.[] | select(.user.login == "github-actions[bot]") | '
         f'select(.body | startswith("<!-- crapy:{scope}:")) | [.id,.body] | @json'
@@ -231,33 +215,65 @@ def publish(pr, source, report, mode, *, refresh=False):
     existing = next(
         ((i, text) for i, text in comments if text.startswith(marker)), None
     )
-    if refresh and not existing:
-        raise ValueError("No matching bot comment for this demo commit")
+    return comments, existing
+
+
+def comparison_baseline(comments, existing, mode, scope, sha):
     previous = None
+    if existing:
+        saved, baseline = read_state(existing[1])
+        if saved:
+            previous = baseline if saved["sha"] == sha else saved
+    if mode != "per-commit" or previous:
+        return previous
+    for i, text in reversed(comments):
+        if existing and i >= existing[0]:
+            continue
+        if text.startswith(f"<!-- crapy:{scope}:latest "):
+            continue
+        return read_state(text)[0]
+    return None
+
+
+def publish(pr, source, report, mode, *, refresh=False):
+    slug = os.environ["GITHUB_REPOSITORY"]
+    repo = f"{os.environ['GITHUB_SERVER_URL']}/{slug}"
+    run = f"{repo}/actions/runs/{os.environ['GITHUB_RUN_ID']}"
+    number = pr["number"]
+    sha = pr["head"]["sha"]
+    root = f"repos/{slug}"
+
+    def stale():
+        if mode != "true":
+            return False
+        if api(f"{root}/pulls/{number}", "--jq", ".head.sha").strip() == sha:
+            return False
+        print("Skipping the comment because the PR has a newer commit.")
+        return True
+
+    if stale():
+        return
+    scope = hashlib.sha256(os.fsencode(os.path.relpath(source))).hexdigest()[:16]
+    key = sha if mode == "per-commit" else "latest"
+    marker = f"<!-- crapy:{scope}:{key} -->"
+    endpoint = f"{root}/issues/{number}/comments"
+    comments, existing = comment_history(endpoint, scope, marker)
+    previous = comparison_baseline(comments, existing, mode, scope, sha)
     if existing:
         comment_id, text = existing
         endpoint = f"{root}/issues/comments/{int(comment_id)}"
-        saved, baseline = read_state(text)
-        if saved:
-            previous = baseline if saved["sha"] == sha else saved
-        if refresh:
-            original = re.search(r"/actions/runs/([0-9]+)\)", text)
-            if original:
-                run = f"{repo}/actions/runs/{original[1]}"
-    if mode == "per-commit" and not previous:
-        for i, text in reversed(comments):
-            if existing and i >= existing[0]:
-                continue
-            if text.startswith(f"<!-- crapy:{scope}:latest "):
-                continue
-            previous, _ = read_state(text)
-            break
+        if refresh and (original := re.search(r"/actions/runs/([0-9]+)\)", text)):
+            run = f"{repo}/actions/runs/{original[1]}"
+    elif refresh:
+        raise ValueError("No matching bot comment for this demo commit")
     current, names = snapshot(report, source, sha)
     changes = comparison(previous, current, names, repo)
     body = marker + "\n" + render(report, source, repo, sha, run, changes)
     state = json.dumps([current, previous], separators=(",", ":"))
     if len(body) + len(state) < 65000:
         body += f"\n\n{STATE}{state} -->"
+    if stale():
+        return
     api(
         endpoint, "--method", "PATCH" if existing else "POST", "--input", "-", body=body
     )

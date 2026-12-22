@@ -93,6 +93,7 @@ jobs:
     steps:
       - uses: actions/checkout@v6
         with:
+          ref: ${{ github.event.pull_request.head.sha }}
           persist-credentials: false
       - uses: danibram/CRAPy@action-v1.1.0
         with:
