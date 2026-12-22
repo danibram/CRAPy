@@ -365,7 +365,11 @@ Pass `--coverage` once per report. The alias `--lcov` also works. Each report mu
 
 With `--diff`, `--coverage` applies only to the candidate. Pass `--base-coverage` once per report for the base revision. CRAPy reads each side independently and never infers one side's coverage from the other. A report given as both `--coverage` and `--base-coverage` is an error, as is a base report that matches no measured function. If `max_crap` applies, both scans need complete coverage or the result is `unverified` (exit 2). `--base-coverage` requires `--diff`.
 
-Both sides match paths against the selected working tree folder. For example, when you scan `src`, a report can name `src/f.js` by its absolute path, by `src/f.js` or by `f.js` if that suffix is unique. The base can still match a file you deleted. Both sides use the nearest `go.mod` in the working tree for Go imports. On Unix, two hard links to the same report count as one file and cannot cover both sides.
+Both sides match paths against the selected working tree folder. For example, when you scan `src`, a report can name `src/f.js` by its absolute path, by `src/f.js` or by `f.js` if that suffix is unique.
+
+For an absolute path, CRAPy first checks the name as written against the files on that side. This keeps base coverage on the original file even if you deleted it or replaced its folder with a symlink. If the name doesn't match, CRAPy resolves symlinks and `..` in the working tree until it finds a match. Two reports on the same side that reach the same file through different paths still make the run `unverified`.
+
+Both sides use the nearest `go.mod` in the working tree for Go imports. On Unix, two hard links to the same report count as one file and cannot cover both sides.
 
 With `max_crap` set, CRAPy compares scores for untouched functions, including anonymous callbacks and functions that share a name. When the usual matching rules leave an untouched function without a match, CRAPy uses its position in the file. It accounts for file renames and lines added or removed above the function. It pairs functions on the same line in source order. These pairs affect only the coverage check.
 
