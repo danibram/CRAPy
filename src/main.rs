@@ -226,6 +226,7 @@ fn print_report(report: &Report, details: bool, explain: bool) {
         print_functions(report, explain);
     }
     output::print_findings(report);
+    output::print_rules(report);
     for group in &report.clones {
         println!("Duplicate body  {}", group.join(" | "));
     }
@@ -358,7 +359,7 @@ fn run_diff(cli: &Cli, reference: &str) -> Result<(serde_json::Value, u8), Strin
         },
     });
     if !cli.json {
-        print_diff(&change, churn, &groups);
+        print_diff(&change, churn, &groups, &candidate);
     }
     Ok((envelope, code))
 }
@@ -404,7 +405,12 @@ fn run(cli: &Cli) -> Result<Report, String> {
     })
 }
 
-fn print_diff(change: &ChangeReport, churn: &crapy::git::Churn, groups: &[output::FunctionChange]) {
+fn print_diff(
+    change: &ChangeReport,
+    churn: &crapy::git::Churn,
+    groups: &[output::FunctionChange],
+    candidate: &Report,
+) {
     println!(
         "Diff {} -> {}  candidate {}  comparison {}",
         change.base_revision, change.candidate_revision, change.candidate_verdict, change.verdict
@@ -412,6 +418,7 @@ fn print_diff(change: &ChangeReport, churn: &crapy::git::Churn, groups: &[output
     for group in groups {
         group.print();
     }
+    output::print_rules(candidate);
     for (path, commits) in churn.hotspots() {
         println!("  Churn {path}  {commits} commits");
     }

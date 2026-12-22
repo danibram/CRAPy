@@ -370,7 +370,12 @@ fn metadata(n: Node, code: &str, file: &mut FileReport) {
     }
 }
 
-pub fn inspect(root: Node, code: &str, file: &mut FileReport) -> Result<(), String> {
+pub fn inspect<'tree>(
+    root: Node<'tree>,
+    code: &str,
+    file: &mut FileReport,
+    checks: &mut crate::rules::Checks<'tree>,
+) -> Result<(), String> {
     let mut stack = vec![(root, 0)];
     while let Some((n, depth)) = stack.pop() {
         let line = n.start_position().row + 1;
@@ -385,6 +390,7 @@ pub fn inspect(root: Node, code: &str, file: &mut FileReport) -> Result<(), Stri
             ));
         }
         metadata(n, code, file);
+        checks.observe(n, code);
         if let Some(group) = crate::cohesion::measure(n, code) {
             file.cohesion.push(group);
         }

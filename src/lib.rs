@@ -23,6 +23,8 @@ mod graph;
 mod health;
 pub mod hints;
 pub use health::{Bound, Measurement};
+mod rules;
+pub use rules::{Diagnostic, RuleLevel, Rules, UnavailableRule};
 mod scoring;
 mod syntax;
 pub use scoring::{Contribution, Estimate, HealthModel};
@@ -69,6 +71,11 @@ pub struct Policy {
     /// An explicit table replaces all built-in warning limits, even when empty.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub warn: Option<BTreeMap<String, usize>>,
+    #[serde(
+        deserialize_with = "rules::deserialize_table",
+        skip_serializing_if = "Rules::disabled"
+    )]
+    pub rules: Rules,
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub length_warnings: BTreeMap<String, LengthWarning>,
 }
@@ -94,6 +101,7 @@ impl Default for Policy {
             review_clones: false,
             review_cycles: false,
             warn: None,
+            rules: Rules::default(),
             length_warnings: BTreeMap::new(),
         }
     }
@@ -323,6 +331,10 @@ pub struct Report {
     pub summary: Summary,
     pub findings: Vec<Finding>,
     pub warnings: Vec<Finding>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub diagnostics: Option<Vec<Diagnostic>>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub rules_unavailable: Vec<UnavailableRule>,
     pub hints: Vec<hints::Hint>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub clones: Vec<Vec<String>>,
@@ -518,19 +530,16 @@ pub fn measure_source(name: &str, code: &str) -> Result<FileReport, String> {
         path: name,
         policy: None,
     };
-    Ok(engine::scan(&source, code)?.0)
+    Ok(engine::scan(&source, code)?.file)
 }
 
 fn scan_sources(
     root: &Path,
     paths: Vec<PathBuf>,
     coverage: &mut CoverageReports,
-    errors: &mut Vec<String>,
-    policy: &Policy,
-) -> (Vec<FileReport>, Vec<hints::Hint>) {
-    let mut hints = Vec::new();
+    report: &mut Report,
+) {
     let directory = root.is_dir();
-    let mut files = Vec::new();
     for path in paths {
         let display = if directory {
             path.strip_prefix(root).unwrap_or(&path)
@@ -540,7 +549,7 @@ fn scan_sources(
         let display = display.to_string_lossy();
         let name = engine::Source {
             path: &display,
-            policy: Some(policy),
+            policy: Some(&report.policy),
         };
         let scanned = std::fs::read_to_string(&path)
             .map_err(|e| e.to_string())
@@ -549,20 +558,23 @@ fn scan_sources(
                     .map_err(|_| "Analyzer failed while processing source".to_string())?
             });
         match scanned {
-            Ok((mut file, advice)) => {
-                for hint in advice {
-                    file.functions[hint.function_index].hint_index = Some(hints.len());
-                    hints.push(hint);
+            Ok(scanned) => {
+                let mut file = scanned.file;
+                for hint in scanned.hints {
+                    file.functions[hint.function_index].hint_index = Some(report.hints.len());
+                    report.hints.push(hint);
+                }
+                if let Some(diagnostics) = &mut report.diagnostics {
+                    diagnostics.extend(scanned.diagnostics);
                 }
                 if let Err(e) = coverage.apply(&path, &mut file) {
-                    errors.push(format!("{display}: {e}"));
+                    report.errors.push(format!("{display}: {e}"));
                 }
-                files.push(file)
+                report.files.push(file)
             }
-            Err(e) => errors.push(format!("{display}: {e}")),
+            Err(e) => report.errors.push(format!("{display}: {e}")),
         }
     }
-    (files, hints)
 }
 
 pub fn analyze(
@@ -596,23 +608,26 @@ pub fn analyze_with_coverages(
     let mut errors = Vec::new();
     let paths = discover(root, &mut errors);
     let mut coverage = CoverageReports::read(coverage_paths, &paths)?;
-    let (files, hints) = scan_sources(root, paths, &mut coverage, &mut errors, &policy);
-    errors.extend(coverage.errors());
     let mut report = Report {
         engine: engine::ENGINE,
         health_model: model.id(),
         version: env!("CARGO_PKG_VERSION"),
         verdict: "unverified",
+        diagnostics: (!policy.rules.disabled()).then(Vec::new),
+        rules_unavailable: vec![],
         policy: policy.with_warnings(),
         summary: Summary::default(),
-        hints,
+        hints: vec![],
         findings: vec![],
         warnings: vec![],
         clones: vec![],
         modules: graph::Modules::default(),
         errors,
-        files,
+        files: vec![],
     };
+    scan_sources(root, paths, &mut coverage, &mut report);
+    report.errors.extend(coverage.errors());
     evaluate(&mut report, model);
+    report.rules_unavailable = report.policy.rules.unavailable(&report.summary);
     Ok(report)
 }

@@ -10,7 +10,7 @@ fn hints(path: &str, code: &str, policy: &Policy) -> Vec<Hint> {
         path,
         policy: Some(policy),
     };
-    engine::scan(&source, code).unwrap().1
+    engine::scan(&source, code).unwrap().hints
 }
 
 fn javascript(body: &str, policy: &Policy) -> Hint {
