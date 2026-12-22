@@ -1,4 +1,4 @@
-//! Purpose: Compare touched functions in two directory snapshots.
+//! Purpose: Compare edits and coverage changes in two directory snapshots.
 //! Invariants: Both snapshots must cover the same scope and use the same policy.
 //! Verify: cargo test --locked --test compare
 
@@ -373,6 +373,62 @@ fn membership_changed_on_side(
     })
 }
 
+fn coverage_change<'a>(
+    pair: FunctionMatch<'a>,
+    policy: &crate::Policy,
+) -> Option<MetricChange<'a>> {
+    let FunctionMatch::Matched { old, new } = pair else {
+        return None;
+    };
+    if policy.max_crap.is_none() || new.function.crap? <= old.function.crap? {
+        return None;
+    }
+    let comparison = compare_function(Some(old.function), new.function, policy)
+        .expect("comparison policy was validated");
+    for rule in comparison.worsenings {
+        if rule.metric == "crap" {
+            return Some(MetricChange {
+                location: new,
+                base_location: Some(old),
+                status: ChangeStatus::Matched,
+                metric: rule.metric,
+                before: rule.before,
+                after: Some(rule.after),
+                bound: rule.bound,
+                limit: rule.limit,
+                line: rule.line,
+                worsened: true,
+            });
+        }
+    }
+    None
+}
+
+fn collect_pair<'a>(
+    report: &mut ChangeReport<'a>,
+    policy: &crate::Policy,
+    pair: FunctionMatch<'a>,
+) {
+    match pair {
+        FunctionMatch::Matched { old, new } => {
+            collect_changes(report, policy, Some(old), Some(new))
+        }
+        FunctionMatch::Added(new) => collect_changes(report, policy, None, Some(new)),
+        FunctionMatch::Removed(old) => collect_changes(report, policy, Some(old), None),
+        FunctionMatch::Unverified {
+            side,
+            function,
+            candidates,
+        } => {
+            report.errors.push(ComparisonError::Ambiguous {
+                side,
+                function,
+                candidates,
+            });
+        }
+    }
+}
+
 fn collect_changes<'a>(
     report: &mut ChangeReport<'a>,
     policy: &crate::Policy,
@@ -431,6 +487,7 @@ fn collect_changes<'a>(
 
 /// Compares touched functions using the policy shared by both scans.
 /// Each enabled review limit contributes raw evidence, including equal values.
+/// Untouched matches contribute only new or worsened CRAP violations.
 /// Scan errors and unresolved identities take precedence over worsening limits.
 pub fn compare_changes<'a>(
     base: Scan<'a>,
@@ -669,6 +726,10 @@ fn compare_changes_with_separator<'a>(
     {
         return report;
     }
+    if edits.is_empty() && policy.max_crap.is_none() {
+        report.verdict = health::verdict(!report.errors.is_empty(), false);
+        return report;
+    }
     for (path, old) in &old_files {
         if !old_seen.contains(path.as_ref())
             && let Some(new) = new_files.get(path)
@@ -685,26 +746,10 @@ fn compare_changes_with_separator<'a>(
         .map(|(path, file)| (*file, !new_without_path_claim.contains(path.as_ref())));
     for pair in match_function_files(old, new, &mappings) {
         if !pair.is_touched(&touched) && !membership_changed(&pair, &old_edits, &new_edits) {
+            report.changes.extend(coverage_change(pair, policy));
             continue;
         }
-        match pair {
-            FunctionMatch::Matched { old, new } => {
-                collect_changes(&mut report, policy, Some(old), Some(new))
-            }
-            FunctionMatch::Added(new) => collect_changes(&mut report, policy, None, Some(new)),
-            FunctionMatch::Removed(old) => collect_changes(&mut report, policy, Some(old), None),
-            FunctionMatch::Unverified {
-                side,
-                function,
-                candidates,
-            } => {
-                report.errors.push(ComparisonError::Ambiguous {
-                    side,
-                    function,
-                    candidates,
-                });
-            }
-        }
+        collect_pair(&mut report, policy, pair);
     }
     report.changes.sort_by_cached_key(|row| {
         (

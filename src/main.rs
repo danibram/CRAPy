@@ -14,6 +14,7 @@ use crapy::{
     ChangeReport, ComparisonSide, Contribution, Estimate, Experimental, HealthModel, Measurement,
     Policy, Report, Scan, analyze_with_coverages, compare_changes,
 };
+use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
@@ -63,26 +64,52 @@ struct Cli {
     base_coverage: Vec<PathBuf>,
 }
 
-fn print_terms(terms: &[Contribution], sign: char, digits: usize) {
-    for term in terms {
-        println!("    {} {sign}{:.*}", term.metric, digits, term.points);
+impl Cli {
+    fn comparison_mode(&self) -> &'static str {
+        if self.ratchet { "ratchet" } else { "diff" }
+    }
+
+    fn print_details(&self, out: &mut dyn Write, report: &Report) -> io::Result<()> {
+        if self.functions || self.explain {
+            print_functions(out, report, self.explain)?;
+        }
+        Ok(())
     }
 }
 
-fn print_estimates(estimates: &[Estimate], explain: bool, location: &str) {
+fn print_terms(
+    out: &mut dyn Write,
+    terms: &[Contribution],
+    sign: char,
+    digits: usize,
+) -> io::Result<()> {
+    for term in terms {
+        writeln!(out, "    {} {sign}{:.*}", term.metric, digits, term.points)?;
+    }
+    Ok(())
+}
+
+fn print_estimates(
+    out: &mut dyn Write,
+    estimates: &[Estimate],
+    explain: bool,
+    location: &str,
+) -> io::Result<()> {
     for estimate in estimates {
-        println!(
+        writeln!(
+            out,
             "  {location}  experimental {}  {:.4}/1",
             estimate.model, estimate.value
-        );
+        )?;
         if explain {
-            println!("    intercept {:+.4}", estimate.intercept);
-            print_terms(&estimate.contributions, '+', 4);
+            writeln!(out, "    intercept {:+.4}", estimate.intercept)?;
+            print_terms(out, &estimate.contributions, '+', 4)?;
         }
     }
+    Ok(())
 }
 
-fn print_experimental(m: &Experimental) {
+fn print_experimental(out: &mut dyn Write, m: &Experimental) -> io::Result<()> {
     let npath = m
         .npath
         .map(|v| v.to_string())
@@ -90,57 +117,88 @@ fn print_experimental(m: &Experimental) {
     let density = m
         .cognitive_density
         .map_or_else(|| "n/a".into(), |x| format!("{x:.3}"));
-    println!(
+    writeln!(
+        out,
         "  Experimental  NPath {npath}  nesting area {}  cognitive density {density}  control mix {:.2} bits",
         m.nesting_area, m.control_kind_entropy_bits
-    );
-    println!(
+    )?;
+    writeln!(
+        out,
         "    simple statements {}  repeated {}  max expression operators {}  boolean operators {}",
         m.simple_statements,
         m.local_duplicate_statements,
         m.max_expression_operators,
         m.boolean_operators
-    );
-    println!(
+    )?;
+    writeln!(
+        out,
         "    tracked variables {}  reads {}  reassignments {}  dependencies {}  peak live {}",
         m.tracked_variables,
         m.local_reads,
         m.local_reassignments,
         m.local_dependency_edges,
         m.max_live_variables
-    );
-    println!(
+    )?;
+    writeln!(
+        out,
         "    longest lifetime {} tokens  largest span {} tokens",
         m.max_variable_lifetime_tokens, m.max_variable_span_tokens
-    );
+    )?;
+    Ok(())
 }
 
-fn print_functions(report: &Report, explain: bool) {
+fn print_file_details(
+    out: &mut dyn Write,
+    file: &crapy::FileReport,
+    explain: bool,
+) -> io::Result<()> {
+    print_estimates(out, &file.estimates, explain, &file.path)?;
+    if explain && !file.objective_estimates.is_empty() {
+        writeln!(out, "  Java file estimates with v3 dimensions")?;
+        print_estimates(out, &file.objective_estimates, true, &file.path)?;
+    }
+    for c in &file.cohesion {
+        writeln!(
+            out,
+            "{}:{} {}  methods {}  connected groups {}  shared pairs {}/{}{}",
+            file.path,
+            c.line,
+            c.name,
+            c.methods,
+            c.connected_groups,
+            c.shared_member_pairs,
+            c.total_pairs,
+            if c.large_disconnected {
+                "  large_disconnected"
+            } else {
+                ""
+            }
+        )?;
+    }
+    Ok(())
+}
+
+fn print_health(out: &mut dyn Write, f: &crapy::Function) -> io::Result<()> {
+    for d in &f.health_dimensions {
+        writeln!(
+            out,
+            "  {}  {:.2}/100  {:.2} points lost overall",
+            d.name, d.health, d.points_lost
+        )?;
+    }
+    if !f.health_points_lost.is_empty() {
+        writeln!(out, "  Structural points lost")?;
+        print_terms(out, &f.health_points_lost, '-', 2)?;
+    }
+    Ok(())
+}
+
+fn print_functions(out: &mut dyn Write, report: &Report, explain: bool) -> io::Result<()> {
     for file in &report.files {
-        print_estimates(&file.estimates, explain, &file.path);
-        if explain && !file.objective_estimates.is_empty() {
-            println!("  Java file estimates with v3 dimensions");
-            print_estimates(&file.objective_estimates, true, &file.path);
-        }
-        for c in &file.cohesion {
-            println!(
-                "{}:{} {}  methods {}  connected groups {}  shared pairs {}/{}{}",
-                file.path,
-                c.line,
-                c.name,
-                c.methods,
-                c.connected_groups,
-                c.shared_member_pairs,
-                c.total_pairs,
-                if c.large_disconnected {
-                    "  large_disconnected"
-                } else {
-                    ""
-                }
-            );
-        }
+        print_file_details(out, file, explain)?;
         for f in &file.functions {
-            println!(
+            writeln!(
+                out,
                 "{}:{} {}  CC {}  cognitive {}  depth {}  lines {}  args {}  CRAP {}  health {:.2}/100  {}{}",
                 file.path,
                 f.line,
@@ -158,44 +216,60 @@ fn print_functions(report: &Report, explain: bool) {
                 } else {
                     format!("  {}", f.smells.join(", "))
                 }
-            );
+            )?;
             if explain {
-                for d in &f.health_dimensions {
-                    println!(
-                        "  {}  {:.2}/100  {:.2} points lost overall",
-                        d.name, d.health, d.points_lost
-                    );
-                }
+                print_health(out, f)?;
             }
-            if explain && !f.health_points_lost.is_empty() {
-                println!("  Structural points lost");
-                print_terms(&f.health_points_lost, '-', 2);
-            }
-            print_estimates(&f.estimates, explain, &f.name);
+            print_estimates(out, &f.estimates, explain, &f.name)?;
             if explain && let Some(metrics) = &f.experimental {
-                print_experimental(metrics);
+                print_experimental(out, metrics)?;
             }
         }
     }
+    Ok(())
 }
 
-fn print_report(report: &Report, details: bool, explain: bool) {
+fn print_header(out: &mut dyn Write, report: &Report) -> io::Result<()> {
     let s = &report.summary;
-    println!(
+    writeln!(
+        out,
         "CRAPy  {}   {} files   {} functions   {} flagged",
         report.verdict.to_uppercase(),
         s.files,
         s.functions,
         s.flagged_functions
-    );
-    println!("{}   {}", report.engine, report.health_model);
+    )?;
+    writeln!(out, "{}   {}", report.engine, report.health_model)?;
+    Ok(())
+}
+
+fn print_distributions(out: &mut dyn Write, report: &Report) -> io::Result<()> {
+    let s = &report.summary;
+    writeln!(
+        out,
+        "{:<22} {:>8} {:>10} {:>10} {:>10} {:>10}",
+        "Metric", "Count", "Min", "Mean", "P95", "Max"
+    )?;
+    for (name, d) in &s.distributions {
+        writeln!(
+            out,
+            "{name:<22} {:>8} {:>10.2} {:>10.2} {:>10.2} {:>10.2}",
+            d.measured, d.min, d.mean, d.p95, d.max
+        )?;
+    }
+    Ok(())
+}
+
+fn print_report(out: &mut dyn Write, report: &Report, cli: &Cli) -> io::Result<()> {
+    print_header(out, report)?;
     for file in &report.files {
         if !file.syntax_adaptations.is_empty() {
-            println!(
+            writeln!(
+                out,
                 "{}  grammar compatibility  {}",
                 file.path,
                 file.syntax_adaptations.join(", ")
-            );
+            )?;
         }
         if let Some(applied) = file
             .functions
@@ -203,45 +277,41 @@ fn print_report(report: &Report, details: bool, explain: bool) {
             .filter_map(|f| f.applied_health_model)
             .find(|&m| m != report.health_model)
         {
-            println!(
+            writeln!(
+                out,
                 "{}  {} unavailable for {}, using {}",
                 file.path,
                 report.health_model.trim_start_matches("crapy-structural-"),
                 file.language,
                 applied.trim_start_matches("crapy-structural-")
-            );
+            )?;
         }
     }
-    println!(
-        "{:<22} {:>8} {:>10} {:>10} {:>10} {:>10}",
-        "Metric", "Count", "Min", "Mean", "P95", "Max"
-    );
-    for (name, d) in &s.distributions {
-        println!(
-            "{name:<22} {:>8} {:>10.2} {:>10.2} {:>10.2} {:>10.2}",
-            d.measured, d.min, d.mean, d.p95, d.max
-        );
-    }
-    if details || explain {
-        print_functions(report, explain);
-    }
-    output::print_findings(report);
-    print_context(report);
-    for err in &report.errors {
-        println!("Unverified  {err}");
-    }
+    print_distributions(out, report)?;
+    print_results(out, report, cli)
 }
 
-fn print_context(report: &Report) {
+fn print_results(out: &mut dyn Write, report: &Report, cli: &Cli) -> io::Result<()> {
+    cli.print_details(out, report)?;
+    output::print_findings(out, report)?;
+    print_context(out, report)?;
+    for err in &report.errors {
+        writeln!(out, "Unverified  {err}")?;
+    }
+    Ok(())
+}
+
+fn print_context(out: &mut dyn Write, report: &Report) -> io::Result<()> {
     for group in &report.clones {
-        println!("Duplicate body  {}", group.join(" | "));
+        writeln!(out, "Duplicate body  {}", group.join(" | "))?;
     }
     for group in &report.modules.cycles {
-        println!("Cyclic imports  {}", group.join(" | "));
+        writeln!(out, "Cyclic imports  {}", group.join(" | "))?;
     }
     for path in &report.modules.possible_orphans {
-        println!("Possible orphan  {path}");
+        writeln!(out, "Possible orphan  {path}")?;
     }
+    Ok(())
 }
 
 fn measurement(value: Option<Measurement>) -> serde_json::Value {
@@ -291,6 +361,11 @@ fn scan_snapshots(
         cli.health_model,
         module_root,
     )?;
+    let candidate = if cli.context {
+        candidate.with_context_at(&cli.path)
+    } else {
+        candidate
+    };
     Ok((snapshots, base, candidate))
 }
 
@@ -319,7 +394,7 @@ fn comparison_json(
     result
 }
 
-/// Scans both snapshots and returns the envelope plus its exit code.
+/// Scans both snapshots. Text mode prints the comparison and leaves the JSON envelope null.
 fn run_diff(
     cli: &Cli,
     reference: &str,
@@ -336,6 +411,12 @@ fn run_diff(
         scan(snapshots.candidate_id(), &candidate),
         &snapshots.edits(),
     );
+    let (verdict, code) = diff_outcome(&change, cli.ratchet);
+    let churn = snapshots.churn();
+    if !cli.json {
+        let printed = print_diff(&mut io::stdout().lock(), &change, churn, cli, &candidate);
+        return Ok((serde_json::Value::Null, output_code(code, printed)));
+    }
     let groups = output::group_changes(&change, &candidate);
     let changes: Vec<_> = change
         .changes
@@ -358,8 +439,6 @@ fn run_diff(
         })
         .collect();
     let errors: Vec<String> = change.errors.iter().map(|e| format!("{e:?}")).collect();
-    let (verdict, code) = diff_outcome(&change, cli.ratchet);
-    let churn = snapshots.churn();
     let file_churn: Vec<_> = churn
         .files
         .iter()
@@ -373,7 +452,7 @@ fn run_diff(
         .map(|(path, commits)| serde_json::json!({"path": path, "commits": commits}))
         .collect();
     let envelope = serde_json::json!({
-        "mode": if cli.ratchet { "ratchet" } else { "diff" },
+        "mode": cli.comparison_mode(),
         "verdict": verdict,
         "errors": errors,
         "churn": {
@@ -387,9 +466,6 @@ fn run_diff(
         "candidate": serde_json::to_value(&candidate).map_err(|e| e.to_string())?,
         "comparison": comparison_json(&change, candidate.policy.hints.then_some(&groups), &errors, changes),
     });
-    if !cli.json {
-        print_diff(&change, churn, &groups);
-    }
     Ok((envelope, code))
 }
 
@@ -445,40 +521,65 @@ fn run(cli: &Cli) -> Result<Report, String> {
     })
 }
 
-fn print_diff(change: &ChangeReport, churn: &crapy::git::Churn, groups: &[output::FunctionChange]) {
-    println!(
+fn print_diff(
+    out: &mut dyn Write,
+    change: &ChangeReport,
+    churn: &crapy::git::Churn,
+    cli: &Cli,
+    candidate: &Report,
+) -> io::Result<()> {
+    writeln!(
+        out,
         "Diff {} -> {}  candidate {}  comparison {}",
         change.base_revision, change.candidate_revision, change.candidate_verdict, change.verdict
-    );
-    for group in groups {
-        group.print();
+    )?;
+    cli.print_details(out, candidate)?;
+    for group in output::group_changes(change, candidate) {
+        group.print(out)?;
     }
+    print_context(out, candidate)?;
     for (path, commits) in churn.hotspots() {
-        println!("  Churn {path}  {commits} commits");
+        writeln!(out, "  Churn {path}  {commits} commits")?;
     }
     for err in &change.errors {
-        println!("Unverified  {err:?}");
+        writeln!(out, "Unverified  {err:?}")?;
     }
+    Ok(())
+}
+
+fn output_code(code: u8, result: io::Result<()>) -> u8 {
+    match result {
+        Ok(()) => code,
+        Err(error) if error.kind() == io::ErrorKind::BrokenPipe => code,
+        Err(error) => {
+            eprintln!("Cannot write report: {error}");
+            2
+        }
+    }
+}
+
+fn print_json(report: &impl serde::Serialize) -> io::Result<()> {
+    let mut out = io::BufWriter::new(io::stdout().lock());
+    serde_json::to_writer(&mut out, report)?;
+    writeln!(out)?;
+    out.flush()
 }
 
 fn execute(cli: &Cli) -> Result<u8, String> {
     if let Some(reference) = &cli.diff {
         let (envelope, code) = run_diff(cli, reference, None)?;
         if cli.json {
-            println!("{envelope}");
+            return Ok(output_code(code, print_json(&envelope)));
         }
         return Ok(code);
     }
     let report = run(cli)?;
-    if cli.json {
-        println!(
-            "{}",
-            serde_json::to_string(&report).expect("serializable report")
-        );
+    let printed = if cli.json {
+        print_json(&report)
     } else {
-        print_report(&report, cli.functions, cli.explain);
-    }
-    Ok(report.exit_code())
+        print_report(&mut io::stdout().lock(), &report, cli)
+    };
+    Ok(output_code(report.exit_code(), printed))
 }
 
 fn main() -> ExitCode {
@@ -502,9 +603,9 @@ fn main() -> ExitCode {
             if cli.json {
                 let mut error = serde_json::json!({"verdict":"unverified","errors":[e]});
                 if cli.diff.is_some() {
-                    error["mode"] = "diff".into();
+                    error["mode"] = cli.comparison_mode().into();
                 }
-                println!("{error}");
+                return output_code(2, print_json(&error)).into();
             } else {
                 eprintln!("Unverified  {e}");
             }

@@ -371,6 +371,12 @@ impl Report {
         &self.warnings[function.warnings.clone()]
     }
 
+    /// Use the original project directory for orphan checks on a candidate snapshot.
+    pub fn with_context_at(mut self, root: &Path) -> Self {
+        self.scan_root = std::path::absolute(root).ok();
+        self.with_context()
+    }
+
     pub fn with_context(mut self) -> Self {
         self.modules = graph::analyze(&self.files, self.scan_root.as_deref());
         self.clones = clone_groups(&self.files, &self.policy);
