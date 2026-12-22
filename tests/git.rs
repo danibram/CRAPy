@@ -827,6 +827,48 @@ fn cr005_rule_link_case_and_git_metadata() {
 }
 
 #[test]
+fn cr080_allowlist_keeps_git_metadata_out_of_snapshots_and_orphan_searches() {
+    let repo = fixture();
+    let root = repo.path();
+    fs::create_dir_all(root.join("src/deep")).unwrap();
+    commit_file(root, "src/deep/widget.ts", "export function widget() {}\n");
+    fs::write(root.join(".gitignore"), "*\n!*/\n!*.ts\n").unwrap();
+    fs::write(root.join(".git/mentions.ts"), "// widget\n").unwrap();
+
+    let (report, code) = crapy(root, &["src", "--diff", "--context"]);
+    assert_eq!(code, 0, "{report}");
+    assert_eq!(
+        report["candidate"]["modules"]["possible_orphans"],
+        serde_json::json!(["deep/widget.ts"])
+    );
+    let snapshots = read_snapshots(root, None, Path::new(".")).unwrap();
+    assert!(!snapshots.candidate_path().join(".git").exists());
+    assert!(snapshots.edits().is_empty());
+}
+
+#[test]
+fn cr080_inherited_allowlist_rejects_stray_metadata_but_skips_nested_repositories() {
+    let repo = fixture();
+    let root = repo.path();
+    commit_file(root, "cost.ts", FIVE);
+    fs::write(root.join(".gitignore"), "*\n!*/\n!*.ts\n").unwrap();
+    let nested = root.join("src/feature");
+    fs::create_dir_all(nested.join(".git")).unwrap();
+    fs::write(nested.join("extra.ts"), SIX).unwrap();
+
+    let result = read_snapshots(root, None, Path::new("."));
+    assert!(
+        result
+            .err()
+            .is_some_and(|e| e.contains("Unsafe snapshot path"))
+    );
+
+    git(&nested, &["init", "--template="]);
+    let snapshots = read_snapshots(root, None, Path::new(".")).unwrap();
+    assert!(snapshots.edits().is_empty());
+}
+
+#[test]
 fn cr005_rejects_selected_metadata_at_either_root() {
     let repo = fixture();
     let root = repo.path();

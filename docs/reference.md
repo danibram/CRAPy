@@ -54,6 +54,8 @@ Errors take precedence over findings. A passing result says nothing about whethe
 
 `--diff` skips submodules and other nested repositories, including their ignore rules. With `--diff --context`, mentions inside those repositories do not count when CRAPy checks for orphan modules. Run CRAPy inside a submodule to compare its code.
 
+You can use `*`, `!*/` and `!*.ts` on separate lines in `.gitignore` or `.ignore` to select TypeScript files. Even when a rule includes `.git`, the comparison and orphan search skip any `.git` directory that contains `HEAD`. If a rule selects a `.git` directory without `HEAD`, the comparison reports an unsafe snapshot path.
+
 With `--json`, the result includes `mode`, `verdict`, `errors`, the full `candidate` report and a `comparison` with both verdicts, errors and metric changes. Paths in the report, changes and churn are relative to the scanned folder.
 
 If CRAPy cannot pair a function with confidence, it reports the file, first line, name and side. The message gives the total number of possible matches on the other side and lists up to three locations in source order. Text output, both JSON error lists and the MCP `compare_changes` tool use the same message.

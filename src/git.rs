@@ -642,8 +642,8 @@ fn candidate_inventory(
     Ok(())
 }
 
-fn nested_repository(dir: &Path) -> Result<bool> {
-    let marker = dir.join(".git");
+fn nested_repository(root: &Path, path: &Path) -> Result<bool> {
+    let marker = root.join(path).join(".git");
     if literal_lookup(&marker)?.as_deref() != Some(&marker) {
         return Ok(false);
     }
@@ -653,27 +653,32 @@ fn nested_repository(dir: &Path) -> Result<bool> {
         && let Err(error) = fs::symlink_metadata(marker.join("HEAD"))
         && error.kind() == std::io::ErrorKind::NotFound
     {
-        check_metadata_rules(dir)?;
+        check_metadata_rules(root, &marker)?;
     }
     Ok(true)
 }
 
-fn check_metadata_rules(dir: &Path) -> Result<()> {
+fn check_metadata_rules(root: &Path, marker: &Path) -> Result<()> {
     for name in [".ignore", ".gitignore"] {
-        let path = dir.join(name);
-        if !fs::symlink_metadata(&path)
-            .as_ref()
-            .is_ok_and(fs::Metadata::is_file)
-        {
-            continue;
-        }
-        let (rules, _) = ignore::gitignore::Gitignore::new(path);
-        match rules.matched(".git", true) {
-            ignore::Match::Whitelist(_) => {
-                return Err(format!("Unsafe snapshot path {:?}", dir.join(".git")));
+        for dir in marker.ancestors().skip(1) {
+            if !dir.starts_with(root) {
+                break;
             }
-            ignore::Match::Ignore(_) => break,
-            ignore::Match::None => {}
+            let path = dir.join(name);
+            if !fs::symlink_metadata(&path)
+                .as_ref()
+                .is_ok_and(fs::Metadata::is_file)
+            {
+                continue;
+            }
+            let (rules, _) = ignore::gitignore::Gitignore::new(path);
+            match rules.matched(marker, true) {
+                ignore::Match::Whitelist(_) => {
+                    return Err(format!("Unsafe snapshot path {marker:?}"));
+                }
+                ignore::Match::Ignore(_) => return Ok(()),
+                ignore::Match::None => {}
+            }
         }
     }
     Ok(())
@@ -722,8 +727,14 @@ impl<'a> RepositoryWalk<'a> {
     }
 
     pub(crate) fn descend(&mut self, path: &Path) -> Result<bool> {
+        // We prune nested repositories before reaching their .git directory.
+        // At the walk root an allowlist can expose .git itself on every pass.
+        if path == Path::new(".git") && fs::symlink_metadata(self.root.join(".git/HEAD")).is_ok() {
+            self.overrides.add("!/.git/").map_err(walk_error)?;
+            return Ok(false);
+        }
         safe_path(path)?;
-        if nested_repository(&self.root.join(path))? {
+        if nested_repository(self.root, path)? {
             exclude_repository(&mut self.overrides, path)?;
             return Ok(false);
         }
