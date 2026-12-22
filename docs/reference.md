@@ -364,7 +364,7 @@ CRAPy recognizes ES exports and assignments to `module.exports` or `exports.name
 
 CRAPy searches the enclosing Git repository or, outside Git, the scanned directory. It applies the scan exclusions but reads other text formats too, including HTML, JSON and Vue. It skips binary files and files over 2 MiB. A read failure suppresses the list. A mention anywhere in another file counts, even in a comment. For example, `old-parser.ts` matches `./old-parser.js` but not `old-parser-v2`. Letters, numbers, `_`, `-` and `$` count as part of the name.
 
-For a computed `import()` or `require()`, CRAPy excludes the directory in the fixed path prefix and its descendants. For example, `require(('../rates/') + name)` protects `../rates/` relative to the caller. When there's no fixed prefix, CRAPy uses the caller's directory.
+For a computed `import()` or `require()`, CRAPy excludes the directory in the fixed path prefix and its descendants. It decodes JavaScript escapes in strings and template literals, so `require(('../rates\/') + name)` protects `../rates/` relative to the caller. If the path has no fixed prefix or CRAPy cannot decode an escape, it protects the caller's directory.
 
 If the prefix resolves to the repository root, it protects every module. If it goes above the root, CRAPy ignores that prefix and keeps checking the rest of the file.
 

@@ -2,6 +2,7 @@
 //! Invariants: Only context requests inspect the project. Graph evidence never changes a verdict.
 //! Verify: cargo test --locked --test orphans --test cli
 
+mod literal;
 mod orphans;
 
 use crate::{FileReport, ScanRoot};
