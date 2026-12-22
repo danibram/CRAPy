@@ -1,0 +1,8 @@
+{
+  "id": "py-02-transcript",
+  "language": "python",
+  "file": "transcript.py",
+  "function": "summarize",
+  "request": "In summarize, count only the last local letter grade per course toward earned credits, graded credits and points. Attempts arrive oldest first. Match course codes exactly. Use the last attempt's credits and honors status even if its grade is lower or F. Only non-audit, non-transfer A, B, C, D and F attempts take part in replacement. Other entries keep their existing treatment and never displace a letter grade. Keep validating every non-audit entry in input order, including attempts later replaced.",
+  "test": "python3 -m unittest"
+}

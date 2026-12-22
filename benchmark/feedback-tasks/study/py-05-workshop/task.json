@@ -1,0 +1,8 @@
+{
+  "id": "py-05-workshop",
+  "language": "python",
+  "file": "workshop.py",
+  "function": "reserve",
+  "request": "In reserve, try each part's primary code first, then its alternatives in the listed order. Pick the first single code that can supply all units while leaving the usual buffer for that part kind and job priority. Never combine stock across codes. Record the chosen code once per filled line and deduct its units before the next line. Try alternatives even for optional parts. Skip an unfilled optional line. If a required line fails, release the entire job's picks without reconsidering earlier choices. Keep job order and leave the caller's inventory unchanged.",
+  "test": "python3 -m unittest"
+}

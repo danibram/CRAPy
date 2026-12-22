@@ -1,0 +1,8 @@
+{
+  "id": "py-01-kiln",
+  "language": "python",
+  "file": "kiln.py",
+  "function": "firings",
+  "request": "In firings, give every dry piece with glazed=True and glaze exactly 'crackle' a firing of its own. Close any open batch before it and start fresh after it. Keep the queue order even when neighboring pieces share a temperature. Two crackle pieces need separate firings. Ignore the planned glaze on unglazed pieces. Skip wet pieces as usual and apply the same clay and shelf area checks to crackle pieces as to any other dry piece.",
+  "test": "python3 -m unittest"
+}

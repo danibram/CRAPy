@@ -1,0 +1,8 @@
+{
+  "id": "py-04-markup",
+  "language": "python",
+  "file": "markup.py",
+  "function": "render",
+  "request": "In render, turn each run of consecutive quote lines outside fenced code into one <blockquote>...</blockquote> block. A quote line is exactly '>' or starts with '> ' in column one. Remove that marker and preserve all remaining spaces. Treat a bare '>' as an empty line. Escape the text as for headings, join lines with <br> and treat all markup inside as literal text. Any other line ends the run and keeps its usual meaning. Keep paragraphs separate on either side, even without blank lines. Emit a final quote at end of input.",
+  "test": "python3 -m unittest"
+}
