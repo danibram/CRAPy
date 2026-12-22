@@ -117,13 +117,7 @@ fn entries<'a>(
                 }),
         }));
     }
-    entries.sort_by_key(|e| {
-        (
-            e.location.path,
-            e.location.function.line,
-            e.location.function.end,
-        )
-    });
+    entries.sort_by_key(|e| (e.location.path, e.location.function.line));
     entries
 }
 
