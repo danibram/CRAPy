@@ -309,62 +309,63 @@ fn enclosing_method(scope: &[ScopePart]) -> Option<(usize, &str)> {
     None
 }
 
-pub(super) enum MatchEvidence {
-    Identity { total: usize },
-    CoverageOnly,
-}
-
-impl MatchEvidence {
-    fn matched(by_identity: bool) -> Self {
-        if by_identity {
-            Self::Identity { total: 0 }
-        } else {
-            Self::CoverageOnly
-        }
-    }
-}
-
 struct Unresolved<'s, 'a> {
     entries: &'s [Entry<'a>],
     // Each untouched function keeps its start line in the opposite scan.
     untouched: Vec<Option<usize>>,
 }
 
+type Position<'a> = (&'a str, &'a str, usize, (usize, usize));
+
+impl<'a> Entry<'a> {
+    fn position(&self, line: usize) -> Option<Position<'a>> {
+        Some((
+            self.mapped_path?,
+            self.language,
+            line,
+            self.location.function.span_columns?,
+        ))
+    }
+}
+
 impl<'a> Unresolved<'_, 'a> {
-    fn positions(&self, used: &[bool]) -> HashMap<(&'a str, &'a str, usize), Vec<usize>> {
+    fn positions(&self, used: &[bool]) -> HashMap<Position<'a>, Vec<usize>> {
         let mut positions = HashMap::<_, Vec<usize>>::new();
         // Push in reverse so each pop takes the next function in source order.
         for (j, entry) in self.entries.iter().enumerate().rev() {
             if !used[j]
                 && self.untouched[j].is_some()
-                && let Some(path) = entry.mapped_path
+                && let Some(key) = entry.position(entry.location.function.line)
             {
-                let key = (path, entry.language, entry.location.function.line);
                 positions.entry(key).or_default().push(j);
             }
         }
         positions
     }
 
-    // Coverage pairs remain possible matches for edited functions on either side.
+    // Reserve both locations for coverage only when the diff maps them back to each other.
     fn pair_untouched(
         &self,
         candidate: &Self,
         pairs: &mut [Option<usize>],
-        used: &[bool],
-        selection: Option<&Selection<'a, '_>>,
+        paired: &mut [bool],
+        used: &mut [bool],
     ) {
-        let Some(selection) = selection else { return };
-        if !selection.compare_coverage {
-            return;
-        }
         let mut positions = candidate.positions(used);
         for (i, entry) in self.entries.iter().enumerate() {
-            if pairs[i].is_none()
-                && let (Some(path), Some(line)) = (entry.mapped_path, self.untouched[i])
-                && let Some(indices) = positions.get_mut(&(path, entry.language, line))
+            if !paired[i]
+                && let Some(line) = self.untouched[i]
+                && let Some(key) = entry.position(line)
+                && let Some(indices) = positions.get_mut(&key)
+                && let Some(&j) = indices.last()
+                && candidate.untouched[j] == Some(entry.location.function.line)
+                && entry
+                    .location
+                    .same_declaration(&candidate.entries[j].location)
             {
                 pairs[i] = indices.pop();
+                paired[i] = true;
+                used[j] = true;
             }
         }
     }
@@ -375,28 +376,30 @@ pub(super) fn match_function_files<'a>(
     new: impl Iterator<Item = (&'a FileReport, bool)>,
     path_mappings: &[(&str, &'a str)],
     selection: Option<&Selection<'a, '_>>,
-    mut emit: impl FnMut(FunctionMatch<'a>, MatchEvidence),
+    mut emit: impl FnMut(FunctionMatch<'a>, usize),
 ) {
     let old = entries(old, &path_mappings.iter().copied().collect());
     let new = entries(new, &HashMap::new());
     let (old, new) = pairing::pair(old, new);
     let mut pairs = old.pairs;
-    let used: Vec<_> = new.pairs.iter().map(Option::is_some).collect();
+    let mut used: Vec<_> = new.pairs.iter().map(Option::is_some).collect();
     let (old_names, new_names) = (old.names, new.names);
     let (old, new) = (old.entries, new.entries);
-    let (old_local, new_local) = local_anonymous_groups(&old, &new, &pairs, &used);
-    let paired: Vec<_> = pairs.iter().map(Option::is_some).collect();
+    let mut paired: Vec<_> = pairs.iter().map(Option::is_some).collect();
     let base = candidates::select(&old, &new, &used, ComparisonSide::Base, selection);
     let candidate = candidates::select(&new, &old, &paired, ComparisonSide::Candidate, selection);
-    base.pair_untouched(&candidate, &mut pairs, &used, selection);
+    if selection.is_some() {
+        base.pair_untouched(&candidate, &mut pairs, &mut paired, &mut used);
+    }
+    let (old_local, new_local) = local_anonymous_groups(&old, &new, &pairs, &used);
     let limit = selection.map(|_| super::report::CANDIDATE_LIMIT);
     let mut forward = candidates::Links::new(&new, &used, &new_local, new_names, limit);
     for (i, entry) in old.iter().enumerate() {
         if let Some(j) = pairs[i] {
-            emit(entry.matched(&new[j]), MatchEvidence::matched(paired[i]));
+            emit(entry.matched(&new[j]), 0);
         } else if base.untouched[i].is_none() {
             let (pair, total) = forward.unresolved(ComparisonSide::Base, entry, old_local[i]);
-            emit(pair, MatchEvidence::Identity { total });
+            emit(pair, total);
         }
     }
 
@@ -404,7 +407,7 @@ pub(super) fn match_function_files<'a>(
     for (j, entry) in new.iter().enumerate() {
         if !used[j] && candidate.untouched[j].is_none() {
             let (pair, total) = reverse.unresolved(ComparisonSide::Candidate, entry, new_local[j]);
-            emit(pair, MatchEvidence::Identity { total });
+            emit(pair, total);
         }
     }
 }

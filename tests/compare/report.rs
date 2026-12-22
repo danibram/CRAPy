@@ -253,7 +253,16 @@ fn cr004_ambiguity_only_affects_touched_functions() {
         assert_eq!(report.verdict, verdict);
         if range.0 == 2 {
             assert_eq!(report.errors.len(), 2);
-            assert!(report.errors.iter().all(|error| matches!(error, ComparisonError::Ambiguous { candidates, .. } if candidates.len() == 2)));
+            for error in &report.errors {
+                let ComparisonError::Ambiguous {
+                    candidates, total, ..
+                } = error
+                else {
+                    panic!("{error}");
+                };
+                assert_eq!(*total, 1);
+                assert!(matches!(candidates.as_slice(), [peer] if peer.function.line == 2));
+            }
         }
     }
 }
@@ -652,7 +661,7 @@ fn cr004_comment_delimiters_switch_matched_function_membership() {
 }
 
 #[test]
-fn cr004_exposed_callback_requires_identity_evidence() {
+fn cr004_exposed_callback_is_new_beside_an_untouched_copy() {
     let callback = "items.map(function (x) { return x; });";
     let commented = review_scan("cost.ts", &format!("{callback}\n/*\n{callback}\n*/"));
     let exposed = review_scan("cost.ts", &format!("{callback}\n{callback}"));
@@ -665,17 +674,17 @@ fn cr004_exposed_callback_requires_identity_evidence() {
             hunks: &[hunk((2, 1), (2, 0)), hunk((4, 1), (3, 0))],
         }],
     );
-    assert_eq!(report.verdict, "unverified");
-    assert!(matches!(
-        report.errors.as_slice(),
-        [ComparisonError::Ambiguous {
-            side: ComparisonSide::Candidate,
-            function,
-            candidates,
-            total: 1,
-        }] if function.function.line == 2 && candidates.len() == 1
-    ));
-    assert!(report.changes.is_empty());
+    assert_only_added_callback(&report, &exposed.files[0].functions[1]);
+}
+
+fn assert_only_added_callback(report: &ChangeReport<'_>, added: &crapy::Function) {
+    assert_eq!(report.verdict, "continue");
+    assert!(report.errors.is_empty());
+    assert!(!report.changes.is_empty());
+    for row in &report.changes {
+        assert_eq!(row.status, ChangeStatus::Added);
+        assert!(std::ptr::eq(row.location.function, added));
+    }
 }
 
 #[test]
@@ -738,17 +747,34 @@ fn cr004_same_line_callback_membership() {
         &exposed,
         &[first_line_edit(&[hunk((1, 1), (1, 1))])],
     );
-    assert_eq!(report.verdict, "unverified");
-    assert!(matches!(
-        report.errors.as_slice(),
-        [ComparisonError::Ambiguous {
-            side: ComparisonSide::Candidate,
-            function,
-            candidates,
-            total: 1,
-        }] if function.function.line == 2 && candidates.len() == 1
-    ));
-    assert!(report.changes.is_empty());
+    assert_only_added_callback(&report, &exposed.files[0].functions[0]);
+}
+
+#[test]
+fn cr089_a_gap_inside_a_callback_keeps_its_other_side_available() {
+    let source = "call(() => {\n  return 1;\n});\ncall(() => 1);\n";
+    let before = review_scan("cost.ts", source);
+    let after = review_scan(
+        "cost.ts",
+        &source.replace("  return", "  // note\n  return"),
+    );
+    for (base, candidate, counts, side) in [
+        (&before, &after, (0, 1), ComparisonSide::Candidate),
+        (&after, &before, (1, 0), ComparisonSide::Base),
+    ] {
+        let report = compare(
+            base,
+            candidate,
+            &[first_line_edit(&[hunk((2, counts.0), (2, counts.1))])],
+        );
+        assert_eq!(report.verdict, "unverified");
+        assert!(matches!(
+            report.errors.as_slice(),
+            [ComparisonError::Ambiguous { side: actual, function, candidates, total: 1 }]
+                if *actual == side && function.function.line == 1
+                    && matches!(candidates.as_slice(), [peer] if peer.function.line == 1)
+        ));
+    }
 }
 
 #[test]
@@ -2320,13 +2346,17 @@ fn cr075_coverage_pairs_preserve_ambiguity_for_edited_callbacks() {
     assert_eq!(report.errors.len(), 2);
     for error in &report.errors {
         let ComparisonError::Ambiguous {
-            function, total, ..
+            function,
+            candidates,
+            total,
+            ..
         } = error
         else {
             panic!("{error}");
         };
         assert_eq!(function.function.line, 1);
-        assert_eq!(*total, 2);
+        assert_eq!(*total, 1);
+        assert!(matches!(candidates.as_slice(), [peer] if peer.function.line == 1));
     }
     let [row] = report.changes.as_slice() else {
         panic!("Expected one coverage regression");
