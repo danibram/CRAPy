@@ -6,6 +6,16 @@ CRAPy checks each function against fixed limits and explains which ones it excee
 
 Given the same source, language, tool version, health model and policy, a function keeps its structural score when you move the file or change its neighbors. The directory verdict covers every function you asked CRAPy to check. A new violation elsewhere can change that verdict while the original function keeps its result.
 
+## What stays stable
+
+Throughout 1.x, CRAPy keeps existing CLI options, exit codes and JSON fields and preserves their meanings. The default health model stays `crapy-structural-v2`. For the same inputs, policy and parser, `--json` returns the same values except for `version` and the experimental results below.
+
+Minor releases can change measurements in `experimental`, the `v3` and `v3-language` models, and extraction hints under `hints = true`. They can also add JSON fields and change human-readable output. A parser update can change measurements for the same file. Check `engine` for the parser name and version.
+
+Public Rust functions and types stay compatible throughout 1.x. Public structs can gain fields, so use `..Policy::default()` when building a custom `Policy`.
+
+The [compatibility test](../tests/compatibility.rs) checks CLI options, exit codes and 13 JSON reports against [output from the published 0.2.1 binary](../tests/contracts/cli-0.2.1.json). It uses the [strict policy](migration.md#keep-the-earlier-crapy-limits) to reproduce the 0.2.1 limits.
+
 ## Run it
 
 Run these examples from the root of the checkout. Build with Cargo and a C/C++ toolchain for the Tree-sitter grammars. The [toolchain file](../rust-toolchain.toml) pins Rust 1.94.0. Keep the lockfile to reproduce the parser versions.
