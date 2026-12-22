@@ -2,6 +2,7 @@
 //! Invariants: Traversal stops at nested functions. Equal lengths keep source order.
 //! Verify: cargo test --locked --test hints
 
+use super::values;
 use crate::{engine::Index, syntax};
 use big_code_analysis::tree_sitter::{Node, TreeCursor};
 use std::cmp::Reverse;
@@ -223,6 +224,11 @@ fn early_return(node: Node, block: Node, code: &str) -> bool {
 }
 
 pub(super) fn returns(block: Node, code: &str, index: &Index) -> Option<bool> {
+    let returns = control_flow(block, code, index)?;
+    (!values::needs_later_declaration(block, code, index)).then_some(returns)
+}
+
+fn control_flow(block: Node, code: &str, index: &Index) -> Option<bool> {
     let mut returns = false;
     let mut jumps = BTreeSet::new();
     let mut labels = BTreeSet::new();

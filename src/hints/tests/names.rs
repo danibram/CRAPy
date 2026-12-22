@@ -5,6 +5,59 @@
 use super::nested_extract;
 
 #[test]
+fn updating_an_underscore_parameter_can_require_both_input_and_output() {
+    let python = "def f(_):
+    if ready():
+        if valid():
+            if open():
+                _ += 1
+    return _
+";
+    let javascript = "function f(_) {
+    if (ready()) {
+        if (valid()) {
+            if (open()) { _ += 1; }
+        }
+    }
+    return _;
+}";
+    for (path, code) in [
+        ("f.py", python),
+        ("f.js", javascript),
+        ("f.ts", javascript),
+        ("f.tsx", javascript),
+    ] {
+        let block = nested_extract(path, code);
+        assert_eq!(block.inputs, ["_".to_owned()].into(), "{path}");
+        assert_eq!(block.outputs, ["_".to_owned()].into(), "{path}");
+    }
+}
+
+#[test]
+fn discards_do_not_reuse_an_unnamed_parameter() {
+    let go = "package p
+func f(_ int) {
+    if ready() {
+        if valid() {
+            if open() { _ = read() }
+        }
+    }
+}";
+    let rust = "fn f(_: i32) {
+    if ready() {
+        if valid() {
+            if open() { _ = read(); }
+        }
+    }
+}";
+    for (path, code) in [("f.go", go), ("f.rs", rust)] {
+        let block = nested_extract(path, code);
+        assert!(block.inputs.is_empty(), "{path}");
+        assert!(block.outputs.is_empty(), "{path}");
+    }
+}
+
+#[test]
 fn imports_bind_only_the_names_available_to_the_caller() {
     let code = "def f():
     import os.path, json as codec
@@ -146,5 +199,69 @@ fn a_var_loop_updates_the_binding_seen_by_an_earlier_closure() {
         let block = nested_extract("f.js", &code);
         assert_eq!(block.inputs, ["items", "x"].map(String::from).into());
         assert_eq!(block.outputs, ["x".to_owned()].into());
+    }
+}
+
+fn repeated_var(path: &str, header: &str, before: &str, body: &str) -> super::Extract {
+    let code = format!(
+        "function f(xs) {{
+    var i = 5; log(i);
+    for ({header}) {{
+        {before}
+        if (x) {{
+            {body}
+        }}
+    }}
+}}"
+    );
+    let block = nested_extract(path, &code);
+    assert_eq!(block.line, 5);
+    block
+}
+
+#[test]
+fn a_for_initializer_replaces_the_old_value_even_if_the_body_never_runs() {
+    for path in ["f.js", "f.ts", "f.tsx"] {
+        let block = repeated_var(
+            path,
+            "const x of xs",
+            "",
+            "for (var i = 0; i < x; i++) log(i); log(i);",
+        );
+        assert_eq!(block.inputs, ["x".to_owned()].into(), "{path}");
+        assert!(block.outputs.is_empty(), "{path}");
+    }
+}
+
+#[test]
+fn a_read_can_see_the_previous_iteration_before_the_var_initializer() {
+    for (before, body) in [
+        ("log(i);", "if (ready()) { var i = x; log(i); }"),
+        ("", "if (ready()) { var i = x; } log(i);"),
+        ("", "if (ready()) { var i; log(i); }"),
+        ("", "for (var i = i + 1; i < x; i++) log(i);"),
+        (
+            "",
+            "if (ready()) { read(); var i = x; function read() { return i; } }",
+        ),
+    ] {
+        let block = repeated_var("f.js", "const x of xs", before, body);
+        assert_eq!(block.inputs, ["i", "x"].map(String::from).into(), "{body}");
+        assert_eq!(block.outputs, ["i".to_owned()].into(), "{body}");
+    }
+}
+
+#[test]
+fn only_the_parts_of_the_loop_header_that_repeat_can_read_the_output() {
+    for (header, carried) in [
+        ("let x = i; x < xs.length; x++", false),
+        ("const x of choose(i, xs)", false),
+        ("let x = 0; x < i; x++", true),
+        ("let x = 0; x < xs.length; x += i", true),
+        ("const [x = i] of xs", true),
+    ] {
+        let block = repeated_var("f.js", header, "", "if (ready()) { var i = x; log(i); }");
+        assert_eq!(block.inputs.contains("i"), carried, "{header}");
+        assert_eq!(block.outputs.contains("i"), carried, "{header}");
     }
 }

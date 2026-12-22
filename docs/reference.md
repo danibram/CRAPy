@@ -224,9 +224,19 @@ Line numbers start at 1. Ranges include both endpoints. Each measurement object 
 
 Local function declarations in JavaScript and Python can supply inputs. In Python, a local class or import can also supply an input. For example, `import json as codec` binds `codec`, and `import os.path` binds `os`.
 
+In Python, JavaScript, TypeScript and TSX, `_` can be an input or output. For example, if a Python function runs `from gettext import gettext as _` before the block, a call to `_(message)` inside the block makes `_` an input. CRAPy ignores the Go blank identifier `_` and the Rust wildcard `_`.
+
 A Python `for` target or a JavaScript `var` declared in a loop can be an output if the caller reads it after the loop. JavaScript `let` and `const` declarations in the loop header stay inside the loop.
 
-CRAPy counts the names a closure reads or changes in the surrounding function. Parameters and local variables hide outer names in the closure body. CRAPy resolves parameter defaults in the enclosing scope. In JavaScript, an arrow function inherits `this` and an ordinary function has its own `this`.
+In JavaScript, TypeScript and TSX, a repeated `var` can stay local to the helper. For example, `for (var i = 0; i < n; i++)` sets `i` before the first test. CRAPy omits `i` from both lists if every read in the block follows the initializer and no later code needs the value. It keeps both the input and the output if the caller, a later loop iteration or a closure outside the block can read the result.
+
+In JavaScript, TypeScript and TSX, CRAPy skips a block that needs a `let`, `const` or `class` declared later in an enclosing scope. Even if a closure reads the value later, the caller cannot pass it to the helper yet. CRAPy considers the other candidates. A later function declaration can still supply an input.
+
+CRAPy counts the names a closure reads or changes in the surrounding function. Parameters and local variables hide outer names in the closure body.
+
+JavaScript and TypeScript evaluate defaults at call time. In `(value = total) => value`, the default can read a later change to `total`. Parameter names hide outer names throughout the parameter list, even before initialization. Variables declared in the body do not hide names in defaults. An arrow function inherits `this` and an ordinary function has its own `this`.
+
+Python evaluates defaults in the enclosing scope when it defines the function. In `lambda total=total: total`, the default reads the current outer value. A class body and its method defaults can read earlier class attributes. A bare name in a method body skips the class attributes and can refer to a variable in the enclosing function.
 
 In Python, a closure that declares `nonlocal total` needs an enclosing binding for `total`. A `for total in items:` statement in that closure writes to the enclosing binding. A comprehension such as `[total for total in items]` keeps its own loop variable.
 

@@ -3,6 +3,10 @@
 //! Verify: cargo test --locked --test hints
 
 mod events;
+mod later;
+mod repeated;
+
+pub(super) use later::needs_later_declaration;
 
 use super::blocks::{is_loop, sequence};
 use crate::engine::Index;
@@ -20,6 +24,7 @@ pub(super) struct Binding<'a> {
     nonlocal_declarations: Vec<usize>,
     reads: Vec<usize>,
     writes: Vec<usize>,
+    initializers: Vec<std::ops::Range<usize>>,
 }
 
 fn intersects(positions: &[usize], range: std::ops::Range<usize>) -> bool {
@@ -43,16 +48,16 @@ impl Binding<'_> {
         self.reads.push(pos);
     }
 
-    fn crosses_iteration(&self, block: Node) -> bool {
+    fn crosses_iteration(&self, block: Node, restarted: bool) -> bool {
         let mut child = block;
         while let Some(owner) = child.parent() {
             if owner.end_byte() > self.end {
                 break;
             }
-            if matches!(self.declaration, Some(pos) if pos >= owner.start_byte()) {
+            if !restarted && matches!(self.declaration, Some(pos) if pos >= owner.start_byte()) {
                 break;
             }
-            if is_loop(owner) && intersects(&self.reads, owner.byte_range()) {
+            if is_loop(owner) && self.reads_on_next_iteration(owner, block, restarted) {
                 return true;
             }
             child = owner;
@@ -71,7 +76,7 @@ impl Binding<'_> {
                 || intersects(&self.nonlocal_declarations, block.byte_range()))
     }
 
-    fn output(&self, block: Node, written: bool) -> bool {
+    fn output(&self, block: Node, written: bool, restarted: bool) -> bool {
         let local = matches!(self.declaration, Some(pos) if block.byte_range().contains(&pos));
         if !local && !written {
             return false;
@@ -79,7 +84,7 @@ impl Binding<'_> {
         let later = matches!(self.reads.last(), Some(&pos) if pos >= block.end_byte());
         // A closure written before the block can run after it.
         let earlier_capture = matches!(self.first_capture, Some(pos) if pos < block.start_byte());
-        later || earlier_capture || self.crosses_iteration(block)
+        later || earlier_capture || self.crosses_iteration(block, restarted)
     }
 }
 
@@ -88,10 +93,12 @@ pub(super) fn interface(bindings: &[Binding], block: Node) -> (Names, Names) {
     let mut outputs = Names::new();
     for var in bindings {
         let written = intersects(&var.writes, block.byte_range());
-        if var.input(block, written) {
+        let restarted = written && var.restarts(block);
+        let output = var.output(block, written, restarted);
+        if (!restarted || output) && var.input(block, written) {
             inputs.insert(var.name.to_owned());
         }
-        if var.output(block, written) {
+        if output {
             outputs.insert(var.name.to_owned());
         }
     }
@@ -282,6 +289,9 @@ fn python_binding_end(n: Node, parent: Node, root: Node) -> Option<usize> {
 fn scope<'tree>(n: Node<'tree>, root: Node<'tree>) -> Node<'tree> {
     let mut child = n;
     while let Some(node) = child.parent() {
+        if matches!(node.kind(), "switch_case" | "switch_default") {
+            return node.parent().unwrap_or(node);
+        }
         if node == root || sequence(node) || is_loop(node) {
             return node;
         }
@@ -294,15 +304,17 @@ fn scope<'tree>(n: Node<'tree>, root: Node<'tree>) -> Node<'tree> {
     root
 }
 
+type BindingKey<'a> = (&'a str, Option<usize>);
+
 #[derive(Default)]
 struct Locals<'a> {
     bindings: Vec<Binding<'a>>,
-    by_name: BTreeMap<&'a str, Vec<usize>>,
+    by_name: BTreeMap<BindingKey<'a>, Vec<usize>>,
 }
 
 impl<'a> Locals<'a> {
-    fn resolve(&mut self, name: &'a str, pos: usize) -> Option<usize> {
-        let indices = self.by_name.get_mut(name)?;
+    fn resolve(&mut self, key: BindingKey<'a>, pos: usize) -> Option<usize> {
+        let indices = self.by_name.get_mut(&key)?;
         while let Some(&i) = indices.last() {
             if self.bindings[i].end > pos {
                 return Some(i);
@@ -312,43 +324,49 @@ impl<'a> Locals<'a> {
         None
     }
 
-    fn define(&mut self, name: &'a str, declaration: Option<usize>, end: usize) -> usize {
+    fn define(&mut self, key: BindingKey<'a>, declaration: Option<usize>, end: usize) -> usize {
         let i = self.bindings.len();
-        self.by_name.entry(name).or_default().push(i);
+        self.by_name.entry(key).or_default().push(i);
         self.bindings.push(Binding {
-            name,
+            name: key.0,
             declaration,
             end,
             first_capture: None,
             nonlocal_declarations: Vec::new(),
             reads: Vec::new(),
             writes: Vec::new(),
+            initializers: Vec::new(),
         });
         i
     }
 
-    fn binding(&mut self, name: &'a str, at: usize, end: usize) -> &mut Binding<'a> {
-        let i = match self.resolve(name, at) {
+    fn binding(
+        &mut self,
+        (name, class): BindingKey<'a>,
+        at: usize,
+        end: usize,
+    ) -> &mut Binding<'a> {
+        if class.is_some()
+            && let Some(i) = self.resolve((name, class), at)
+        {
+            return &mut self.bindings[i];
+        }
+        let local = (name, None);
+        let i = match self.resolve(local, at) {
             Some(i) if self.bindings[i].end <= end => i,
-            _ => self.define(name, None, end),
+            _ => self.define(local, None, end),
         };
         &mut self.bindings[i]
     }
 
     fn observe(&mut self, event: Event<'a, '_>, root: Node) {
-        let Event { at, name, action } = event;
-        match action {
+        let at = event.at;
+        let name = (event.name, event.class);
+        match event.action {
             Action::Declare { pos, end } => {
                 self.define(name, Some(pos), end);
             }
-            Action::BindLocal { end } => {
-                let binding = self.binding(name, at, end);
-                if binding.declaration.is_some() {
-                    binding.writes.push(at);
-                } else {
-                    binding.declaration = Some(at);
-                }
-            }
+            Action::BindLocal { end, var } => self.binding(name, at, end).bind(at, var),
             Action::RequireNonlocal => {
                 self.binding(name, at, root.end_byte())
                     .nonlocal_declarations
