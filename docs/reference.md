@@ -68,7 +68,11 @@ With `--diff`, CRAPy pairs untouched functions across file renames and line shif
 
 When CRAPy cannot pair a touched function with confidence, it checks the candidate as if it were new. If the function meets every applicable limit, no possible match can turn it into a regression. CRAPy lists these candidates and all uncertain base functions in `comparison.unmatched`, even when a base function exceeds a limit. They leave the verdict unchanged.
 
-If an uncertain candidate violates a limit or lacks a required measurement, the comparison returns `unverified`. CRAPy lists that candidate in both `errors` and `comparison.errors`. Scan errors on either side still block the comparison.
+If the candidate violates a limit as a new function, CRAPy checks whether the violation worsens against every possible base. For example, with a nesting limit of 4 and possible bases at depths 3 and 5, depth 6 triggers `review`. Depth 5 leaves the verdict `unverified` because the deeper base could explain it.
+
+One violation that worsens against every possible base is enough for `review`. CRAPy lists the candidate in `comparison.unmatched` and adds a row to `comparison.changes` for each such violation. The row gives the candidate's measurement and limit with `status: "unmatched"`, `before: null` and `worsened: true`.
+
+An over-limit candidate stays `unverified` if every violation has a possible explanation or if CRAPy has more than 20 possible matches to check. A missing required measurement also blocks the comparison. CRAPy lists the unresolved candidate in both `errors` and `comparison.errors`. These errors and scan errors on either side take precedence over `review`. The report still includes confirmed regressions in other functions.
 
 The CLI with `--json` and the MCP `compare_changes` tool always include `unmatched` in the comparison. The list starts with base functions, then candidate functions, in source order on each side. Each message gives the function's location, name, side, total possible matches and up to three locations on the other side. Text output shows one count when the list has entries and prints each blocking error separately.
 

@@ -3,7 +3,10 @@
 //! Verify: cargo test --locked --test compare report::ambiguity
 
 use super::{compare, first_line_edit, hunk, scan};
-use crapy::{ComparisonError, ComparisonSide, FunctionMatch, Policy, match_functions};
+use crapy::{
+    Bound, ChangeStatus, ComparisonError, ComparisonSide, FunctionMatch, Measurement, Policy,
+    match_functions,
+};
 
 #[test]
 fn cr075_counts_distinct_matches_before_sampling_both_sides() {
@@ -116,6 +119,41 @@ fn cr090_only_the_callback_above_the_crap_limit_blocks() {
         ComparisonError::Ambiguous { side: ComparisonSide::Candidate, function, total: 2, .. }
             if function.function.line == 1
     ));
+}
+
+#[test]
+fn cr090_every_possible_base_must_have_a_higher_maintainability_score() {
+    let policy = Policy {
+        min_maintainability: Some(80),
+        ..Policy::default()
+    };
+    let mut base = scan(
+        &[("cost.ts", "call(() => 1);\ncall(() => 2);\n")],
+        policy.clone(),
+        None,
+    );
+    let mut candidate = scan(&[("cost.ts", "call(() => 3);\n")], policy, None);
+    base.files[0].functions[0].maintainability = Some(85.0);
+    candidate.files[0].functions[0].maintainability = Some(79.9998);
+    let hunks = [hunk((1, 2), (1, 1))];
+    let edits = [first_line_edit(&hunks)];
+    for score in [Some(79.9998), Some(79.9997), None] {
+        base.files[0].functions[1].maintainability = score;
+        let report = compare(&base, &candidate, &edits);
+        assert_eq!(report.verdict, "unverified");
+        assert!(report.changes.is_empty());
+    }
+
+    base.files[0].functions[1].maintainability = Some(79.9999);
+    let report = compare(&base, &candidate, &edits);
+    assert_eq!(report.verdict, "review");
+    let [row] = report.changes.as_slice() else {
+        panic!("Expected one maintainability violation");
+    };
+    assert_eq!(row.status, ChangeStatus::Unmatched);
+    assert_eq!(row.metric, "maintainability");
+    assert_eq!(row.bound, Bound::Min);
+    assert_eq!(row.after, Some(Measurement::Value(79.9998)));
 }
 
 #[test]

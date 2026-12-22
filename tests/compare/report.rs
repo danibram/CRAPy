@@ -1419,25 +1419,50 @@ fn cr004_b26_move_requires_intact_declaration_to_resolve_competition() {
                 continue;
             }
 
-            assert_eq!(
-                report.verdict, "unverified",
-                "{name}({parameters}), reverse={reverse}"
-            );
-            assert!(report.changes.is_empty());
-            assert_competing_moves(&report, reverse, name);
+            assert_competing_moves(&report, reverse, name, parameters);
         }
     }
 }
 
-fn assert_competing_moves(report: &ChangeReport<'_>, reverse: bool, name: &str) {
+fn assert_parameter_growth(report: &ChangeReport<'_>, name: &str) {
+    assert_eq!(report.verdict, "review");
+    assert!(report.errors.is_empty());
+    assert_eq!(report.unmatched.len(), 3);
+    let [row] = report.changes.as_slice() else {
+        panic!("Expected one parameter violation");
+    };
+    assert_eq!(row.location.function.name, name);
+    assert_eq!(row.location.path, "a.ts");
+    assert_eq!(row.line, 1);
+    assert_eq!(row.status, ChangeStatus::Unmatched);
+    assert!(row.base_location.is_none());
+    assert_eq!(row.metric, "parameters");
+    assert_eq!(row.before, None);
+    assert_eq!(row.after, Some(Measurement::Count(7)));
+    assert_eq!(row.limit, Measurement::Count(5));
+    assert!(row.worsened);
+}
+
+fn assert_competing_moves(report: &ChangeReport<'_>, reverse: bool, name: &str, parameters: &str) {
     use ComparisonSide::{Base, Candidate};
 
-    assert_eq!(report.errors.len(), 1);
-    assert_eq!(report.unmatched.len(), 2);
-    let (a_side, b_side, first_a, first_b) = if reverse {
-        (Candidate, Base, &report.errors, &report.unmatched)
+    let over_limit = if reverse && parameters == "a,b,c,d,e,f,g" {
+        assert_parameter_growth(report, name);
+        &report.unmatched
     } else {
-        (Base, Candidate, &report.unmatched, &report.errors)
+        assert_eq!(
+            report.verdict, "unverified",
+            "{name}({parameters}), reverse={reverse}"
+        );
+        assert!(report.changes.is_empty());
+        assert_eq!(report.errors.len(), 1);
+        assert_eq!(report.unmatched.len(), 2);
+        &report.errors
+    };
+    let (a_side, b_side, first_a, first_b) = if reverse {
+        (Candidate, Base, over_limit, &report.unmatched)
+    } else {
+        (Base, Candidate, &report.unmatched, over_limit)
     };
     for (line, origin, messages) in [(1, name, first_a), (2, "cost", &report.unmatched)] {
         assert!(messages.iter().any(|message| matches!(message,
