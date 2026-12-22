@@ -10,6 +10,9 @@ nesting = 4
 clone_min_tokens = 40
 identical_branches = 0
 
+# Experimental extraction hints
+# hints = true
+
 # Uncomment a limit to require review above it.
 # cyclomatic = 10
 # parameters = 5

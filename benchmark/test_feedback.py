@@ -57,9 +57,13 @@ import json, os, shutil, subprocess, sys
 from pathlib import Path
 check = subprocess.run(["./check"], capture_output=True, text=True)
 seen = sorted(str(p) for p in Path(".").rglob("*") if ".git/" not in str(p))
+settings = json.loads(Path("../settings.json").read_text())
+policy = Path("../policy.toml").resolve()
+private = (str(policy) in settings["sandbox"]["filesystem"]["denyRead"]
+           and f"Read(/{policy})" in settings["permissions"]["deny"])
 with open(os.environ["STUB_LOG"], "a") as log:
     log.write(json.dumps({"args": sys.argv[1:], "check": check.stdout, "code": check.returncode,
-                          "files": seen, "crapy": shutil.which("crapy"), "shell": os.environ.get("SHELL")}) + "\\n")
+                          "private_policy": private, "files": seen, "crapy": shutil.which("crapy"), "shell": os.environ.get("SHELL")}) + "\\n")
 Path("bill.py").write_text(os.environ["STUB_CODE"])
 Path("test_bill.py").write_text("raise SystemExit(1)")
 usage = {"input_tokens": 5, "output_tokens": 7, "cache_read_input_tokens": 0, "cache_creation_input_tokens": 0}
@@ -133,7 +137,11 @@ class FeedbackTests(unittest.TestCase):
         self.assertEqual(codes, {"none": 0, "sentence": 0, "crapy": 1, "hints": 1})
 
     def test_a_record_keeps_what_the_study_needs(self):
-        for record in self.run_study():
+        records = self.run_study()
+        for call in self.calls():
+            self.assertTrue(call["private_policy"])
+            self.assertNotIn("policy.toml", call["files"])
+        for record in records:
             self.assertTrue(record["tests_pass"], "the original test runs, not the one the agent broke")
             self.assertTrue(record["hidden_pass"])
             self.assertEqual(record["check_calls"], 1)

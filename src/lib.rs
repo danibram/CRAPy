@@ -66,6 +66,8 @@ pub struct Policy {
     pub clone_min_tokens: usize,
     pub review_clones: bool,
     pub review_cycles: bool,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub hints: bool,
     /// An explicit table replaces all built-in warning limits, even when empty.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub warn: Option<BTreeMap<String, usize>>,
@@ -93,6 +95,7 @@ impl Default for Policy {
             clone_min_tokens: 40,
             review_clones: false,
             review_cycles: false,
+            hints: false,
             warn: None,
             length_warnings: BTreeMap::new(),
         }
@@ -325,7 +328,8 @@ pub struct Report {
     pub summary: Summary,
     pub findings: Vec<Finding>,
     pub warnings: Vec<Finding>,
-    pub hints: Vec<hints::Hint>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub hints: Option<Vec<hints::Hint>>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub clones: Vec<Vec<String>>,
     #[serde(skip_serializing_if = "graph::Modules::is_empty")]
@@ -337,8 +341,19 @@ pub struct Report {
 }
 
 impl Report {
+    fn index_hints(&mut self, scanned: engine::ScannedFile) -> FileReport {
+        let mut file = scanned.file;
+        if let Some(hints) = &mut self.hints {
+            for hint in scanned.hints {
+                file.functions[hint.function_index].hint_index = Some(hints.len());
+                hints.push(hint);
+            }
+        }
+        file
+    }
+
     pub fn hint_for(&self, function: &Function) -> Option<&hints::Hint> {
-        self.hints.get(function.hint_index?)
+        self.hints.as_ref()?.get(function.hint_index?)
     }
 
     pub fn findings_for(&self, function: &Function) -> &[Finding] {
@@ -541,7 +556,7 @@ fn scan_sources(
         let display = display.to_string_lossy();
         let name = engine::Source {
             path: &display,
-            policy: Some(&report.policy),
+            policy: report.policy.hints.then_some(&report.policy),
         };
         let scanned = std::fs::read_to_string(&path)
             .map_err(|e| e.to_string())
@@ -551,11 +566,7 @@ fn scan_sources(
             });
         match scanned {
             Ok(scanned) => {
-                let mut file = scanned.file;
-                for hint in scanned.hints {
-                    file.functions[hint.function_index].hint_index = Some(report.hints.len());
-                    report.hints.push(hint);
-                }
+                let mut file = report.index_hints(scanned);
                 if let Err(e) = coverage.apply(&path, &mut file) {
                     report.errors.push(format!("{display}: {e}"));
                 }
@@ -602,9 +613,9 @@ pub fn analyze_with_coverages(
         health_model: model.id(),
         version: env!("CARGO_PKG_VERSION"),
         verdict: "unverified",
+        hints: policy.hints.then(Vec::new),
         policy: policy.with_warnings(),
         summary: Summary::default(),
-        hints: vec![],
         findings: vec![],
         warnings: vec![],
         clones: vec![],

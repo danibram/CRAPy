@@ -60,23 +60,9 @@ Desde el repositorio de CRAPy, ejecuta `crapy examples/review/shipping.ts --expl
 
 La puntuación de salud estructural va de 0 a 100. Una cifra alta indica una estructura más sencilla según el modelo. El veredicto depende de los límites que hayas configurado. Una función puede tener buena puntuación y superar uno de esos límites.
 
-### Cuándo extraer un bloque
+### Sugerencias experimentales de extracción
 
-Ejecuta `cargo run --locked -- tests/acceptance/cr064.py` desde la raíz del repositorio de CRAPy. El informe incluye esta sugerencia para [`draw`](../tests/acceptance/cr064.py#L84-L105).
-
-```text
-tests/acceptance/cr064.py:84 draw  cognitive 22.00 (max 20)
-  Lines 100-102 contribute 5 cognitive points.
-  Extract lines 97-102 with 4 inputs [per_language, queues, seen, taken]. This leaves cognitive 9.
-  The caller keeps 15 code lines and nesting 2.
-  The block has no outputs and no early return.
-  The extracted function has cognitive 7, nesting 2, 6 code lines.
-  Both functions meet the cognitive, nesting and length limits. Stop here.
-```
-
-Las líneas 100 a 102 suman cinco puntos de complejidad cognitiva. CRAPy propone extraer [el bucle entero](../tests/acceptance/cr064.py#L97-L102). Así, la complejidad de `draw` bajaría de 22 a 9 y la nueva función tendría 7 puntos.
-
-Extrae el bloque solo si puedes darle un nombre que describa lo que hace. Aquí encaja `take_one_per_project` porque el bucle toma como máximo una muestra por proyecto. Revisa las [entradas y salidas](reference.md#extraction-hints). Aunque el informe dice "no outputs", el bucle quita elementos de las colas y modifica `seen` y `taken`. Conserva esos cambios, ejecuta las pruebas y vuelve a pasar CRAPy. Cuando ambas funciones cumplan los límites, deja de dividirlas.
+Para activar las [sugerencias de extracción](reference.md#extraction-hints), añade `hints = true` al principio de `policy.toml` y ejecuta `crapy src --config policy.toml`. En [CR-066](../research/feedback.md), el código generado con sugerencias perdió en 9 de 12 tareas frente al generado solo con los hallazgos.
 
 ## Ejemplos en pull requests
 

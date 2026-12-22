@@ -4,7 +4,7 @@
 //! Invariants: Every check is a pure function over guide text with a negative control on a changed copy.
 //!   The screenshot is pinned by its BLAKE3 digest, so only the captured image passes.
 //! Verify: cargo test --locked --test guide cr018_
-//! Verify: cargo test --locked --test guide cr065_ replays the extraction hint in both guides.
+//! Verify: cargo test --locked --test guide cr065_ checks how both guides enable extraction hints.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -252,35 +252,39 @@ fn cr018_shipping_examples_replay_as_the_guides_say() {
     );
 }
 
-#[test]
-fn cr065_both_guides_quote_the_complete_hint_for_draw() {
-    let path = "tests/acceptance/cr064.py";
-    let output = Command::new(env!("CARGO_BIN_EXE_crapy"))
-        .current_dir(root())
-        .arg(path)
-        .output()
-        .unwrap();
-    assert_eq!(output.status.code(), Some(1));
-    let stdout = String::from_utf8(output.stdout).unwrap();
-    let start = stdout.find(path).expect("a finding for the example");
-    let mut expected = String::new();
-    for line in stdout[start..].split_inclusive('\n') {
-        if !expected.is_empty() && !line.starts_with("  ") {
-            break;
+fn explains_optional_hints(text: &str, study: &str) -> bool {
+    let advice = [
+        "Extract lines",
+        "cognitive points.",
+        "Stop here.",
+        "No suitable block",
+    ];
+    for phrase in advice {
+        if text.contains(phrase) {
+            return false;
         }
-        expected.push_str(line);
     }
-    assert!(
-        expected.contains(" draw ") && expected.contains("Extract lines"),
-        "{stdout}"
-    );
-    for (guide, _) in GUIDES {
+    text.contains("hints = true")
+        && text.contains("--config policy.toml")
+        && text.contains(&format!("]({study})"))
+}
+
+#[test]
+fn cr065_both_guides_explain_how_to_enable_hints_without_quoting_one() {
+    for (guide, study) in [
+        ("README.md", "research/feedback.md"),
+        ("docs/es.md", "../research/feedback.md"),
+    ] {
         let text = read(guide);
-        assert!(
-            blocks(&text).contains(&expected),
-            "{guide} should quote\n{expected}"
-        );
-        let changed = text.replace("Extract lines", "Extract other lines");
-        assert!(!blocks(&changed).contains(&expected));
+        assert!(explains_optional_hints(&text, study), "{guide}");
+        for required in ["hints = true", "--config policy.toml", study] {
+            let changed = text.replace(required, "");
+            assert!(
+                !explains_optional_hints(&changed, study),
+                "{guide}: {required}"
+            );
+        }
+        let quoted = format!("{text}\n```text\n  Extract lines 97-102 with 4 inputs.\n```");
+        assert!(!explains_optional_hints(&quoted, study), "{guide}");
     }
 }

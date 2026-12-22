@@ -293,11 +293,11 @@ fn scan_snapshots(
 
 fn comparison_json(
     change: &ChangeReport,
-    groups: &[output::FunctionChange],
+    hint_groups: Option<&[output::FunctionChange]>,
     errors: &[String],
     changes: Vec<serde_json::Value>,
 ) -> serde_json::Value {
-    serde_json::json!({
+    let mut result = serde_json::json!({
         "base": change.base_revision,
         "candidate": change.candidate_revision,
         "base_verdict": change.base_verdict,
@@ -305,8 +305,15 @@ fn comparison_json(
         "verdict": change.verdict,
         "errors": errors,
         "changes": changes,
-        "hints": groups.iter().filter_map(output::FunctionChange::hint).collect::<Vec<_>>(),
-    })
+    });
+    if let Some(groups) = hint_groups {
+        let hints: Vec<_> = groups
+            .iter()
+            .filter_map(output::FunctionChange::hint)
+            .collect();
+        result["hints"] = serde_json::json!(hints);
+    }
+    result
 }
 
 /// Scans both snapshots and returns the envelope plus its exit code.
@@ -371,7 +378,7 @@ fn run_diff(cli: &Cli, reference: &str) -> Result<(serde_json::Value, u8), Strin
             "diagnostics": churn.diagnostics,
         },
         "candidate": serde_json::to_value(&candidate).map_err(|e| e.to_string())?,
-        "comparison": comparison_json(&change, &groups, &errors, changes),
+        "comparison": comparison_json(&change, candidate.policy.hints.then_some(&groups), &errors, changes),
     });
     if !cli.json {
         print_diff(&change, churn, &groups);

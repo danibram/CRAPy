@@ -29,7 +29,11 @@ def tests(folders, command):
 
 
 def scan(path):
-    run = subprocess.run([CRAPY, str(path), "--json"], capture_output=True, text=True, timeout=60)
+    with tempfile.TemporaryDirectory() as temp:
+        policy = Path(temp) / "policy.toml"
+        policy.write_text("hints = true\n")
+        command = [CRAPY, str(path), "--config", policy, "--json"]
+        run = subprocess.run(command, capture_output=True, text=True, timeout=60)
     return json.loads(run.stdout)
 
 
