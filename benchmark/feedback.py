@@ -41,7 +41,7 @@ with tempfile.NamedTemporaryFile(dir=root / ".e1", prefix="request-") as request
         if time.monotonic() >= deadline:
             sys.exit("Check timed out")
         time.sleep(0.02)
-    messages = json.loads(reply.read_text())
+    analysis_status, messages = json.loads(reply.read_text())
 for message in messages:
     print(message, flush=True)
 with tempfile.TemporaryDirectory() as temp:
@@ -49,7 +49,7 @@ with tempfile.TemporaryDirectory() as temp:
     shutil.copytree(root, temp, dirs_exist_ok=True, symlinks=True, ignore=ignore)
     shutil.copytree(root.parent / "public", temp, dirs_exist_ok=True)
     status = subprocess.call({command!r}, cwd=temp)
-sys.exit(1 if status or messages else 0)
+sys.exit(1 if status or analysis_status else 0)
 """
 
 
@@ -109,19 +109,19 @@ def measures(work, binary, filename, stage):
 
 def findings(work, binary, filename, arm):
     if arm == "none":
-        return []
+        return 0, []
     run = scan_task_file(work, binary, filename)
     if not run:
-        return [f"Cannot read {filename}"]
+        return 1, [f"Cannot read {filename}"]
     lines = run.stdout.splitlines()
     prefixes = (f"{filename}:", f"Warning  {filename}:", "Unverified  ")
     start = next((i for i, line in enumerate(lines) if line.startswith(prefixes)), len(lines))
     messages = lines[start:]
     if run.returncode and not messages:
-        return [f"Cannot analyze {filename}"]
+        messages = [f"Cannot analyze {filename}"]
     if arm == "crapy":
-        return [line for line in messages if not line.startswith("  ")]
-    return messages
+        messages = [line for line in messages if not line.startswith("  ")]
+    return run.returncode, messages
 
 
 def checks(work, binary, filename, arm, stop):
@@ -133,9 +133,9 @@ def checks(work, binary, filename, arm, stop):
             if reply.exists():
                 continue
             counts["check_calls"] += 1
-            messages = findings(work, binary, filename, arm)
+            status, messages = findings(work, binary, filename, arm)
             pending = replies / "pending"
-            pending.write_text(json.dumps(messages))
+            pending.write_text(json.dumps([status, messages]))
             pending.replace(reply)
             counts["hints_shown"] += any(line.startswith("  Extract lines ") for line in messages)
     return counts
@@ -268,7 +268,7 @@ def main():
     parser.add_argument("--tasks", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--crapy", default=os.environ.get("CRAPY") or agents.ROOT / "target/debug/crapy")
-    parser.add_argument("--model", default="claude-sonnet-5-5")
+    parser.add_argument("--model", default="claude-sonnet-5-6")
     parser.add_argument("--repeats", type=int, default=2)
     args = parser.parse_args()
     if args.repeats < 1:

@@ -80,7 +80,7 @@ Run [feedback.py](feedback.py) from the CRAPy root with an authenticated Claude 
 ```sh
 cargo build --locked
 python3 benchmark/feedback.py --tasks /path/to/tasks --out /path/to/run \
-  --crapy target/debug/crapy --model claude-sonnet-5-5 --repeats 2
+  --crapy target/debug/crapy --model claude-sonnet-5-6 --repeats 2
 ```
 
 Each task runs twice by default in each arm. `./check` runs the original tests alone in `none`, adds findings under the default limits in `crapy` and includes extraction advice in `hints`. Each trial gets a fresh checkout, $1 and 900 seconds.
