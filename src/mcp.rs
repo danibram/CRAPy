@@ -102,11 +102,11 @@ fn tool_definitions() -> Value {
         },
         {
             "name": "compare_changes",
-            "description": "Compare the working tree with a Git revision and return the full crapy --diff JSON report. All paths are relative to the server root.",
+            "description": "Compare a folder with a Git revision and return the full crapy --diff JSON report. Input paths are relative to the server root. Report paths are relative to the folder.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
-                    "path": {"type": "string", "description": "Git working tree root"},
+                    "path": {"type": "string", "description": "Folder in a Git working tree, relative to the server root"},
                     "base": {"type": "string", "default": "HEAD", "description": "Git revision"},
                     "coverage": {"type": "array", "items": {"type": "string"}, "description": "Working tree coverage reports"},
                     "base_coverage": {"type": "array", "items": {"type": "string"}, "description": "Base revision coverage reports"},

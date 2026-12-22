@@ -982,6 +982,51 @@ fn commit_file(root: &Path, name: &str, body: &str) {
     git(root, &["commit", "-m", name]);
 }
 
+#[cfg(unix)]
+#[test]
+fn cr033_git_paths_preserve_whitespace_and_compose_with_selection() {
+    let parent = tempfile::tempdir().unwrap();
+    let root = parent.path().join("répo \n");
+    let folder = root.join(" área\nweb \n");
+    let source = folder.join("core");
+    fs::create_dir_all(&source).unwrap();
+    git(&root, &["init", "--template="]);
+    commit_file(&source, "cost.ts", FIVE);
+    fs::write(source.join("cost.ts"), SIX).unwrap();
+
+    let snapshots = read_snapshots(&folder, None, Path::new("core")).unwrap();
+    let base = snapshots.base_path().join("cost.ts");
+    let candidate = snapshots.candidate_path().join("cost.ts");
+    assert_eq!(fs::read_to_string(base).unwrap(), FIVE);
+    assert_eq!(fs::read_to_string(candidate).unwrap(), SIX);
+    let files = &snapshots.churn().files;
+    assert_eq!(files.len(), 1);
+    assert_eq!(files[0].path, "cost.ts");
+    assert_eq!(files[0].base_path.as_deref(), Some("cost.ts"));
+    assert_eq!(files[0].commits, Some(1));
+}
+
+#[test]
+fn cr033_nested_selection_rejects_metadata_and_escapes() {
+    let repo = fixture();
+    let root = repo.path();
+    let folder = root.join("app");
+    fs::create_dir(&folder).unwrap();
+    commit_file(&folder, "cost.ts", FIVE);
+    for selection in [Path::new(".."), root, Path::new(".git")] {
+        assert!(read_snapshots(&folder, None, selection).is_err());
+    }
+    for metadata in [root.join(".git/objects"), folder.join(".git/data")] {
+        fs::create_dir_all(&metadata).unwrap();
+        assert!(read_snapshots(&metadata, None, Path::new(".")).is_err());
+    }
+    #[cfg(unix)]
+    {
+        std::os::unix::fs::symlink(root, folder.join("alias")).unwrap();
+        assert!(read_snapshots(&folder, None, Path::new("alias/app")).is_err());
+    }
+}
+
 const STRICT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/examples/strict.toml");
 
 fn crapy(root: &Path, args: &[&str]) -> (serde_json::Value, i32) {

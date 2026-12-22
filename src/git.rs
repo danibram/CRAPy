@@ -226,6 +226,10 @@ fn native_path(raw: &[u8]) -> Result<&Path> {
             String::from_utf8_lossy(raw)
         ));
     }
+    os_path(raw)
+}
+
+fn os_path(raw: &[u8]) -> Result<&Path> {
     #[cfg(unix)]
     {
         use std::os::unix::ffi::OsStrExt;
@@ -875,25 +879,38 @@ fn candidate_id(candidate: &Path, paths: &BTreeSet<PathBuf>) -> Result<String> {
     Ok(format!("working:{}", digest.finalize()))
 }
 
-/// Reads a commit and the current working bytes under a repository-relative directory.
+fn git_directory(dir: &Path, option: &str) -> Result<PathBuf> {
+    // Each path can contain newlines. Remove only Git's final line feed.
+    let output = checked(git(dir).args(["rev-parse", option]))?;
+    let raw = output
+        .strip_suffix(b"\n")
+        .ok_or("Missing Git path terminator")?;
+    Ok(os_path(raw)?.to_owned())
+}
+
+fn working_tree(repo: &Path) -> Result<(PathBuf, PathBuf)> {
+    let repo = io(repo.canonicalize())?;
+    let root = io(git_directory(&repo, "--show-toplevel")?.canonicalize())?;
+    let prefix = git_directory(&repo, "--show-prefix")?;
+    if !prefix.as_os_str().is_empty() {
+        safe_path(&prefix)?;
+    }
+    if io(root.join(&prefix).canonicalize())? != repo {
+        return Err("Git prefix does not match the requested directory".into());
+    }
+    Ok((root, prefix))
+}
+
+/// Reads a commit and the current working bytes under a directory relative to `repo`.
+/// `repo` can be any directory in the working tree.
 /// The returned paths remain available for the lifetime of the snapshots.
 pub fn read_snapshots(repo: &Path, reference: Option<&str>, selection: &Path) -> Result<Snapshots> {
-    let selection = if selection == Path::new(".") {
-        Path::new("")
-    } else {
-        selection
-    };
-    if !selection.as_os_str().is_empty() {
+    let (repo, mut prefix) = working_tree(repo)?;
+    if selection != Path::new(".") && !selection.as_os_str().is_empty() {
         safe_path(selection)?;
+        prefix.push(selection);
     }
-    let repo = io(repo.canonicalize())?;
-    let prefix = checked(git(&repo).args(["rev-parse", "--show-prefix"]))?;
-    if prefix != b"\n"
-        || checked(git(&repo).args(["rev-parse", "--is-inside-work-tree"]))? != b"true\n"
-    {
-        return Err("Expected a Git working tree root".into());
-    }
-    let source = directory(&repo, selection)?;
+    let source = directory(&repo, &prefix)?;
     let oid = resolve_object(&repo, reference.unwrap_or("HEAD"))?;
     let base_sha = resolve_object(&repo, &format!("{oid}^{{commit}}"))?;
 
