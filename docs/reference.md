@@ -316,6 +316,8 @@ In TypeScript and TSX, the grammar can read a call like `f<import('./m').Row>(x)
 
 An import type requires one string literal. Type arguments can follow the imported name, as in `import('./m').Row<C>`. Putting them on `import` itself makes the file unverified.
 
+A template tag with nested type arguments counts as one call. CRAPy checks the type list and verifies that the tag ends where the list begins. It treats `` sql<Array<Row>>`x` `` and `` sql<Array<Row> >`x` `` as identical when comparing branches. A shift such as `` x >> `1` `` adds no call.
+
 | Adaptation | Syntax |
 | --- | --- |
 | `go_new_expression` | An expression in `new(f(1))` |

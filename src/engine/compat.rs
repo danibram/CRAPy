@@ -9,6 +9,7 @@ mod go;
 mod jsx;
 mod names;
 mod rust;
+mod tags;
 mod types;
 mod using_name;
 mod variance;
@@ -144,7 +145,7 @@ enum Fill {
     Blank(Blank),
     GoNew,
     ImportType,
-    TaggedTemplate,
+    TaggedTemplate(tags::Tag),
     ExportAttributes(usize),
     AbstractOverride,
     JsxAmpersand,
@@ -167,7 +168,7 @@ impl Fill {
             Self::Blank(kind) => kind.label(),
             Self::GoNew => "go_new_expression",
             Self::ImportType => "typescript_import_type",
-            Self::TaggedTemplate => "typescript_tagged_template",
+            Self::TaggedTemplate(_) => "typescript_tagged_template",
             Self::ExportAttributes(_) => "export_attributes",
             Self::AbstractOverride => "typescript_abstract_override",
             Self::JsxAmpersand => "jsx_ampersand",
@@ -181,7 +182,7 @@ impl Fill {
             Self::Blank(kind) => kind.valid(n, pos, len),
             Self::GoNew => go::valid_new(n, pos),
             Self::ImportType => types::valid_import(n, pos..pos + len),
-            Self::TaggedTemplate => types::valid_tag(n, pos..pos + len),
+            Self::TaggedTemplate(tag) => tag.valid(n, pos..pos + len),
             Self::ExportAttributes(source_end) => attributes::valid(root, source_end),
             Self::AbstractOverride => types::valid_field(n, pos),
             Self::JsxAmpersand => jsx::valid(n),
@@ -422,12 +423,32 @@ fn apply(code: &str, changes: &[(usize, Change)]) -> (String, Vec<&'static str>)
     )
 }
 
+fn probe<E>(
+    root: Node,
+    code: &str,
+    changes: &mut Vec<(usize, Change)>,
+    parse: impl Fn(&str) -> Result<Ast, E>,
+) -> Option<(Ast, Vec<&'static str>)> {
+    // Probe all calls together, restore runtime imports, then allow one pass for nested calls.
+    for _ in 0..3 {
+        if changes.is_empty() {
+            break;
+        }
+        let (adjusted, labels) = apply(code, changes);
+        let retry = parse(&adjusted).ok()?;
+        let tree = retry.as_tree_sitter().root_node();
+        if !types::prune_imports(root, tree, changes) {
+            return Some((retry, labels));
+        }
+    }
+    None
+}
+
 fn collect(root: Node, code: &str, lang: LANG) -> Result<Vec<(usize, Change)>, String> {
     let mut changes = Vec::new();
     if matches!(lang, LANG::Typescript | LANG::Tsx) {
         types::imports(root, code, &mut changes)?;
         split_imports(root, code, &mut changes);
-        types::nested_tags(root, code, &mut changes);
     }
     if !root.has_error() {
         return Ok(changes);
@@ -453,6 +474,12 @@ fn script_edits(root: Node, code: &str, lang: LANG, changes: &mut Vec<(usize, Ch
     }
 }
 
+#[derive(Default)]
+struct Edits {
+    changes: Vec<(usize, Change)>,
+    erased: Erased,
+}
+
 pub(super) struct Parsed {
     pub ast: Ast,
     pub labels: Vec<&'static str>,
@@ -472,12 +499,15 @@ impl Parsed {
         original: Node,
         retry: Ast,
         code: &str,
-        changes: &[(usize, Change)],
+        edits: Edits,
         mut labels: Vec<&'static str>,
     ) -> Result<Self, String> {
+        let changes = &edits.changes;
         types::validate_imports(original, changes, &mut labels)?;
         let ast = using_name::restore(retry, code, changes)?;
-        let erased = Erased::collect(original, ast.as_tree_sitter().root_node(), changes);
+        let erased = edits
+            .erased
+            .collect(original, ast.as_tree_sitter().root_node(), changes);
         Ok(Self {
             ast,
             labels,
@@ -511,26 +541,21 @@ pub(super) fn parse(name: &str, code: &str, lang: LANG) -> Result<Parsed, String
         |text: &str| Ast::parse(Source::new(lang, text.as_bytes()).with_name(Some(name.into())));
     let original = parse(code).map_err(|e| e.to_string())?;
     let root = original.as_tree_sitter().root_node();
-    let mut changes = collect(root, code, lang)?;
-    // Probe all calls together, restore runtime imports, then allow one pass for nested calls.
-    for _ in 0..3 {
-        if changes.is_empty() {
-            return Ok(Parsed::original(original));
-        }
-        let (adjusted, labels) = apply(code, &changes);
-        let Ok(retry) = parse(&adjusted) else {
-            break;
-        };
-        let tree = retry.as_tree_sitter().root_node();
-        if types::prune_imports(root, tree, &mut changes) {
-            continue;
-        }
-        if !tree.has_error() && changes.iter().all(|&(pos, change)| change.valid(tree, pos)) {
-            return Parsed::adapted(root, retry, code, &changes, labels);
-        }
-        break;
+    let mut edits = Edits {
+        changes: collect(root, code, lang)?,
+        erased: Erased::default(),
+    };
+    if matches!(lang, LANG::Typescript | LANG::Tsx) && code.contains('`') {
+        tags::collect(root, code, &mut edits);
     }
-    fallback(original, &changes)
+    let changes = &mut edits.changes;
+    if let Some((retry, labels)) = probe(root, code, changes, parse) {
+        let tree = retry.as_tree_sitter().root_node();
+        if !tree.has_error() && changes.iter().all(|&(pos, change)| change.valid(tree, pos)) {
+            return Parsed::adapted(root, retry, code, edits, labels);
+        }
+    }
+    fallback(original, changes)
 }
 
 #[cfg(test)]

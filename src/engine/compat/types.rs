@@ -89,7 +89,10 @@ pub(super) fn collect(root: Node, code: &str, changes: &mut Vec<(usize, Change)>
         {
             changes.push((
                 args.start_byte(),
-                Change::Fill(Fill::TaggedTemplate, args.byte_range().len()),
+                Change::Fill(
+                    Fill::TaggedTemplate(super::tags::Tag::Parsed),
+                    args.byte_range().len(),
+                ),
             ));
         }
     }
@@ -234,7 +237,7 @@ pub(super) fn validate_imports(
     Ok(())
 }
 
-fn template_at(root: Node, pos: usize) -> Option<Node> {
+pub(super) fn template_at(root: Node, pos: usize) -> Option<Node> {
     let template = root.descendant_for_byte_range(pos, pos + 1)?.parent()?;
     (template.kind() == "template_string" && template.start_byte() == pos).then_some(template)
 }
@@ -287,52 +290,6 @@ fn complete_arguments(expr: Node) -> Option<Node> {
     }
     let args = expr.child_by_field_name("type_arguments")?;
     (!args.has_error()).then_some(args)
-}
-
-// A nested instantiation can make the parser silently read the outer brackets as comparisons.
-pub(super) fn nested_tags(root: Node, code: &str, changes: &mut Vec<(usize, Change)>) {
-    for (close, _) in code.match_indices(">`") {
-        if code[..close].trim_end().ends_with('>')
-            && let Some(template) = template_at(root, close + 1)
-            && let Some(start) = nested_start(template)
-        {
-            let len = template.start_byte() - start;
-            changes.push((start, Change::Fill(Fill::TaggedTemplate, len)));
-        }
-    }
-}
-
-fn nested_start(template: Node) -> Option<usize> {
-    let close = template.prev_sibling()?;
-    let left = close.prev_sibling()?;
-    if close.kind() != ">" || left.kind() != "binary_expression" {
-        return None;
-    }
-    let open = left.child_by_field_name("operator")?;
-    let inner = left.child_by_field_name("right")?;
-    if open.kind() != "<" || inner.kind() != "instantiation_expression" {
-        return None;
-    }
-    simple_type(left, open, inner).then_some(open.start_byte())
-}
-
-fn simple_type(left: Node, open: Node, inner: Node) -> bool {
-    open.prev_sibling().as_ref().map(Node::end_byte) == Some(open.start_byte())
-        && !left.has_error()
-        && inner.child(0).as_ref().map(Node::kind) == Some("identifier")
-}
-
-pub(super) fn valid_tag(call: Node, range: Range<usize>) -> bool {
-    let (Some(tag), Some(args)) = (
-        call.child_by_field_name("function"),
-        call.child_by_field_name("arguments"),
-    ) else {
-        return false;
-    };
-    call.kind() == "call_expression"
-        && tag.end_byte() <= range.start
-        && args.kind() == "template_string"
-        && args.start_byte() >= range.end
 }
 
 fn field_modifier(root: Node, code: &str, pos: usize) -> bool {
