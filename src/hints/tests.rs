@@ -266,6 +266,42 @@ fn an_else_if_can_still_be_a_hotspot() {
 }
 
 #[test]
+fn nested_bundle_edits_match_measurements_in_the_whole_file() {
+    fn bundle(body: &str) -> String {
+        let padding = " ".repeat(20_000);
+        format!(
+            "load('café',{padding}[,,{padding}{{before,{padding}run: function (a) {{\n{body}}}, ...rest}}, 1,], last,);"
+        )
+    }
+
+    fn measure(body: &str) -> super::Measures {
+        let file = crate::measure_source("a.js", &bundle(body)).unwrap();
+        super::Measures::from(&file.functions[0])
+    }
+
+    let step = "for (const x of a) {\n  if (x) {\n    if (x.y) { go(x); }\n  }\n}\n";
+    let code = bundle(&step.repeat(4));
+    let hint = hints("a.js", &code, &Policy::default()).remove(0);
+    let block = hint.extract.unwrap();
+    assert_eq!((block.line, block.end), (2, 6));
+    assert_eq!(block.remaining, measure(&format!(";\n{}", step.repeat(3))));
+    assert_eq!(block.extracted, measure(step));
+}
+
+#[test]
+fn oversized_edit_sources_keep_the_hint_without_a_proposal() {
+    let step = "if (a) {\n  if (b) { if (a) { go(); } }\n}\n".repeat(4);
+    let padding = " ".repeat(100_000);
+    for prefix in ["", "other();\n"] {
+        let code = format!("{prefix}function f(a, b) {{\n{padding}{step}}}\n");
+        let hint = hints("a.js", &code, &Policy::default()).remove(0);
+        assert_eq!(hint.measures.cognitive, 24);
+        assert!(hint.extract.is_none());
+        assert!(hint.hotspots.is_empty());
+    }
+}
+
+#[test]
 fn rust_doc_comment_keeps_the_next_function_on_its_own_line() {
     let flat = "    if a { go(); }\n".repeat(16);
     let code = format!(

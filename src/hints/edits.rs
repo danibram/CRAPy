@@ -8,6 +8,9 @@ use big_code_analysis::tree_sitter::{Node, Point};
 use std::borrow::Cow;
 use std::ops::Range;
 
+// Twenty candidates can require forty parses, even when compaction saves few bytes.
+const MAX_EDIT_BYTES: usize = 16 * 1024;
+
 fn blank(bytes: &mut [u8]) {
     for byte in bytes {
         if !matches!(*byte, b'\n' | b'\r') {
@@ -35,6 +38,31 @@ fn container(n: Node) -> bool {
     )
 }
 
+fn delimited(node: Node, left: &str, right: &str) -> Option<Range<usize>> {
+    let open = node.child(0)?;
+    let close = node.child(node.child_count() as u32 - 1)?;
+    (open.kind() == left && close.kind() == right).then_some(open.end_byte()..close.start_byte())
+}
+
+fn list_siblings(parent: Node, child: Node, ranges: &mut Vec<(usize, usize)>) {
+    let interior = match parent.kind() {
+        "array" => delimited(parent, "[", "]"),
+        "object" => delimited(parent, "{", "}"),
+        "arguments" => delimited(parent, "(", ")"),
+        _ => None,
+    };
+    let Some(list) = interior else {
+        return;
+    };
+    // Keep the entire entry, including its key, and cut the commas on both sides.
+    if list.start < child.start_byte() {
+        ranges.push((list.start, child.start_byte()));
+    }
+    if child.end_byte() < list.end {
+        ranges.push((child.end_byte(), list.end));
+    }
+}
+
 fn siblings(root: Node) -> Vec<(usize, usize)> {
     let mut ranges = Vec::new();
     let mut child = root;
@@ -45,6 +73,8 @@ fn siblings(root: Node) -> Vec<(usize, usize)> {
                     ranges.push((sibling.start_byte(), sibling.end_byte()));
                 }
             }
+        } else {
+            list_siblings(parent, child, &mut ranges);
         }
         child = parent;
     }
@@ -91,26 +121,25 @@ fn compact<'a>(root: Node, code: &'a str) -> Option<Isolated<'a>> {
     })
 }
 
-pub(super) fn isolate<'a>(hint: &Hint, root: Node, code: &'a str) -> Isolated<'a> {
+pub(super) fn isolate<'a>(hint: &Hint, root: Node, code: &'a str) -> Option<Isolated<'a>> {
     if let Some(source) = compact(root, code)
+        && source.code.len() <= MAX_EDIT_BYTES
         && measure_edit(hint, source.start, &source.code) == Some(hint.measures)
     {
-        return source;
+        return Some(source);
     }
-    Isolated {
+    (code.len() <= MAX_EDIT_BYTES).then_some(Isolated {
         code: Cow::Borrowed(code),
         start: root.start_position(),
         removed_before: 0,
-    }
+    })
 }
 
 fn interior(body: Node, python: bool) -> Option<Range<usize>> {
     if python {
         return Some(body.byte_range());
     }
-    let open = body.child(0)?;
-    let close = body.child(body.child_count() as u32 - 1)?;
-    (open.kind() == "{" && close.kind() == "}").then_some(open.end_byte()..close.start_byte())
+    delimited(body, "{", "}")
 }
 
 pub(super) fn measure(
