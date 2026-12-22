@@ -12,15 +12,17 @@ The README uses `danibram/CRAPy@action-v1.1.0`, which runs CLI 0.2.1. The earlie
 
 Comments run on same-repository `pull_request` events. Forks and Dependabot get checks only. The comment links to the commit and shows up to ten findings, warnings, errors or cycles and the first ten functions. Use the JSON output for the full list.
 
-With `comment: true`, add this block to the job that posts the comment, alongside `runs-on`.
+With `comment: true`, add this block alongside `runs-on` in the job that posts the comment.
 
 ```yaml
 concurrency:
-  group: crapy-comment-${{ github.event.pull_request.number }}
+  group: crapy-latest-${{ github.event.pull_request.number }}-${{ matrix.path || 'src' }}
   cancel-in-progress: true
 ```
 
-GitHub cancels the previous job when a new push starts another check on the same PR. This keeps the jobs from writing to the same comment at once. The script checks the PR head before writing, but a push during the update can still leave an older result on the PR.
+Use one group per PR and source path, even across workflows. Replace `src` with the action's `path` input. If you scan several paths in a matrix, use `${{ matrix.path }}` for the action's `path` too. This lets each path run independently.
+
+When a new push starts a check in the same group, GitHub cancels the older job to prevent competing updates. The script checks the PR head before writing, but an update already in flight can still overwrite a newer result.
 
 ## What changed since the previous check
 

@@ -29,6 +29,7 @@ METRICS = {
     "code_lines": "Code lines",
 }
 STATE = "<!-- crapy-metrics-v1 "
+SNAPSHOT_VERSION = 2
 
 
 def unique_functions(report, source):
@@ -46,6 +47,7 @@ def unique_functions(report, source):
 def snapshot(report, source, sha):
     unique = unique_functions(report, source)
     data = {
+        "version": SNAPSHOT_VERSION,
         "sha": sha,
         "warnings": len(report["warnings"]) if "warnings" in report else None,
         "cycles": len(report["modules"]["cycles"]) if "modules" in report else None,
@@ -65,6 +67,8 @@ def valid_metrics(values):
 
 
 def valid_snapshot(data):
+    if data.get("version") != SNAPSHOT_VERSION:
+        return False
     if not re.fullmatch(r"[a-f0-9]{7,64}", data["sha"]):
         return False
     for key in ("warnings", "cycles"):
