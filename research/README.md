@@ -13,6 +13,7 @@ The CLI and Rust library use Big Code Analysis and default to `crapy-structural-
 
 ## Review decisions
 
+- The [near-copy study](near-clones.md) found that 54% of renamed matches and 52% of edited matches in boilerplate were false positives. CRAPy keeps reporting only exact copies.
 - We [withdrew four opt-in rules](rules.md) from 1.0. Three fell short of the actionable warning threshold. The fourth produced only 2 warnings across ten new projects.
 - In the [E8 feedback study](feedback.md), two models preferred code written with CRAPy's findings over code written with test results alone on all 12 Python and TypeScript tasks. Adding extraction hints lost 9 of 12 tasks against findings alone. A sentence asking for maintainable code did about as well as the hints.
 - [Published human judgments](published-reviews.md) cover method length in JavaScript and Python and review comments across all five languages. Lowering the limit to 40 lines flagged four more JavaScript methods without catching any more that reviewers labeled long.
