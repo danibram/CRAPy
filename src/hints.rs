@@ -127,7 +127,9 @@ impl Hint {
         if blocks.is_empty() {
             return;
         }
-        let source = edits::isolate(self, root, code);
+        let Some(source) = edits::isolate(self, root, code) else {
+            return;
+        };
         let bindings = values::bindings(root, code, index, python);
         let mut choices = Vec::new();
         for block in blocks {

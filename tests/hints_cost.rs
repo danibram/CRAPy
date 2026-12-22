@@ -9,15 +9,16 @@ use std::process::Command;
 use std::time::{Duration, Instant};
 use tempfile::tempdir;
 
-const OFF: &str = "cognitive = 100000\ncode_lines = 100000\nnesting = 100000\n[warn]\n";
+const HIGH_LIMITS: &str = "cognitive = 100000\ncode_lines = 100000\nnesting = 100000\n[warn]\n";
 
-fn scan(root: &Path, args: &[&str]) -> (Duration, Value) {
+fn scan(root: &Path, limits: &str) -> (Duration, Value) {
+    fs::write(root.join("policy.toml"), format!("hints = true\n{limits}")).unwrap();
     let mut best = None;
     for _ in 0..3 {
         let start = Instant::now();
         let output = Command::new(env!("CARGO_BIN_EXE_crapy"))
             .current_dir(root)
-            .args(args)
+            .args(["a.js", "--config", "policy.toml"])
             .arg("--json")
             .output()
             .unwrap();
@@ -47,9 +48,8 @@ fn long_file(short: usize, flagged: usize) -> String {
 fn cr065_hints_do_not_multiply_the_scan() {
     let dir = tempdir().unwrap();
     fs::write(dir.path().join("a.js"), long_file(800, 16)).unwrap();
-    fs::write(dir.path().join("off.toml"), OFF).unwrap();
-    let (plain, without) = scan(dir.path(), &["a.js", "--config", "off.toml"]);
-    let (hinted, with) = scan(dir.path(), &["a.js"]);
+    let (plain, without) = scan(dir.path(), HIGH_LIMITS);
+    let (hinted, with) = scan(dir.path(), "");
     assert!(without["hints"].as_array().unwrap().is_empty());
     assert_eq!(with["hints"].as_array().unwrap().len(), 16);
     assert!(
@@ -67,7 +67,7 @@ fn cr065_an_else_if_branch_is_not_a_block_to_extract() {
     );
     let dir = tempdir().unwrap();
     fs::write(dir.path().join("a.js"), &code).unwrap();
-    let (_, report) = scan(dir.path(), &["a.js"]);
+    let (_, report) = scan(dir.path(), "");
     let hint = &report["hints"][0];
     let line = hint["extract"]["line"].as_u64().unwrap() as usize;
     let first = code.lines().nth(line - 1).unwrap().trim_start();

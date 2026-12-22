@@ -151,7 +151,7 @@ The text report shows counts, minima, means, 95th percentiles and maxima, follow
 | --- | --- |
 | `verdict`, `policy`, `version`, `engine`, `health_model` | Decision, effective limits and versions |
 | `errors`, `findings` | Analysis failures and each violation with file, function, line, measured value and bound |
-| `hints` | [Extraction hints](#extraction-hints) for functions over a cognitive complexity, nesting or length limit. An empty list means no hints. |
+| `hints` | [Extraction hints](#extraction-hints) appear only with `hints = true`. An empty list means no function received a hint. |
 | `warnings` | Numeric warnings on passing functions in the same format as findings. |
 | `summary` | File and function counts, measured distributions, functions with coverage, duplicate functions and distinct flagged functions |
 | `files[].functions` | Per-function verdict, `structural_health`, `smells`, measurements and inclusive line ranges |
@@ -169,9 +169,13 @@ With `--json`, policy or coverage errors that stop the scan return only `verdict
 
 ### Extraction hints
 
-CRAPy prints a hint below the finding when a function exceeds a [blocking limit](#blocking-limits) for cognitive complexity, nesting or length. It supports hints in JavaScript, TypeScript, TSX, Python, Go, Rust, Java, C#, C and C++. Warnings and identical branches alone produce no hint. Hints leave scores, findings, verdicts and exit codes unchanged.
+Extraction hints are experimental and off by default. To enable them, set `hints = true` before any table in your policy file and pass it with `--config`. When hints are off, CRAPy skips extraction analysis. JSON scans omit `policy.hints` and `hints`, comparisons omit `comparison.hints` and `candidate.hints`, and MCP `explain_function` omits `hint`.
 
-Read `hints` in a JSON scan. With `--diff`, `candidate.hints` covers the full scan and `comparison.hints` contains only hints for functions with a new or worsened violation. The text comparison shows the latter. In Rust, use `report.hint_for(function)` with a function from that report.
+With hints on, CRAPy prints a hint below the finding when a function exceeds a [blocking limit](#blocking-limits) for cognitive complexity, nesting or length. It supports hints in JavaScript, TypeScript, TSX, Python, Go, Rust, Java, C#, C and C++. Warnings and identical branches alone produce no hint. Hints leave scores, findings, verdicts and exit codes unchanged.
+
+With hints enabled, JSON scans include a `hints` list. With `--diff`, `candidate.hints` covers the full scan and `comparison.hints` covers only functions with a new or worsened violation. The text comparison shows the latter. Each list can be empty. MCP `explain_function` returns `null` in `hint` for an ambiguous function or one without a hint.
+
+In Rust, `Report::hints` is `None` when hints are off. Use `report.hint_for(function)` with a function from that report.
 
 Line numbers start at 1. Ranges include both endpoints. Each measurement object contains `cognitive` for cognitive complexity, `nesting` for maximum control flow depth and `code_lines` for body lines containing code.
 
@@ -196,7 +200,21 @@ CRAPy tries at most 20 candidates per function. It takes the longest complete st
 
 The helper must meet all three limits and have at most six inputs and one output. Its own cognitive complexity must reach at least three points and 15% of the original value. CRAPy prefers a proposal that brings both functions within limits. A partial proposal must cut the caller's cognitive complexity by at least five points.
 
-Follow a hint only if you can give the helper a meaningful name. CRAPy infers inputs and outputs from names and lexical scope without checking types or tracking aliases. Review both lists and check for mutations and early exits. In the [`draw` example](../README.md#read-an-extraction-hint), the loop changes the queues even though `outputs` is empty. Run the tests and scan the edited code again. Stop splitting when both functions meet the limits.
+#### Example from `draw`
+
+With `hints = true` in `policy.toml`, run `crapy tests/acceptance/cr064.py --config policy.toml` from the CRAPy checkout.
+
+```text
+tests/acceptance/cr064.py:84 draw  cognitive 22.00 (max 20)
+  Lines 100-102 contribute 5 cognitive points.
+  Extract lines 97-102 with 4 inputs [per_language, queues, seen, taken]. This leaves cognitive 9.
+  The caller keeps 15 code lines and nesting 2.
+  The block has no outputs and no early return.
+  The extracted function has cognitive 7, nesting 2, 6 code lines.
+  Both functions meet the cognitive, nesting and length limits. Stop here.
+```
+
+Follow a hint only if you can give the helper a meaningful name. CRAPy infers inputs and outputs from names and lexical scope without checking types or tracking aliases. Review both lists and check for mutations and early exits. The [loop in `draw`](../tests/acceptance/cr064.py#L97-L102) changes the queues even though `outputs` is empty. Run the tests and scan the edited code again. Stop splitting when both functions meet the limits.
 
 ## Call CRAPy from Rust
 

@@ -116,7 +116,8 @@ def measures(work, binary, filename, stage):
 def findings(work, binary, filename, arm):
     if arm in ("none", "sentence"):
         return 0, []
-    run = scan_task_file(work, binary, filename)
+    options = ("--config", work.parent / "policy.toml") if arm == "hints" else ()
+    run = scan_task_file(work, binary, filename, *options)
     if not run:
         return 1, [f"Cannot read {filename}"]
     lines = run.stdout.splitlines()
@@ -125,8 +126,6 @@ def findings(work, binary, filename, arm):
     messages = lines[start:]
     if run.returncode and not messages:
         messages = [f"Cannot analyze {filename}"]
-    if arm == "crapy":
-        messages = [line for line in messages if not line.startswith("  ")]
     return run.returncode, messages
 
 
@@ -167,9 +166,12 @@ def install_check(work, task):
 def configure(work, args):
     root = work.parent
     settings = root / "settings.json"
-    private = [str(args.tasks), str(args.out), str(settings), str(args.crapy)]
+    policy = root / "policy.toml"
+    policy.write_text("hints = true\n")
+    files = (settings, args.crapy, policy)
+    private = [str(path) for path in (args.tasks, args.out, *files)]
     deny = [f"Read(/{path}/**)" for path in (args.tasks, args.out)]
-    deny.extend([f"Read(/{settings})", f"Read(/{args.crapy})"])
+    deny.extend(f"Read(/{path})" for path in files)
     settings.write_text(json.dumps({
         "sandbox": {
             "enabled": True, "autoAllowBashIfSandboxed": True, "allowUnsandboxedCommands": False,

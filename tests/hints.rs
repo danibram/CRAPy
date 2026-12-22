@@ -11,9 +11,11 @@ use std::process::Command;
 use tempfile::tempdir;
 
 fn output(root: &Path, args: &[&str]) -> (i32, String) {
+    fs::write(root.join("policy.toml"), "hints = true\n").unwrap();
     let output = Command::new(env!("CARGO_BIN_EXE_crapy"))
         .current_dir(root)
         .args(args)
+        .args(["--config", "policy.toml"])
         .output()
         .unwrap();
     let text = String::from_utf8(output.stdout).unwrap();

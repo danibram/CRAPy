@@ -169,7 +169,7 @@ fn scan(root: &Path, relative: &Path, args: &Value) -> Result<crapy::Report, Str
         let rename = |name: &mut String| *name = name.replace(&*from, &to);
         report.files.iter_mut().for_each(|f| rename(&mut f.path));
         report.findings.iter_mut().for_each(|f| rename(&mut f.file));
-        for hint in &mut report.hints {
+        for hint in report.hints.iter_mut().flatten() {
             rename(&mut hint.file);
         }
         report.errors.iter_mut().for_each(rename);
@@ -284,17 +284,20 @@ fn explain_function(root: &Path, args: &Value) -> Result<Value, String> {
     };
     let serialized = serde_json::to_value(function).map_err(|e| e.to_string())?;
     let lost = serde_json::to_value(&function.health_points_lost).map_err(|e| e.to_string())?;
-    Ok(json!({
+    let mut result = json!({
         "function": {"name": function.name, "line": function.line, "end": function.end},
         "model": report.health_model,
         "verdict": function.verdict,
         "health": serialized["structural_health"],
         "points_lost": lost,
         "violations": violations,
-        "hint": hint,
         "alternatives": alternatives,
         "ambiguous": ambiguous,
-    }))
+    });
+    if report.policy.hints {
+        result["hint"] = json!(hint);
+    }
+    Ok(result)
 }
 
 /// True when another tied function has the same name and the same first and last line.

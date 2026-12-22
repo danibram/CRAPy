@@ -92,6 +92,8 @@ The runner rotates four arms and runs each task twice per arm by default. Each t
 | `crapy` | Common prompt | Public tests and CRAPy with default limits, without extraction hints |
 | `hints` | Common prompt | Public tests and the same CRAPy checks with extraction hints |
 
+The `crapy` arm uses the default policy. Only the `hints` arm passes `--config` with a private policy that sets `hints = true`. The runner keeps the file outside the task checkout and blocks agent access.
+
 Rerun the same command to resume. Under `--out`, the runner appends one line per trial to `records.jsonl`. Each record includes `prompt_sha256`, the hash of the prompt Claude received. The runner saves the final code in `final/<task>-<repeat>-<arm>/` and the raw Claude transcript in `streams/<task>-<repeat>-<arm>.jsonl`.
 
 After all trials finish, sign in to Claude Code and Codex and use the same directories to run the blind comparison.

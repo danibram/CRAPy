@@ -9,13 +9,46 @@ use std::process::Command;
 use tempfile::tempdir;
 
 fn output(root: &Path, args: &[&str]) -> (i32, String) {
+    let dir = tempdir().unwrap();
+    let policy = dir.path().join("policy.toml");
+    fs::write(&policy, "hints = true\n").unwrap();
     let output = Command::new(env!("CARGO_BIN_EXE_crapy"))
         .current_dir(root)
         .args(args)
+        .arg("--config")
+        .arg(policy)
         .output()
         .unwrap();
     let text = String::from_utf8(output.stdout).unwrap();
     (output.status.code().unwrap(), text)
+}
+
+#[test]
+fn cr069_the_reference_quotes_the_complete_opted_in_hint_for_draw() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let path = "tests/acceptance/cr064.py";
+    let (code, text) = output(root, &[path]);
+    assert_eq!(code, 1);
+    let start = text.find(path).expect("a finding for draw");
+    let mut expected = String::new();
+    for line in text[start..].split_inclusive('\n') {
+        if !expected.is_empty() && !line.starts_with("  ") {
+            break;
+        }
+        expected.push_str(line);
+    }
+    assert!(
+        expected.contains(" draw ") && expected.contains("Extract lines"),
+        "{text}"
+    );
+    let example = format!("```text\n{expected}```");
+    let reference = fs::read_to_string(root.join("docs/reference.md")).unwrap();
+    assert!(reference.contains(&example), "{example}");
+    assert!(
+        !reference
+            .replace("Extract lines", "Extract other lines")
+            .contains(&example)
+    );
 }
 
 fn span(block: &Value) -> (usize, usize) {

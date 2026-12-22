@@ -382,13 +382,23 @@ fn cr065_explain_function_returns_the_selected_hint_or_null() {
         "  if (x) { go(); }\n".repeat(16)
     );
     fs::write(dir.path().join("cost.js"), code).unwrap();
-    let cli = cli_json(dir.path(), "cost.js");
+    fs::write(dir.path().join("policy.toml"), "hints = true\n").unwrap();
+    let cli = cli_diff(
+        dir.path(),
+        &["cost.js", "--explain", "--config", "policy.toml"],
+    );
     let hint = &cli["hints"][0];
     assert!(hint["extract"].is_object(), "{hint}");
     let mut live = Live::start(dir.path());
-    let flagged = live.result("explain_function", json!({"path": "cost.js", "line": 5}));
+    let flagged = live.result(
+        "explain_function",
+        json!({"path": "cost.js", "line": 5, "config": "policy.toml"}),
+    );
     assert_eq!(flagged.get("hint"), Some(hint));
-    let clean = live.result("explain_function", json!({"path": "cost.js", "line": 1}));
+    let clean = live.result(
+        "explain_function",
+        json!({"path": "cost.js", "line": 1, "config": "policy.toml"}),
+    );
     assert_eq!(clean.get("hint"), Some(&Value::Null));
     live.end();
 }
@@ -643,6 +653,24 @@ fn cr013_compare_changes_is_listed_with_its_inputs() {
             "compare_changes needs an input {input}: {compare}"
         );
     }
+}
+
+#[test]
+fn cr069_compare_changes_distinguishes_disabled_hints_from_empty_lists() {
+    let dir = repo();
+    fs::write(dir.path().join("policy.toml"), "hints = true\n").unwrap();
+    let mut live = Live::start(dir.path());
+    let plain = live.result("compare_changes", json!({"path": "."}));
+    let enabled = live.result(
+        "compare_changes",
+        json!({"path": ".", "config": "policy.toml"}),
+    );
+    assert_eq!(enabled["candidate"]["policy"]["hints"], true);
+    for section in ["candidate", "comparison"] {
+        assert!(plain[section].get("hints").is_none());
+        assert_eq!(enabled[section]["hints"], json!([]));
+    }
+    live.end();
 }
 
 #[test]
