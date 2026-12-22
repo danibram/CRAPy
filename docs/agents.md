@@ -25,6 +25,26 @@ For example, if the comparison reports `identical_branches` at `cost.ts:2`, run
 Exit 2 means CRAPy could not verify the edit. Report what prevented the comparison
 even if CRAPy also found violations.
 
+## Check optional syntax rules
+
+All three rules default to `"off"`. Under `[rules]` in `crapy.toml`, add a line
+for each check you want. The [example policy](../examples/policy.toml) has
+these lines commented out.
+
+| Setting under `[rules]` | Warns | No warning | Languages |
+| --- | --- | --- | --- |
+| `swallowed_error = "warn"` | `save().catch(() => {})` | `save().catch(log)` | JavaScript, MozJS, TypeScript, TSX |
+| `stub = "warn"` | `function pay() { /* TODO */ }` | `function pay() { /* TODO: retry */ return charge() }` | JavaScript, MozJS, TypeScript, TSX |
+| `unsafe_cast = "warn"` | `x as any` | `x as unknown` | TypeScript, TSX |
+
+Run `crapy . --diff=HEAD --ratchet --config crapy.toml --json` before and after
+the edit. Read `comparison.diagnostics` for added or changed lines and
+`candidate.rules_unavailable` for languages a rule skipped. Check the source
+at each reported line before acting on the suggested fix. These
+[rules](reference.md#optional-syntax-rules) only warn. They leave scores,
+verdicts and exit codes unchanged. We haven't measured their precision on
+real projects yet. CR-034 tracks that work.
+
 ## Act on an extraction hint
 
 For a new or worsened violation, read the hint below the finding or in
@@ -77,8 +97,15 @@ leaves the root (also through a symbolic link) or does not exist is a tool error
 not a protocol error. An unknown tool is JSON-RPC error `-32602`.
 
 Each `tools/call` result has `content` (one text item with the JSON) and `structuredContent` (the
-same object). `analyze_path` and `explain_function` give the evidence of `crapy <path> --json --explain` with the default
-policy and health model.
+same object). All three tools use the default health model and accept an optional
+`config` string. Pass the TOML file path relative to the server root, even when
+`path` names a subdirectory. Omit `config` to use the default policy.
+
+For example, call `analyze_path` with these arguments to use the rules in `crapy.toml`.
+
+```json
+{"path": "src", "config": "crapy.toml"}
+```
 
 ### `analyze_path`
 
@@ -87,6 +114,7 @@ Analyzes a file or a folder.
 | Argument | Type | Notes |
 | --- | --- | --- |
 | `path` | string | File or folder, relative to the root. |
+| `config` | string, optional | TOML policy path relative to the server root. |
 | `limit` | integer ≥ 1, optional | Findings per page. Default 50. |
 | `cursor` | string, optional | The `next_cursor` of the previous page. |
 
@@ -100,8 +128,9 @@ Result:
   and `limit`.
 - `next_cursor`: `null` on the last page.
 
-`verdict`, `counts` and `errors` describe the whole scan on every page; the cursor only moves the
-window over `findings`.
+`verdict`, `counts` and `errors` describe the whole scan on every page. With a rule
+enabled, each page also includes the full `diagnostics` and `rules_unavailable`
+lists. The cursor moves only through `findings`.
 
 ### `explain_function`
 
@@ -111,6 +140,7 @@ Explains the innermost function that contains a line of a source file.
 | --- | --- | --- |
 | `path` | string | Source file, relative to the root. |
 | `line` | integer ≥ 1 | 1-based line. |
+| `config` | string, optional | TOML policy path relative to the server root. |
 
 Result:
 
@@ -127,6 +157,9 @@ Result:
   line (they also appear in `alternatives`); `false` otherwise. When `true`, `violations` is empty:
   no finding is attributed to any of them.
 
+With a rule enabled, `rules_unavailable` covers the file and `diagnostics`
+includes only matches in the selected function. Nested functions get their
+own matches. An ambiguous selection returns an empty `diagnostics` list.
 A line outside every function is a tool error.
 
 ### `compare_changes`
@@ -140,13 +173,16 @@ Compares the working tree with a Git revision. The result is the full JSON docum
 | `base` | string, optional | Git revision. Defaults to `HEAD`. |
 | `coverage` | array of strings, optional | Working tree report paths, one per `--coverage`. |
 | `base_coverage` | array of strings, optional | Separate base report paths, one per `--base-coverage`. |
-| `config` | string, optional | TOML policy for both revisions, as with `--config`. |
+| `config` | string, optional | TOML policy path relative to the server root. Both revisions use the same policy. |
 
 Read `comparison.verdict` to decide whether the edit made a limit worse. Unchanged debt
 can leave `comparison.candidate_verdict` at `review` while the comparison returns `continue`.
 Check `comparison.base_verdict` for the previous scan and `comparison.changes` for each
 metric's `before`, `after` and `worsened` values. Use `comparison.hints` for the
 edit. The full scan in `candidate.hints` can include unchanged functions.
+The same distinction applies to [rule diagnostics](#check-optional-syntax-rules).
+`comparison.diagnostics` covers added or changed lines and `candidate.diagnostics`
+covers the full scan.
 
 An unresolved match appears in `errors`. A missing Git revision or an existing folder
 that is not a working tree root also yields `unverified`. In those cases the document
