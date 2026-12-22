@@ -240,16 +240,14 @@ def comment_history(endpoint, scope, marker):
 
 
 def comparison_baseline(comments, existing, mode, scope, sha):
-    previous = None
     if existing:
         saved, baseline = read_state(existing[1])
-        if saved:
-            previous = baseline if saved["sha"] == sha else saved
-    if mode != "per-commit" or previous:
-        return previous
-    for i, text in reversed(comments):
-        if existing and i >= existing[0]:
-            continue
+        if saved and saved["sha"] == sha:
+            return baseline
+        return saved if mode == "true" else None
+    if mode != "per-commit":
+        return None
+    for _, text in reversed(comments):
         if text.startswith(f"<!-- crapy:{scope}:latest "):
             continue
         return read_state(text)[0]

@@ -180,6 +180,20 @@ class CommentTests(unittest.TestCase):
                 self.assertIn("CRAP **3 → 12**", third)
                 self.assertIn("Changes since [bbbbbbb]", third)
 
+    def test_rerun_without_state_saves_current_metrics_for_the_next_commit(self):
+        before = self.report_for(12, 0)
+        after = self.report_for(3, 100)
+        first = self.send("per-commit", "aaaaaaa", before, [], "POST")
+        second = self.send("per-commit", "bbbbbbb", after, [first], "POST")
+        damaged = second.split(comment.STATE)[0].rstrip()
+        rerun = self.send("per-commit", "bbbbbbb", after, [first, damaged], "PATCH")
+        self.assertNotIn("Changes since", rerun)
+        self.assertIsNone(comment.read_state(rerun)[1])
+
+        third = self.send("per-commit", "ccccccc", before, [first, rerun], "POST")
+        self.assertIn("Changes since [bbbbbbb]", third)
+        self.assertIn("CRAP **3 → 12**", third)
+
     def test_stale_commit_does_not_replace_latest(self):
         with patch.object(comment, "api", return_value="newsha") as api:
             comment.publish(self.pr, self.source, self.report, "true")
