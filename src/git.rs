@@ -705,17 +705,54 @@ fn walk_error(error: ignore::Error) -> String {
     error.to_string()
 }
 
+fn is_tab(byte: &u8) -> bool {
+    *byte == b'\t'
+}
+
+fn gitlinks(repo: &Path, selection: &Path) -> Result<BTreeSet<PathBuf>> {
+    let index = checked(git(repo).args(["ls-files", "--stage", "-z"]))?;
+    let mut links = BTreeSet::new();
+    for record in records(&index)? {
+        if !record.starts_with(b"160000 ") {
+            continue;
+        }
+        let raw = record
+            .splitn(2, is_tab)
+            .nth(1)
+            .ok_or("Invalid Git index record")?;
+        let path = tree_path(raw)?;
+        if selection.starts_with(path) {
+            return Err(format!("Selection is inside submodule {path:?}"));
+        }
+        if let Ok(relative) = path.strip_prefix(selection) {
+            links.insert(relative.to_owned());
+        }
+    }
+    Ok(links)
+}
+
 pub(crate) struct RepositoryWalk<'a> {
     root: &'a Path,
+    gitlinks: BTreeSet<PathBuf>,
     overrides: ignore::overrides::OverrideBuilder,
 }
 
 impl<'a> RepositoryWalk<'a> {
-    pub(crate) fn new(root: &'a Path) -> Self {
+    fn new(root: &'a Path, gitlinks: BTreeSet<PathBuf>) -> Self {
         Self {
             root,
+            gitlinks,
             overrides: ignore::overrides::OverrideBuilder::new(root),
         }
+    }
+
+    pub(crate) fn for_project(root: &'a Path) -> Result<Self> {
+        let links = if io(root.join(".git").try_exists())? {
+            gitlinks(root, Path::new(""))?
+        } else {
+            BTreeSet::new()
+        };
+        Ok(Self::new(root, links))
     }
 
     pub(crate) fn level(&self, depth: usize) -> Result<ignore::Walk> {
@@ -734,7 +771,7 @@ impl<'a> RepositoryWalk<'a> {
             return Ok(false);
         }
         safe_path(path)?;
-        if nested_repository(self.root, path)? {
+        if self.gitlinks.contains(path) || nested_repository(self.root, path)? {
             exclude_repository(&mut self.overrides, path)?;
             return Ok(false);
         }
@@ -742,10 +779,13 @@ impl<'a> RepositoryWalk<'a> {
     }
 }
 
-fn candidate_files(source: &Path, candidate: &Path) -> Result<(BTreeSet<PathBuf>, Vec<PathBuf>)> {
+fn candidate_files(
+    mut walk: RepositoryWalk<'_>,
+    candidate: &Path,
+) -> Result<(BTreeSet<PathBuf>, Vec<PathBuf>)> {
+    let source = walk.root;
     let mut inventory = BTreeSet::new();
     let mut paths = BTreeSet::new();
-    let mut walk = RepositoryWalk::new(source);
     let mut frontier = vec![PathBuf::new()];
     let mut depth = 1;
     while !frontier.is_empty() {
@@ -1038,16 +1078,21 @@ fn working_tree(repo: &Path) -> Result<(PathBuf, PathBuf)> {
     Ok((root, prefix))
 }
 
-/// Reads a commit and the current working bytes under a directory relative to `repo`.
-/// `repo` can be any directory in the working tree.
-/// The returned paths remain available for the lifetime of the snapshots.
-pub fn read_snapshots(repo: &Path, reference: Option<&str>, selection: &Path) -> Result<Snapshots> {
+fn selected_directory(repo: &Path, selection: &Path) -> Result<(PathBuf, PathBuf)> {
     let (repo, mut prefix) = working_tree(repo)?;
     if selection != Path::new(".") && !selection.as_os_str().is_empty() {
         safe_path(selection)?;
         prefix.push(selection);
     }
     let source = directory(&repo, &prefix)?;
+    Ok((repo, source))
+}
+
+/// Reads a commit and the current working bytes under a directory relative to `repo`.
+/// `repo` can be any directory in the working tree.
+/// The returned paths remain available for the lifetime of the snapshots.
+pub fn read_snapshots(repo: &Path, reference: Option<&str>, selection: &Path) -> Result<Snapshots> {
+    let (repo, source) = selected_directory(repo, selection)?;
     let oid = resolve_object(&repo, reference.unwrap_or("HEAD"))?;
     let base_sha = resolve_object(&repo, &format!("{oid}^{{commit}}"))?;
 
@@ -1071,10 +1116,11 @@ pub fn read_snapshots(repo: &Path, reference: Option<&str>, selection: &Path) ->
     let selection = source
         .strip_prefix(&repo)
         .map_err(|error| error.to_string())?;
+    let walk = RepositoryWalk::new(&source, gitlinks(&repo, selection)?);
     let base_inventory = base_files(&repo, &base_sha, selection, &source, &base)?;
     let old = discover_paths(&base)?;
     let base_exclusions = base_inventory.difference(&old).cloned().collect();
-    let (new, candidate_exclusions) = candidate_files(&source, &candidate)?;
+    let (new, candidate_exclusions) = candidate_files(walk, &candidate)?;
     if discover_paths(&candidate)? != new {
         return Err("Candidate snapshot discovery differs from native discovery".into());
     }

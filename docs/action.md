@@ -36,7 +36,9 @@ The unreleased action shows cognitive complexity in the function table and track
 
 The bot now compares warning counts only when both reports include them. An empty warning list counts as zero. A configuration error that prevents the scan leaves the count unknown.
 
-The bot reads the last report it posted on the same PR for the same source path and comment mode. A hidden section of the comment stores measurements and hashed file and function identifiers for up to 100 functions, prioritizing those that need review or lack data. A rerun keeps the original comparison. A truncated or missing hidden section only drops the comparison. It never changes the verdict or the exit code.
+For a new commit, the bot reads the last report it posted on the same PR for the same source path and comment mode. A hidden section of the comment stores measurements and hashed file and function identifiers for up to 100 functions, prioritizing those that need review or lack data.
+
+On a rerun, the bot uses only the baseline it saved in that commit's comment. If the comment has no baseline or the bot can't read it, the bot updates the report without a comparison. With `comment: per-commit`, editing an earlier report can't change a later commit's baseline. The comparison never affects the verdict or exit code.
 
 The comment comparison is separate from the CLI change review. `action-v1.1.0` does not run `--diff` or `--ratchet`. For a check that does not depend on comment history, add a CLI step as described in [the migration guide](migration.md#check-the-same-change-locally-and-in-ci). The first run after upgrading from `action-v1.0.0` establishes a baseline.
 

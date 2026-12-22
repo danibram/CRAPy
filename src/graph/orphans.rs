@@ -2,8 +2,9 @@
 //! Invariants: Paths in the report stay scan-relative. Incomplete searches yield no candidates.
 //! Verify: cargo test --locked --test orphans --test cli
 
-use super::{Modules, relative_path};
+use super::{Modules, literal, relative_path};
 use crate::{FileReport, ScanRoot, discovery_walker, engine, git::RepositoryWalk};
+use std::borrow::Cow;
 use std::collections::{BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
 use std::{fs, io};
@@ -132,8 +133,7 @@ impl<'a> Search<'a> {
             for (start, _) in text.match_indices(name) {
                 if let Some(prefix) = computed_prefix(&text[..start], &text[start + name.len()..]) {
                     let folder = prefix.rsplit_once('/').unwrap_or(("", "")).0;
-                    self.protected
-                        .insert(relative_path(file.to_str()?, folder)?);
+                    self.protected.extend(relative_path(file.to_str()?, folder));
                 }
             }
         }
@@ -206,7 +206,7 @@ pub(super) fn find(
 }
 
 fn search_repository(project: &Path, search: &mut Search) -> Option<()> {
-    let mut walk = RepositoryWalk::new(project);
+    let mut walk = RepositoryWalk::for_project(project).ok()?;
     let mut depth = 1;
     loop {
         let mut more = false;
@@ -268,7 +268,7 @@ fn skip_trivia(mut text: &str) -> Option<&str> {
     }
 }
 
-fn computed_prefix<'a>(before: &str, after: &'a str) -> Option<&'a str> {
+fn computed_prefix<'a>(before: &str, after: &'a str) -> Option<Cow<'a, str>> {
     if before.ends_with(identifier_char) {
         return None;
     }
@@ -279,7 +279,8 @@ fn computed_prefix<'a>(before: &str, after: &'a str) -> Option<&'a str> {
         args = skip_trivia(inner)?;
         depth += 1;
     }
-    argument_prefix(args, depth)
+    let raw = argument_prefix(args, depth)?;
+    Some(literal::decode(raw).unwrap_or_default())
 }
 
 fn argument_prefix(args: &str, depth: usize) -> Option<&str> {
@@ -288,41 +289,94 @@ fn argument_prefix(args: &str, depth: usize) -> Option<&str> {
         quote @ ('\'' | '"' | '`') => quote,
         _ => return Some(""),
     };
-    let literal = &args[1..];
-    let (value, tail) = literal.split_once(quote)?;
-    if quote == '`'
-        && let Some((prefix, _)) = value.split_once("${")
-    {
-        return Some(prefix);
+    let value = literal::split(&args[1..], quote)?;
+    let (tail, open_groups) = after_grouping(value.tail, depth)?;
+    if open_groups > 0 && tail.starts_with(',') {
+        return Some("");
     }
-    let tail = after_grouping(tail, depth)?;
-    (!tail.starts_with([')', ','])).then_some(value)
+    (value.interpolated || !tail.starts_with([')', ','])).then_some(value.prefix)
 }
 
-fn after_grouping(tail: &str, depth: usize) -> Option<&str> {
+fn after_grouping(tail: &str, mut depth: usize) -> Option<(&str, usize)> {
     let mut tail = skip_trivia(tail)?;
-    for _ in 0..depth {
-        let Some(rest) = tail.strip_prefix(')') else {
-            break;
-        };
+    while depth > 0
+        && let Some(rest) = tail.strip_prefix(')')
+    {
         tail = skip_trivia(rest)?;
+        depth -= 1;
     }
-    Some(tail)
+    Some((tail, depth))
 }
 
 #[cfg(test)]
 mod tests {
-    use super::computed_prefix;
+    use super::{Search, computed_prefix};
+
+    #[test]
+    fn a_missing_file_stops_the_orphan_search() {
+        let project = tempfile::tempdir().unwrap();
+        let missing = project.path().join("loader.js");
+        assert_eq!(Search::default().inspect(project.path(), &missing), None);
+    }
 
     #[test]
     fn grouping_the_prefix_preserves_the_computed_path() {
         let call = "((/* folder */ ('../rates/') /* suffix */) + name)";
-        assert_eq!(computed_prefix("", call), Some("../rates/"));
+        assert_eq!(computed_prefix("", call).as_deref(), Some("../rates/"));
     }
 
     #[test]
     fn grouping_a_literal_keeps_it_static() {
         assert_eq!(computed_prefix("", "(('./a.js')) + name"), None);
         assert_eq!(computed_prefix("", "(('./a.js'), options)"), None);
+    }
+
+    #[test]
+    fn escaped_delimiters_belong_to_the_path() {
+        for (call, prefix) in [
+            (r"('./it\'s/' + name)", "./it's/"),
+            (r"(`./a\`b/\${dir}/${name}`)", "./a`b/${dir}/"),
+            (r"(`./rates/\\${name}`)", "./rates/\\"),
+        ] {
+            assert_eq!(computed_prefix("", call).as_deref(), Some(prefix), "{call}");
+        }
+        assert_eq!(computed_prefix("", r"(`./\${name}`)"), None);
+        assert_eq!(computed_prefix("", r"('./it\'s/yen')"), None);
+    }
+
+    #[test]
+    fn escapes_decode_before_selecting_the_directory() {
+        for (call, prefix) in [
+            (r"('./ra\x74es\/' + name)", "./rates/"),
+            (r"(`.\/\u{72}ates\u002f${name}`)", "./rates/"),
+            (r"('./\uD834\uDD1E/' + name)", "./𝄞/"),
+            ("('./ra\\\r\ntes/' + name)", "./rates/"),
+        ] {
+            assert_eq!(computed_prefix("", call).as_deref(), Some(prefix), "{call}");
+        }
+    }
+
+    #[test]
+    fn undecodable_prefixes_protect_the_callers_directory() {
+        for call in [
+            r"('../rates/\xZ0/' + name)",
+            r"(`../rates/\u{110000}/${name}`)",
+            r"('./rates/\uD834/' + name)",
+            r"('./rates/\123/' + name)",
+        ] {
+            assert_eq!(computed_prefix("", call).as_deref(), Some(""), "{call}");
+        }
+    }
+
+    #[test]
+    fn a_grouped_comma_discards_the_first_prefix() {
+        assert_eq!(
+            computed_prefix("", "((('./lang/') /* skip */, name))").as_deref(),
+            Some("")
+        );
+        assert_eq!(
+            computed_prefix("", "((`./lang/${id}`, name))").as_deref(),
+            Some("")
+        );
     }
 }

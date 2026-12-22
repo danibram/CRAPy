@@ -868,6 +868,45 @@ fn cr080_inherited_allowlist_rejects_stray_metadata_but_skips_nested_repositorie
     assert!(snapshots.edits().is_empty());
 }
 
+fn stage_gitlink(root: &Path, path: &str) {
+    let head = git(root, &["rev-parse", "HEAD"]);
+    let entry = format!("160000,{head},{path}");
+    git(root, &["update-index", "--add", "--cacheinfo", &entry]);
+}
+
+#[test]
+fn cr084_index_alone_excludes_the_literal_gitlink_in_a_subdirectory() {
+    let repo = fixture();
+    let root = repo.path();
+    let src = root.join("src");
+    fs::create_dir_all(src.join("lib1")).unwrap();
+    commit_file(root, "src/lib1/cost.ts", FIVE);
+    stage_gitlink(root, "src/lib[1]");
+    fs::create_dir(src.join("lib[1]")).unwrap();
+    fs::write(src.join("lib[1]/extra.ts"), SIX).unwrap();
+    fs::write(src.join("lib[1]/.ignore"), "!*\n").unwrap();
+
+    let snapshots = read_snapshots(root, None, Path::new("src")).unwrap();
+    assert!(snapshots.candidate_path().join("lib1/cost.ts").is_file());
+    assert!(!snapshots.candidate_path().join("lib[1]").exists());
+    assert!(snapshots.candidate_exclusions().contains(&"lib[1]".into()));
+    assert!(snapshots.edits().is_empty());
+}
+
+#[test]
+fn cr084_parent_comparison_cannot_start_inside_a_gitlink() {
+    let repo = fixture();
+    let root = repo.path();
+    commit_file(root, "cost.ts", FIVE);
+    stage_gitlink(root, "sub");
+    fs::create_dir_all(root.join("sub/src")).unwrap();
+    fs::write(root.join("sub/src/extra.ts"), SIX).unwrap();
+
+    for selection in ["sub", "sub/src"] {
+        assert!(read_snapshots(root, None, Path::new(selection)).is_err());
+    }
+}
+
 #[test]
 fn cr005_rejects_selected_metadata_at_either_root() {
     let repo = fixture();
