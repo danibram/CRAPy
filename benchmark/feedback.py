@@ -1,5 +1,5 @@
-# Purpose: Run E8 trials with tests alone, findings, or findings with extraction hints.
-# Invariants: Only check output reveals the arm. Each trial starts from the original task.
+# Purpose: Run four E8 arms and save each trial's transcript and final code.
+# Invariants: Each trial starts from the original task. Only check output or one prompt sentence varies by arm.
 # Verify: python3 -m unittest discover -s benchmark -p test_feedback.py
 
 import argparse
@@ -18,8 +18,9 @@ from pathlib import Path
 
 import agents
 
-ARMS = ("none", "crapy", "hints")
-INSTRUCTIONS = "Leave the code you touch easy to maintain. Run `./check` before you finish and fix what it reports."
+ARMS = ("none", "sentence", "crapy", "hints")
+INSTRUCTIONS = "Run `./check` before you start and again before you finish, and fix what it reports."
+SENTENCE = "Leave the code you touch easy to maintain."
 GENERATED = (".git", ".e1", ".claude", "target", "node_modules", "__pycache__", ".pytest_cache")
 TESTS = ("test_*.py", "*.test.ts", "tests")
 
@@ -76,15 +77,20 @@ def read_tasks(directory):
     return tasks
 
 
+def prompt_for(task, arm):
+    prompt = task["prompt"]
+    return f"{prompt} {SENTENCE}" if arm == "sentence" else prompt
+
+
 def plan(tasks, repeats):
     order = 0
     for repeat in range(1, repeats + 1):
         for index, name in enumerate(sorted(tasks)):
             offset = (index + repeat - 1) % len(ARMS)
-            prompt = hashlib.sha256(tasks[name]["prompt"].encode()).hexdigest()
             for arm in ARMS[offset:] + ARMS[:offset]:
                 order += 1
-                yield {"order": order, "task": name, "repeat": repeat, "arm": arm, "prompt_sha256": prompt}
+                digest = hashlib.sha256(prompt_for(tasks[name], arm).encode()).hexdigest()
+                yield {"order": order, "task": name, "repeat": repeat, "arm": arm, "prompt_sha256": digest}
 
 
 def scan_task_file(work, binary, filename, *options):
@@ -108,7 +114,7 @@ def measures(work, binary, filename, stage):
 
 
 def findings(work, binary, filename, arm):
-    if arm == "none":
+    if arm in ("none", "sentence"):
         return 0, []
     run = scan_task_file(work, binary, filename)
     if not run:
@@ -174,30 +180,30 @@ def configure(work, args):
     (root / ".e1").mkdir()
     paths = [p for p in agents.agent_paths(root) if not any(path in p for path in private)]
     env = {k: v for k, v in agents.trial_env().items() if not any(path in v for path in private)}
-    return dict(env, PWD=str(work), PATH=os.pathsep.join(paths))
+    return dict(env, PWD=str(work), PATH=os.pathsep.join(paths), SHELL="/bin/bash")
 
 
-def invoke(work, task, args, arm):
+def invoke(work, task, args, arm, transcript):
     env = configure(work, args)
     command = [
-        shutil.which("claude") or "claude", "-p", task["prompt"], "--setting-sources", "project",
+        shutil.which("claude") or "claude", "-p", prompt_for(task, arm), "--setting-sources", "project",
         "--settings", "../settings.json", "--disable-slash-commands", "--strict-mcp-config",
         "--no-session-persistence", "--permission-mode", "acceptEdits", "--output-format", "stream-json",
-        "--verbose", "--disallowedTools", "Task Agent WebFetch WebSearch",
+        "--verbose", "--disallowedTools", "Task Agent WebFetch WebSearch Monitor",
         "--model", args.model, "--max-budget-usd", "1",
     ]
     stop = threading.Event()
     with ThreadPoolExecutor(max_workers=1) as pool:
         counts = pool.submit(checks, work, args.crapy, task["file"], arm, stop)
         try:
-            usage = run_agent(work, command, env)
+            usage = run_agent(work, command, env, transcript)
         finally:
             stop.set()
         return usage | counts.result()
 
 
-def run_agent(work, command, env):
-    with tempfile.NamedTemporaryFile() as output, open(output.name, "rb") as stream:
+def run_agent(work, command, env, transcript):
+    with transcript.open("wb") as output, transcript.open("rb") as stream:
         start = time.monotonic()
         process = subprocess.Popen(
             command, cwd=work, env=env, stdin=subprocess.DEVNULL, stdout=output,
@@ -223,14 +229,16 @@ def changed_files(work, base):
 
 
 def execute(args, task, trial):
-    destination = args.out / "final" / "{task}-{repeat}-{arm}".format(**trial)
+    name = "{task}-{repeat}-{arm}".format(**trial)
+    destination = args.out / "final" / name
+    transcript = args.out / "streams" / f"{name}.jsonl"
     with tempfile.TemporaryDirectory(prefix="trial-") as temp:
         work = Path(temp).resolve() / "repo"
         agents.checkout(work, task)
         base = agents.git(work, "rev-parse", "HEAD").decode().strip()
         before = measures(work, args.crapy, task["file"], "before")
         install_check(work, task)
-        usage = invoke(work, task, args, trial["arm"])
+        usage = invoke(work, task, args, trial["arm"], transcript)
         (work / "check").unlink(missing_ok=True)
         after = measures(work, args.crapy, task["file"], "after")
         if destination.exists():
@@ -280,7 +288,7 @@ def main():
     tasks = read_tasks(args.tasks)
     study = {"model": args.model, "crapy_version": version}
     trials = [trial | study for trial in plan(tasks, args.repeats)]
-    args.out.mkdir(parents=True, exist_ok=True)
+    (args.out / "streams").mkdir(parents=True, exist_ok=True)
     path = args.out / "records.jsonl"
     pending = resume(path, trials)
     with path.open("a") as records:
