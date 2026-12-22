@@ -52,6 +52,8 @@ Errors take precedence over findings. A passing result says nothing about whethe
 
 `crapy <folder> --diff` compares that folder in a Git working tree with the same folder in `HEAD`. Use `--diff=<ref>` to choose another base. You can run the command from any directory in the working tree. CRAPy reads the base from the object database and never fetches or modifies the checkout or index.
 
+`--diff` skips submodules and other nested folders with their own `.git` file or directory, so run it inside a submodule to compare its code.
+
 With `--json`, the result includes `mode`, `verdict`, `errors`, the full `candidate` report and a `comparison` with both verdicts, errors and metric changes. Paths in the report, changes and churn are relative to the scanned folder.
 
 Use `--functions` or `--explain` to print the candidate's function details after the comparison header. With `--context`, the candidate includes the same duplicate groups and module analysis as a scan of the working directory. Closing the output pipe early keeps the verdict's exit code.

@@ -621,26 +621,95 @@ fn copy_candidate_rules(source: &Path, candidate: &Path, parent: &Path) -> Resul
     Ok(())
 }
 
+fn candidate_inventory(
+    source: &Path,
+    candidate: &Path,
+    frontier: &[PathBuf],
+    inventory: &mut BTreeSet<PathBuf>,
+) -> Result<()> {
+    for parent in frontier {
+        copy_candidate_rules(source, candidate, parent)?;
+        for entry in io(fs::read_dir(source.join(parent)))? {
+            let name = io(entry)?.file_name();
+            if name != ".git" {
+                let path = parent.join(name);
+                safe_path(&path)?;
+                inventory.insert(path);
+            }
+        }
+    }
+
+    Ok(())
+}
+
+fn nested_repository(dir: &Path) -> Result<bool> {
+    let marker = dir.join(".git");
+    if literal_lookup(&marker)?.as_deref() != Some(&marker) {
+        return Ok(false);
+    }
+    if io(fs::symlink_metadata(&marker))?.is_dir() {
+        check_metadata_rules(dir)?;
+    }
+    Ok(true)
+}
+
+fn check_metadata_rules(dir: &Path) -> Result<()> {
+    for name in [".ignore", ".gitignore"] {
+        let path = dir.join(name);
+        if !fs::symlink_metadata(&path)
+            .as_ref()
+            .is_ok_and(fs::Metadata::is_file)
+        {
+            continue;
+        }
+        let (rules, _) = ignore::gitignore::Gitignore::new(path);
+        match rules.matched(".git", true) {
+            ignore::Match::Whitelist(_) => {
+                return Err(format!("Unsafe snapshot path {:?}", dir.join(".git")));
+            }
+            ignore::Match::Ignore(_) => break,
+            ignore::Match::None => {}
+        }
+    }
+    Ok(())
+}
+
+// The walker revisits earlier levels. Prune the literal directory on every later pass.
+fn exclude_repository(
+    overrides: &mut ignore::overrides::OverrideBuilder,
+    path: &Path,
+) -> Result<()> {
+    let mut pattern = String::from("!/");
+    for ch in relative_name(path)?.chars() {
+        if matches!(ch, '\\' | '*' | '?' | '[' | ']' | '{' | '}') {
+            pattern.push('\\');
+        }
+        pattern.push(ch);
+    }
+    pattern.push('/');
+    overrides.add(&pattern).map_err(walk_error)?;
+    Ok(())
+}
+
+fn walk_error(error: ignore::Error) -> String {
+    error.to_string()
+}
+
 fn candidate_files(source: &Path, candidate: &Path) -> Result<(BTreeSet<PathBuf>, Vec<PathBuf>)> {
     let mut inventory = BTreeSet::new();
     let mut paths = BTreeSet::new();
+    let mut overrides = ignore::overrides::OverrideBuilder::new(source);
     let mut frontier = vec![PathBuf::new()];
     let mut depth = 1;
     while !frontier.is_empty() {
-        for parent in frontier {
-            copy_candidate_rules(source, candidate, &parent)?;
-            for entry in io(fs::read_dir(source.join(&parent)))? {
-                let name = io(entry)?.file_name();
-                if name != ".git" {
-                    let path = parent.join(name);
-                    safe_path(&path)?;
-                    inventory.insert(path);
-                }
-            }
-        }
-
+        candidate_inventory(source, candidate, &frontier, &mut inventory)?;
         frontier = Vec::new();
-        for entry in discovery_walker(source).max_depth(Some(depth)).build() {
+        let exclusions = overrides.build().map_err(walk_error)?;
+        for entry in discovery_walker(source)
+            .overrides(exclusions)
+            .max_depth(Some(depth))
+            .build()
+        {
             let entry = entry.map_err(|error| error.to_string())?;
             if entry.depth() != depth {
                 continue;
@@ -654,6 +723,10 @@ fn candidate_files(source: &Path, candidate: &Path) -> Result<(BTreeSet<PathBuf>
             };
             if kind.is_dir() {
                 safe_path(path)?;
+                if nested_repository(entry.path())? {
+                    exclude_repository(&mut overrides, path)?;
+                    continue;
+                }
                 frontier.push(path.to_owned());
             } else if kind.is_file() && engine::supported(path) {
                 safe_path(path)?;
@@ -943,7 +1016,13 @@ pub fn read_snapshots(repo: &Path, reference: Option<&str>, selection: &Path) ->
     if temp_parent.starts_with(&repo) {
         return Err("Temporary storage is inside the working tree".into());
     }
-    let storage = io(tempfile::tempdir_in(temp_parent))?;
+    let mut builder = tempfile::Builder::new();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        builder.permissions(fs::Permissions::from_mode(0o700));
+    }
+    let storage = io(builder.tempdir_in(temp_parent))?;
     let base = storage.path().join("base");
     let candidate = storage.path().join("candidate");
     let scratch = storage.path().join("diff");
