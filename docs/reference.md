@@ -262,12 +262,18 @@ fn main() -> ExitCode {
 
 ## Metrics and scope
 
-[Big Code Analysis 2.6.0](https://docs.rs/big-code-analysis/latest/big_code_analysis/) parses the source. A [compatibility pass](architecture.md#grammar-compatibility) can retry a rejected TypeScript, TSX, JavaScript, JSX or Rust file once. The CLI reports those adaptations in text and in `files[].syntax_adaptations`. CRAPy validates the tree before accepting metrics and uses that tree for its own measurements. The [engine adapter](../src/engine.rs) uses the matching `big-code-analysis-ast` release for function boundaries and call classification. CRAPy builds without the VCS feature.
+[Big Code Analysis 2.6.0](https://docs.rs/big-code-analysis/latest/big_code_analysis/) parses the source. A [compatibility pass](architecture.md#grammar-compatibility) can retry a rejected Go, TypeScript, TSX, JavaScript, JSX or Rust file once. The CLI reports those adaptations in text and in `files[].syntax_adaptations`. CRAPy validates the tree before accepting metrics and uses that tree for its own measurements. The [engine adapter](../src/engine.rs) uses the matching `big-code-analysis-ast` release for function boundaries and call classification. CRAPy builds without the VCS feature.
 
-The retry preserves byte offsets and line breaks. It reports these adaptations for TypeScript and JavaScript.
+The retry preserves byte offsets and line breaks. CRAPy measures the accepted tree with the original source text.
 
 | Adaptation | Syntax |
 | --- | --- |
+| `go_new_expression` | An expression in `new(f(1))` |
+| `go_method_type_parameters` | Type parameters on a method such as `func (a *A) sub[T any](x T)` |
+| `rust_parameter_attributes` | Multiple attributes on one parameter |
+| `rust_pattern_attributes` | Attributes on fields in a struct pattern |
+| `rust_negative_const_argument` | A negative integer in a type argument list such as `C<i8, -10>` |
+| `typescript_type_namespace_export` | A type-only namespace re-export such as `export type * as A from "x"` |
 | `typescript_import_type` | `import("x")` in a type argument or with `[]`, an indexed access or `readonly` |
 | `null_in_text` | A null character in a string, template, comment or regular expression |
 | `typescript_as_name` | A `let as` declaration the parser reads as a type assertion |
