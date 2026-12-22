@@ -33,7 +33,7 @@ fn source_path(
     };
     // The base can contain files that no longer exist in the working tree.
     let Ok(relative) = file.strip_prefix(snapshot.root) else {
-        return Err("File outside snapshot".into());
+        return Err(format!("File outside snapshot: {}", file.display()));
     };
     Ok((snapshot.source.join(relative), snapshot.module_root))
 }
@@ -362,6 +362,17 @@ impl<'a> Reports<'a> {
 mod tests {
     use super::{Coverage, Snapshot};
     use std::fs;
+
+    #[test]
+    fn outside_snapshot_error_names_the_rejected_file() {
+        let snapshot = Snapshot {
+            root: std::path::Path::new("base"),
+            source: std::path::Path::new("src"),
+            module_root: None,
+        };
+        let error = super::source_path("other/f.js".into(), Some(snapshot)).unwrap_err();
+        assert_eq!(error, "File outside snapshot: other/f.js");
+    }
 
     fn check_base_record(name: &std::path::Path, snapshot: Snapshot<'_>) {
         let report = format!("SF:{}\nDA:1,1\nend_of_record\n", name.display());
