@@ -5,6 +5,7 @@
 use crapy::hints::{Hint, Measures};
 use crapy::{ChangeReport, Finding, MetricChange, Report};
 use std::collections::{BTreeSet, HashMap};
+use std::io::{self, Write};
 
 fn values(kind: &str, names: &BTreeSet<String>) -> String {
     let count = names.len();
@@ -27,87 +28,117 @@ fn measures(m: Measures) -> String {
     )
 }
 
-fn print_hint(hint: &Hint) {
+fn print_hint(out: &mut dyn Write, hint: &Hint) -> io::Result<()> {
     for spot in &hint.hotspots {
-        println!(
+        writeln!(
+            out,
             "  Lines {}-{} contribute {} cognitive points.",
             spot.line, spot.end, spot.cognitive
-        );
+        )?;
     }
     let Some(block) = &hint.extract else {
-        println!("  No suitable block to extract.");
-        return;
+        writeln!(out, "  No suitable block to extract.")?;
+        return Ok(());
     };
-    println!(
+    print_extraction(out, block)
+}
+
+fn print_extraction(out: &mut dyn Write, block: &crapy::hints::Extract) -> io::Result<()> {
+    writeln!(
+        out,
         "  Extract lines {}-{} with {}. This leaves cognitive {}.",
         block.line,
         block.end,
         values("input", &block.inputs),
         block.remaining.cognitive
-    );
-    println!(
+    )?;
+    writeln!(
+        out,
         "  The caller keeps {} code lines and nesting {}.",
         block.remaining.code_lines, block.remaining.nesting
-    );
+    )?;
     let control = if block.returns {
         "and can return early. Preserve that exit in the caller."
     } else {
         "and no early return."
     };
-    println!(
+    writeln!(
+        out,
         "  The block has {} {control}",
         values("output", &block.outputs)
-    );
-    println!(
+    )?;
+    writeln!(
+        out,
         "  The extracted function has {}.",
         measures(block.extracted)
-    );
+    )?;
     if block.enough {
-        println!("  Both functions meet the cognitive, nesting and length limits. Stop here.");
+        writeln!(
+            out,
+            "  Both functions meet the cognitive, nesting and length limits. Stop here."
+        )?;
     } else {
-        println!("  The caller still exceeds a limit. Run CRAPy again after the change.");
+        writeln!(
+            out,
+            "  The caller still exceeds a limit. Run CRAPy again after the change."
+        )?;
     }
+    Ok(())
 }
 
-fn evidence(line: usize, start: usize) {
+fn evidence(out: &mut dyn Write, line: usize, start: usize) -> io::Result<()> {
     if line != start {
-        print!(" at line {line}");
+        write!(out, " at line {line}")?;
     }
+    Ok(())
 }
 
-fn print_metrics(items: &[Finding], start: usize) {
+fn print_metrics(out: &mut dyn Write, items: &[Finding], start: usize) -> io::Result<()> {
     for item in items {
-        print!(
+        write!(
+            out,
             "  {} {:.2} ({} {})",
             item.metric, item.value, item.bound, item.limit
-        );
-        evidence(item.line, start);
+        )?;
+        evidence(out, item.line, start)?;
     }
-    println!();
+    writeln!(out)?;
+    Ok(())
 }
 
-fn print_group(items: &[Finding], prefix: &str, hint: Option<&Hint>) {
+fn print_group(
+    out: &mut dyn Write,
+    items: &[Finding],
+    prefix: &str,
+    hint: Option<&Hint>,
+) -> io::Result<()> {
     let Some(first) = items.first() else {
-        return;
+        return Ok(());
     };
-    print!("{prefix}{}:{} {}", first.file, first.line, first.function);
-    print_metrics(items, first.line);
+    write!(
+        out,
+        "{prefix}{}:{} {}",
+        first.file, first.line, first.function
+    )?;
+    print_metrics(out, items, first.line)?;
     if let Some(hint) = hint {
-        print_hint(hint);
+        print_hint(out, hint)?;
     }
+    Ok(())
 }
 
-pub fn print_findings(report: &Report) {
+pub fn print_findings(out: &mut dyn Write, report: &Report) -> io::Result<()> {
     for file in &report.files {
         for f in &file.functions {
-            print_group(report.findings_for(f), "", report.hint_for(f));
+            print_group(out, report.findings_for(f), "", report.hint_for(f))?;
         }
     }
     for file in &report.files {
         for f in &file.functions {
-            print_group(report.warnings_for(f), "Warning  ", None);
+            print_group(out, report.warnings_for(f), "Warning  ", None)?;
         }
     }
+    Ok(())
 }
 
 pub struct FunctionChange<'a> {
@@ -122,24 +153,26 @@ impl<'a> FunctionChange<'a> {
         self.hint
     }
 
-    pub fn print(&self) {
+    pub fn print(&self, out: &mut dyn Write) -> io::Result<()> {
         let f = self.location.function;
         let line = self.first_worsening.unwrap_or(f.line);
-        print!("  {}:{line} {}", self.location.path, f.name);
+        write!(out, "  {}:{line} {}", self.location.path, f.name)?;
         for row in &self.rows {
-            print!(
+            write!(
+                out,
                 "  {} {} -> {} (limit {})",
                 row.metric,
                 super::measurement(row.before),
                 super::measurement(row.after),
                 super::measurement(Some(row.limit))
-            );
-            evidence(row.line, line);
+            )?;
+            evidence(out, row.line, line)?;
         }
-        println!();
+        writeln!(out)?;
         if let Some(hint) = self.hint {
-            print_hint(hint);
+            print_hint(out, hint)?;
         }
+        Ok(())
     }
 }
 

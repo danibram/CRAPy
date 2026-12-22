@@ -2,8 +2,11 @@
 //! Invariants: Ambiguous matches retain their candidates in source order.
 //! Verify: cargo test --locked --test compare
 
-use super::{ComparisonSide, TouchedFunctions};
+mod candidates;
+
+use super::{ComparisonSide, TouchedFunctions, report::Selection};
 use crate::{FileReport, Function, ScopePart};
+use candidates::Names;
 use std::collections::{HashMap, HashSet};
 
 /// A function and its path in the scan that supplied it.
@@ -231,41 +234,22 @@ pub fn match_functions<'a>(
         old.iter().map(|file| (file, true)),
         new.iter().map(|file| (file, true)),
         path_mappings,
+        None,
     )
 }
 
-pub(super) fn match_function_files<'a>(
-    old: impl Iterator<Item = (&'a FileReport, bool)>,
-    new: impl Iterator<Item = (&'a FileReport, bool)>,
-    path_mappings: &[(&str, &'a str)],
-) -> Vec<FunctionMatch<'a>> {
-    let old = entries(old, &path_mappings.iter().copied().collect());
-    let new = entries(new, &HashMap::new());
-    let new_names = groups(&new, |_, entry| entry.name_key());
-    let mut old_names = vec![Vec::new(); old.len()];
-    let mut reverse_names = vec![Vec::new(); new.len()];
-    for (i, entry) in old.iter().enumerate() {
-        for &j in entry
-            .name_key()
-            .and_then(|key| new_names.get(&key))
-            .into_iter()
-            .flatten()
-        {
-            let old_lexical = entry.location.function.lexical_scope();
-            let new_lexical = new[j].location.function.lexical_scope();
-            if old_lexical.is_none() || new_lexical.is_none() || old_lexical == new_lexical {
-                old_names[i].push(j);
-                reverse_names[j].push(i);
-            }
-        }
-    }
-
+fn pair_names(
+    old: &[Entry<'_>],
+    new: &[Entry<'_>],
+    old_names: &[Names<'_, '_>],
+    reverse_names: &[Names<'_, '_>],
+) -> (Vec<Option<usize>>, Vec<bool>) {
     let mut pairs = vec![None; old.len()];
     let mut used = vec![false; new.len()];
     for (i, candidates) in old_names.iter().enumerate() {
-        if let [j] = candidates.as_slice()
-            && reverse_names[*j].len() == 1
-            && named(&old[i].location.function.name)
+        if named(&old[i].location.function.name)
+            && let Some(j) = candidates.unique()
+            && reverse_names[*j].unique().is_some()
             && old[i].known_owner
             && new[*j].known_owner
         {
@@ -274,6 +258,30 @@ pub(super) fn match_function_files<'a>(
         }
     }
 
+    (pairs, used)
+}
+
+pub(super) fn match_function_files<'a>(
+    old: impl Iterator<Item = (&'a FileReport, bool)>,
+    new: impl Iterator<Item = (&'a FileReport, bool)>,
+    path_mappings: &[(&str, &'a str)],
+    selection: Option<&Selection<'a, '_>>,
+) -> Vec<FunctionMatch<'a>> {
+    let old = entries(old, &path_mappings.iter().copied().collect());
+    let new = entries(new, &HashMap::new());
+    let new_names = groups(&new, |_, entry| entry.name_key());
+    let base_names = candidates::by_name(&old);
+    let mut old_names = Vec::with_capacity(old.len());
+    for entry in &old {
+        let group = entry
+            .name_key()
+            .and_then(|key| new_names.get(&key))
+            .map(Vec::as_slice)
+            .unwrap_or_default();
+        old_names.push(Names::new(entry, group, &new));
+    }
+    let reverse_names = candidates::name_matches(&new, &base_names, &old);
+    let (mut pairs, mut used) = pair_names(&old, &new, &old_names, &reverse_names);
     let old_declarations = groups(&old, |i, entry| {
         entry.declaration_key().filter(|_| pairs[i].is_none())
     });
@@ -299,31 +307,31 @@ pub(super) fn match_function_files<'a>(
         used[j] = true;
     }
 
+    let mut links = candidates::Links::new(&old, &new, &pairs, &used, selection);
+    let selected_names = links.subset(&new_names);
     let fingerprints = groups(&new, |_, entry| entry.fingerprint_key());
-    let mut old_edges = vec![Vec::new(); old.len()];
-    let mut new_edges = vec![Vec::new(); new.len()];
+    let selected_fingerprints = links.subset(&fingerprints);
     for (i, entry) in old.iter().enumerate().filter(|(i, _)| pairs[*i].is_none()) {
+        let fingerprints = links.targets(i, &fingerprints, &selected_fingerprints);
         let exact = entry
             .fingerprint_key()
             .and_then(|key| fingerprints.get(&key));
-        let edges = &mut old_edges[i];
-        edges.extend(
-            old_names[i]
-                .iter()
-                .chain(exact.into_iter().flatten())
-                .copied()
-                .filter(|j| !used[*j]),
-        );
-        edges.sort_unstable();
-        edges.dedup();
-        for &j in edges.iter() {
-            new_edges[j].push(i);
+        let names = links.names(i, &old_names[i], entry, &selected_names);
+        for j in names
+            .iter()
+            .chain(exact.into_iter().flatten())
+            .copied()
+            .filter(|j| !used[*j])
+        {
+            links.connect(i, j);
         }
     }
 
     let (old_local, new_local) = local_anonymous_groups(&old, &new, &pairs, &used);
     let move_names = groups(&new, |_, entry| entry.move_name_key());
+    let selected_moves = links.subset(&move_names);
     for (i, entry) in old.iter().enumerate().filter(|(i, _)| pairs[*i].is_none()) {
+        let move_names = links.targets(i, &move_names, &selected_moves);
         for &j in entry
             .move_name_key()
             .and_then(|key| move_names.get(&key))
@@ -334,20 +342,19 @@ pub(super) fn match_function_files<'a>(
             if used[j] || !can_move {
                 continue;
             }
-            old_edges[i].push(j);
-            new_edges[j].push(i);
+            links.connect(i, j);
         }
-        old_edges[i].sort_unstable();
-        old_edges[i].dedup();
     }
-    for edges in &mut new_edges {
-        edges.sort_unstable();
-        edges.dedup();
-    }
+    links.deduplicate();
+    let old_edges = &links.old;
+    let new_edges = &links.new;
 
     let mut results = Vec::new();
     for (i, entry) in old.iter().enumerate() {
         let function = entry.location;
+        if !links.include_old[i] {
+            continue;
+        }
         results.push(match pairs[i] {
             Some(j) => FunctionMatch::Matched {
                 old: function,
@@ -363,6 +370,9 @@ pub(super) fn match_function_files<'a>(
     }
     for (j, entry) in new.iter().enumerate().filter(|(j, _)| !used[*j]) {
         let function = entry.location;
+        if !links.include_new[j] {
+            continue;
+        }
         results.push(if new_edges[j].is_empty() {
             FunctionMatch::Added(function)
         } else {

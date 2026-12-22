@@ -52,7 +52,11 @@ Errors take precedence over findings. A passing result says nothing about whethe
 
 `crapy <folder> --diff` compares that folder in a Git working tree with the same folder in `HEAD`. Use `--diff=<ref>` to choose another base. You can run the command from any directory in the working tree. CRAPy reads the base from the object database and never fetches or modifies the checkout or index.
 
+`--diff` skips submodules and other nested folders with their own `.git` file or directory, so run it inside a submodule to compare its code.
+
 With `--json`, the result includes `mode`, `verdict`, `errors`, the full `candidate` report and a `comparison` with both verdicts, errors and metric changes. Paths in the report, changes and churn are relative to the scanned folder.
+
+Use `--functions` or `--explain` to print the candidate's function details after the comparison header. With `--context`, the candidate includes the same duplicate groups and module analysis as a scan of the working directory. Closing the output pipe early keeps the verdict's exit code.
 
 By default the exit code follows the candidate verdict, so unchanged debt still returns 1. Add `--ratchet` to opt into the regression exit code: the top-level verdict becomes the comparison verdict, and the envelope `mode` is `ratchet`. A new violation or a larger excess returns 1. Unchanged or reduced debt returns 0. The envelope also carries `churn`. For each changed file it counts the commits that touch its base path among the last 100 first-parent commits ending at the resolved base. It records `inspected` (commits actually read), `shallow`, per-file `commits` and a `hotspots` list sorted by descending count, then path. An added path has zero. Unavailable history is `null` with an entry in `diagnostics`, and such files stay out of `hotspots`. Churn only ranks files: history depth never changes a verdict or exit code. `--ratchet` without `--diff` is a usage error and returns 2. An unverified comparison or candidate scan, an unknown ref or a non-Git path returns 2 in either mode. `cargo crapy` accepts the same options.
 
@@ -179,7 +183,7 @@ The text report shows counts, minima, means, 95th percentiles and maxima, follow
 | `files[].cohesion` | Explicit receiver members, method pairs that share members, and connected method groups |
 | `clones`, `modules` | Optional cross-file context from `--context`. Empty groups may be absent |
 
-With `--json`, policy or coverage errors that stop the scan return only `verdict` and `errors`. A partial report can contain valid measurements alongside errors. Check the top-level verdict before using the results. A Rust caller can use `crapy::analyze(root, policy, coverage_path)` and `Report::exit_code()`.
+With `--json`, policy or coverage errors that stop the scan return `verdict` and `errors`. A comparison also reports the requested `mode`, either `diff` or `ratchet`, even when CRAPy cannot resolve the base revision. A partial report can contain valid measurements alongside errors. Check the top-level verdict before using the results. A Rust caller can use `crapy::analyze(root, policy, coverage_path)` and `Report::exit_code()`.
 
 ### Extraction hints
 
@@ -336,6 +340,10 @@ Pass `--coverage` once per report. The alias `--lcov` also works. Each report mu
 | Rust | LLVM coverage exported as LCOV | Lines |
 
 With `--diff`, `--coverage` applies only to the candidate. Pass `--base-coverage` once per report for the base revision. CRAPy reads each side independently and never infers one side's coverage from the other. A report given as both `--coverage` and `--base-coverage` is an error, as is a base report that matches no measured function. If `max_crap` applies, both scans need complete coverage or the result is `unverified` (exit 2). `--base-coverage` requires `--diff`.
+
+Both sides match paths against the selected working tree folder. For example, when you scan `src`, a report can name `src/f.js` by its absolute path, by `src/f.js` or by `f.js` if that suffix is unique. The base can still match a file you deleted. Both sides use the nearest `go.mod` in the working tree for Go imports. On Unix, two hard links to the same report count as one file and cannot cover both sides.
+
+With `max_crap` set, CRAPy compares scores even when a matched function has no source edits. If both scans measured CRAP and the score rose above the cap or increased further beyond it, `comparison.changes` includes a `crap` row for that function. For example, losing all coverage on a function with cyclomatic complexity 2 raises CRAP from 2 to 6. With `max_crap = 2`, `--ratchet` returns 1.
 
 For a mixed source tree with reports in separate files, run the following command.
 

@@ -1,4 +1,4 @@
-//! Purpose: Compare touched functions in two directory snapshots.
+//! Purpose: Compare edits and coverage changes in two directory snapshots.
 //! Invariants: Both snapshots must cover the same scope and use the same policy.
 //! Verify: cargo test --locked --test compare
 
@@ -284,49 +284,70 @@ fn validate_hunk_sequence(
 
 type MembershipEdits<'a, 'b> = BTreeMap<&'a str, (&'b PathEdit<'b>, Option<&'a str>)>;
 
+pub(super) struct Selection<'a, 'b> {
+    touched: &'b TouchedFunctions<'a>,
+    old: &'b MembershipEdits<'a, 'b>,
+    new: &'b MembershipEdits<'a, 'b>,
+}
+
+pub(super) type Positions<'a> = BTreeMap<(&'a str, &'a str, usize), Vec<FunctionLocation<'a>>>;
+
+enum Peers<'s, 'a> {
+    Known(&'s [FunctionLocation<'a>]),
+    Unresolved(&'s Positions<'a>, &'a str),
+}
+
+impl<'a> Selection<'a, '_> {
+    pub(super) fn includes(
+        &self,
+        side: ComparisonSide,
+        location: FunctionLocation<'a>,
+        language: &'a str,
+        positions: &Positions<'a>,
+    ) -> bool {
+        let (functions, edits) = match side {
+            ComparisonSide::Base => (&self.touched.old, self.old),
+            ComparisonSide::Candidate => (&self.touched.new, self.new),
+        };
+        for f in functions {
+            if std::ptr::eq(*f, location.function) {
+                return true;
+            }
+        }
+        membership_changed_on_side(
+            side,
+            &location,
+            Peers::Unresolved(positions, language),
+            edits,
+        )
+    }
+}
+
 fn membership_changed(
     pair: &FunctionMatch<'_>,
     old_edits: &MembershipEdits<'_, '_>,
     new_edits: &MembershipEdits<'_, '_>,
 ) -> bool {
-    match pair {
-        FunctionMatch::Matched { old, new } => {
-            membership_changed_on_side(
-                ComparisonSide::Base,
-                old,
-                std::slice::from_ref(new),
-                old_edits,
-            ) || membership_changed_on_side(
-                ComparisonSide::Candidate,
-                new,
-                std::slice::from_ref(old),
-                new_edits,
-            )
-        }
-        FunctionMatch::Added(new) => {
-            membership_changed_on_side(ComparisonSide::Candidate, new, &[], new_edits)
-        }
-        FunctionMatch::Removed(old) => {
-            membership_changed_on_side(ComparisonSide::Base, old, &[], old_edits)
-        }
-        FunctionMatch::Unverified {
-            side,
-            function,
-            candidates,
-        } => {
-            let edits = match side {
-                ComparisonSide::Base => old_edits,
-                ComparisonSide::Candidate => new_edits,
-            };
-            membership_changed_on_side(*side, function, candidates, edits)
-        }
-    }
+    let FunctionMatch::Matched { old, new } = pair else {
+        return true;
+    };
+    membership_changed_on_side(
+        ComparisonSide::Base,
+        old,
+        Peers::Known(std::slice::from_ref(new)),
+        old_edits,
+    ) || membership_changed_on_side(
+        ComparisonSide::Candidate,
+        new,
+        Peers::Known(std::slice::from_ref(old)),
+        new_edits,
+    )
 }
 
 fn membership_changed_on_side(
     side: ComparisonSide,
     location: &FunctionLocation<'_>,
-    candidates: &[FunctionLocation<'_>],
+    peers: Peers<'_, '_>,
     edits: &MembershipEdits<'_, '_>,
 ) -> bool {
     let Some(&(edit, opposite_path)) = edits
@@ -359,6 +380,18 @@ fn membership_changed_on_side(
     let function = location.function;
     let start = map_line(function.line);
     let end = map_line(function.end);
+    let candidates = match peers {
+        Peers::Known(items) => items,
+        Peers::Unresolved(positions, language) => {
+            let Some(path) = opposite_path else {
+                return true;
+            };
+            positions
+                .get(&(path, language, start))
+                .map(Vec::as_slice)
+                .unwrap_or_default()
+        }
+    };
     !candidates.iter().any(|candidate| {
         Some(candidate.path) == opposite_path
             && candidate.function.line == start
@@ -371,6 +404,79 @@ fn membership_changed_on_side(
             && candidate.function.signature_fingerprint == function.signature_fingerprint
             && candidate.function.body_fingerprint() == function.body_fingerprint()
     })
+}
+
+fn coverage_change<'a>(
+    pair: FunctionMatch<'a>,
+    policy: &crate::Policy,
+) -> Option<MetricChange<'a>> {
+    let FunctionMatch::Matched { old, new } = pair else {
+        return None;
+    };
+    if policy.max_crap.is_none() || new.function.crap? <= old.function.crap? {
+        return None;
+    }
+    let comparison = compare_function(Some(old.function), new.function, policy)
+        .expect("comparison policy was validated");
+    for rule in comparison.worsenings {
+        if rule.metric == "crap" {
+            return Some(MetricChange {
+                location: new,
+                base_location: Some(old),
+                status: ChangeStatus::Matched,
+                metric: rule.metric,
+                before: rule.before,
+                after: Some(rule.after),
+                bound: rule.bound,
+                limit: rule.limit,
+                line: rule.line,
+                worsened: true,
+            });
+        }
+    }
+    None
+}
+
+fn collect_matches<'a>(
+    report: &mut ChangeReport<'a>,
+    policy: &crate::Policy,
+    matches: Vec<FunctionMatch<'a>>,
+    selection: Selection<'a, '_>,
+) {
+    for pair in matches {
+        if !pair.is_touched(selection.touched)
+            && !membership_changed(&pair, selection.old, selection.new)
+        {
+            report.changes.extend(coverage_change(pair, policy));
+            continue;
+        }
+        collect_pair(report, policy, pair);
+    }
+}
+
+fn collect_pair<'a>(
+    report: &mut ChangeReport<'a>,
+    policy: &crate::Policy,
+    pair: FunctionMatch<'a>,
+) {
+    match pair {
+        FunctionMatch::Matched { old, new } => {
+            collect_changes(report, policy, Some(old), Some(new))
+        }
+        FunctionMatch::Added(new) => collect_changes(report, policy, None, Some(new)),
+        FunctionMatch::Removed(old) => collect_changes(report, policy, Some(old), None),
+        FunctionMatch::Unverified {
+            side,
+            function,
+            candidates,
+        } => {
+            report.errors.push(ComparisonError::Ambiguous {
+                side,
+                function,
+                candidates,
+            });
+        }
+    }
 }
 
 fn collect_changes<'a>(
@@ -431,6 +537,7 @@ fn collect_changes<'a>(
 
 /// Compares touched functions using the policy shared by both scans.
 /// Each enabled review limit contributes raw evidence, including equal values.
+/// Untouched matches contribute only new or worsened CRAP violations.
 /// Scan errors and unresolved identities take precedence over worsening limits.
 pub fn compare_changes<'a>(
     base: Scan<'a>,
@@ -449,6 +556,22 @@ fn initial_report<'a>(base: Scan<'a>, candidate: Scan<'a>) -> ChangeReport<'a> {
         verdict: "unverified",
         errors: Vec::new(),
         changes: Vec::new(),
+    }
+}
+
+fn map_unchanged_paths<'a>(
+    old_files: &BTreeMap<Cow<'_, str>, &'a FileReport>,
+    new_files: &BTreeMap<Cow<'_, str>, &'a FileReport>,
+    old_seen: &BTreeSet<String>,
+    mappings: &mut Vec<(&'a str, &'a str)>,
+) {
+    for (path, old) in old_files {
+        if !old_seen.contains(path.as_ref())
+            && let Some(new) = new_files.get(path)
+            && old.path != new.path
+        {
+            mappings.push((old.path.as_str(), new.path.as_str()));
+        }
     }
 }
 
@@ -669,43 +792,28 @@ fn compare_changes_with_separator<'a>(
     {
         return report;
     }
-    for (path, old) in &old_files {
-        if !old_seen.contains(path.as_ref())
-            && let Some(new) = new_files.get(path)
-            && old.path != new.path
-        {
-            mappings.push((old.path.as_str(), new.path.as_str()));
-        }
+    if edits.is_empty() && policy.max_crap.is_none() {
+        report.verdict = health::verdict(!report.errors.is_empty(), false);
+        return report;
     }
+    map_unchanged_paths(&old_files, &new_files, &old_seen, &mut mappings);
     let old = old_files
         .iter()
         .map(|(path, file)| (*file, !old_without_path_claim.contains(path.as_ref())));
     let new = new_files
         .iter()
         .map(|(path, file)| (*file, !new_without_path_claim.contains(path.as_ref())));
-    for pair in match_function_files(old, new, &mappings) {
-        if !pair.is_touched(&touched) && !membership_changed(&pair, &old_edits, &new_edits) {
-            continue;
-        }
-        match pair {
-            FunctionMatch::Matched { old, new } => {
-                collect_changes(&mut report, policy, Some(old), Some(new))
-            }
-            FunctionMatch::Added(new) => collect_changes(&mut report, policy, None, Some(new)),
-            FunctionMatch::Removed(old) => collect_changes(&mut report, policy, Some(old), None),
-            FunctionMatch::Unverified {
-                side,
-                function,
-                candidates,
-            } => {
-                report.errors.push(ComparisonError::Ambiguous {
-                    side,
-                    function,
-                    candidates,
-                });
-            }
-        }
-    }
+    let selection = Selection {
+        touched: &touched,
+        old: &old_edits,
+        new: &new_edits,
+    };
+    collect_matches(
+        &mut report,
+        policy,
+        match_function_files(old, new, &mappings, Some(&selection)),
+        selection,
+    );
     report.changes.sort_by_cached_key(|row| {
         (
             comparison_path(row.location.path, separator),
