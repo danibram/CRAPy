@@ -4,6 +4,7 @@
 
 mod events;
 mod later;
+mod repeated;
 
 pub(super) use later::needs_later_declaration;
 
@@ -23,6 +24,7 @@ pub(super) struct Binding<'a> {
     nonlocal_declarations: Vec<usize>,
     reads: Vec<usize>,
     writes: Vec<usize>,
+    initializers: Vec<std::ops::Range<usize>>,
 }
 
 fn intersects(positions: &[usize], range: std::ops::Range<usize>) -> bool {
@@ -46,16 +48,16 @@ impl Binding<'_> {
         self.reads.push(pos);
     }
 
-    fn crosses_iteration(&self, block: Node) -> bool {
+    fn crosses_iteration(&self, block: Node, restarted: bool) -> bool {
         let mut child = block;
         while let Some(owner) = child.parent() {
             if owner.end_byte() > self.end {
                 break;
             }
-            if matches!(self.declaration, Some(pos) if pos >= owner.start_byte()) {
+            if !restarted && matches!(self.declaration, Some(pos) if pos >= owner.start_byte()) {
                 break;
             }
-            if is_loop(owner) && intersects(&self.reads, owner.byte_range()) {
+            if is_loop(owner) && self.reads_on_next_iteration(owner, block, restarted) {
                 return true;
             }
             child = owner;
@@ -74,7 +76,7 @@ impl Binding<'_> {
                 || intersects(&self.nonlocal_declarations, block.byte_range()))
     }
 
-    fn output(&self, block: Node, written: bool) -> bool {
+    fn output(&self, block: Node, written: bool, restarted: bool) -> bool {
         let local = matches!(self.declaration, Some(pos) if block.byte_range().contains(&pos));
         if !local && !written {
             return false;
@@ -82,7 +84,7 @@ impl Binding<'_> {
         let later = matches!(self.reads.last(), Some(&pos) if pos >= block.end_byte());
         // A closure written before the block can run after it.
         let earlier_capture = matches!(self.first_capture, Some(pos) if pos < block.start_byte());
-        later || earlier_capture || self.crosses_iteration(block)
+        later || earlier_capture || self.crosses_iteration(block, restarted)
     }
 }
 
@@ -91,10 +93,12 @@ pub(super) fn interface(bindings: &[Binding], block: Node) -> (Names, Names) {
     let mut outputs = Names::new();
     for var in bindings {
         let written = intersects(&var.writes, block.byte_range());
-        if var.input(block, written) {
+        let restarted = written && var.restarts(block);
+        let output = var.output(block, written, restarted);
+        if (!restarted || output) && var.input(block, written) {
             inputs.insert(var.name.to_owned());
         }
-        if var.output(block, written) {
+        if output {
             outputs.insert(var.name.to_owned());
         }
     }
@@ -331,6 +335,7 @@ impl<'a> Locals<'a> {
             nonlocal_declarations: Vec::new(),
             reads: Vec::new(),
             writes: Vec::new(),
+            initializers: Vec::new(),
         });
         i
     }
@@ -361,14 +366,7 @@ impl<'a> Locals<'a> {
             Action::Declare { pos, end } => {
                 self.define(name, Some(pos), end);
             }
-            Action::BindLocal { end } => {
-                let binding = self.binding(name, at, end);
-                if binding.declaration.is_some() {
-                    binding.writes.push(at);
-                } else {
-                    binding.declaration = Some(at);
-                }
-            }
+            Action::BindLocal { end, var } => self.binding(name, at, end).bind(at, var),
             Action::RequireNonlocal => {
                 self.binding(name, at, root.end_byte())
                     .nonlocal_declarations

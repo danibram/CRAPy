@@ -21,6 +21,7 @@ pub(super) enum Action<'tree> {
     },
     BindLocal {
         end: usize,
+        var: Option<Node<'tree>>,
     },
     RequireNonlocal,
     WriteNonlocal,
@@ -135,7 +136,7 @@ impl<'code, 'tree> Walk<'code, 'tree> {
                     self.declare(name, id.start_byte(), owner.start_byte(), owner.end_byte());
                 }
                 "function_definition" if self.python => {
-                    self.bind(outer, name, id.start_byte(), outer.node.end_byte());
+                    self.bind(outer, name, id.start_byte(), outer.node.end_byte(), None);
                 }
                 _ => {}
             }
@@ -149,13 +150,19 @@ impl<'code, 'tree> Walk<'code, 'tree> {
         name: &'code str,
         pos: usize,
         target: Node,
-        pattern_parent: Node,
+        pattern_parent: Node<'tree>,
     ) {
         if pattern_parent.kind() == "for_in_clause" {
             return self.comprehension(name, pos, pattern_parent);
         }
         if is_var(pattern_parent) {
-            return self.bind(function, name, pos, function.node.end_byte());
+            return self.bind(
+                function,
+                name,
+                pos,
+                function.node.end_byte(),
+                Some(pattern_parent),
+            );
         }
         let owner = scope(target, function.node);
         let at = match pattern_parent.kind() {
@@ -214,11 +221,18 @@ impl<'code, 'tree> Walk<'code, 'tree> {
         let Some(end) = python_binding_end(target, parent, function.node) else {
             return false;
         };
-        self.bind(function, name, pos, end);
+        self.bind(function, name, pos, end, None);
         true
     }
 
-    fn bind(&mut self, function: Function, name: &'code str, pos: usize, end: usize) {
+    fn bind(
+        &mut self,
+        function: Function,
+        name: &'code str,
+        pos: usize,
+        end: usize,
+        var: Option<Node<'tree>>,
+    ) {
         let (class, action) = if self.nonlocal.contains(&(function.node.id(), name)) {
             (None, Action::WriteNonlocal)
         } else if function.node.kind() == "class_definition" {
@@ -226,7 +240,7 @@ impl<'code, 'tree> Walk<'code, 'tree> {
         } else if function.capture_start.is_some() {
             return self.declare(name, pos, function.body, end);
         } else {
-            (None, Action::BindLocal { end })
+            (None, Action::BindLocal { end, var })
         };
         self.events.push(Event {
             at: pos,
@@ -245,7 +259,13 @@ impl<'code, 'tree> Walk<'code, 'tree> {
             };
             if let Some(id) = id {
                 let name = &self.code[id.byte_range()];
-                self.bind(function, name, id.start_byte(), function.node.end_byte());
+                self.bind(
+                    function,
+                    name,
+                    id.start_byte(),
+                    function.node.end_byte(),
+                    None,
+                );
             }
         }
     }
