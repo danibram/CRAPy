@@ -226,8 +226,6 @@ fn print_report(report: &Report, details: bool, explain: bool) {
         print_functions(report, explain);
     }
     output::print_findings(report);
-    let diagnostics = report.diagnostics.iter().flatten();
-    output::print_rules(diagnostics, &report.rules_unavailable);
     print_context(report);
     for err in &report.errors {
         println!("Unverified  {err}");
@@ -299,7 +297,7 @@ fn comparison_json(
     errors: &[String],
     changes: Vec<serde_json::Value>,
 ) -> serde_json::Value {
-    let mut comparison = serde_json::json!({
+    serde_json::json!({
         "base": change.base_revision,
         "candidate": change.candidate_revision,
         "base_verdict": change.base_verdict,
@@ -308,11 +306,7 @@ fn comparison_json(
         "errors": errors,
         "changes": changes,
         "hints": groups.iter().filter_map(output::FunctionChange::hint).collect::<Vec<_>>(),
-    });
-    if let Some(diagnostics) = &change.diagnostics {
-        comparison["diagnostics"] = serde_json::json!(diagnostics);
-    }
-    comparison
+    })
 }
 
 /// Scans both snapshots and returns the envelope plus its exit code.
@@ -380,7 +374,7 @@ fn run_diff(cli: &Cli, reference: &str) -> Result<(serde_json::Value, u8), Strin
         "comparison": comparison_json(&change, &groups, &errors, changes),
     });
     if !cli.json {
-        print_diff(&change, churn, &groups, &candidate);
+        print_diff(&change, churn, &groups);
     }
     Ok((envelope, code))
 }
@@ -426,12 +420,7 @@ fn run(cli: &Cli) -> Result<Report, String> {
     })
 }
 
-fn print_diff(
-    change: &ChangeReport,
-    churn: &crapy::git::Churn,
-    groups: &[output::FunctionChange],
-    candidate: &Report,
-) {
+fn print_diff(change: &ChangeReport, churn: &crapy::git::Churn, groups: &[output::FunctionChange]) {
     println!(
         "Diff {} -> {}  candidate {}  comparison {}",
         change.base_revision, change.candidate_revision, change.candidate_verdict, change.verdict
@@ -439,8 +428,6 @@ fn print_diff(
     for group in groups {
         group.print();
     }
-    let diagnostics = change.diagnostics.iter().flatten().copied();
-    output::print_rules(diagnostics, &candidate.rules_unavailable);
     for (path, commits) in churn.hotspots() {
         println!("  Churn {path}  {commits} commits");
     }

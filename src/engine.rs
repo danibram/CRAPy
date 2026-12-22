@@ -4,7 +4,7 @@
 
 mod bindings;
 mod compat;
-use crate::{FileReport, Function, Policy, ScopeEvidence, ScopePart, hints, rules, syntax};
+use crate::{FileReport, Function, Policy, ScopeEvidence, ScopePart, hints, syntax};
 use big_code_analysis::tree_sitter::{Node, Point};
 use big_code_analysis::{Ast, FuncSpace, LANG, Metric, MetricsOptions, SpaceKind, get_from_ext};
 use big_code_analysis_ast::{self as tags, Checker, Getter, Search};
@@ -47,19 +47,6 @@ pub(crate) struct Index<'a> {
     sibling_owners: HashMap<usize, Vec<SiblingOwner>>,
     pub boundaries: HashSet<usize>,
     pub calls: HashSet<usize>,
-}
-
-impl Index<'_> {
-    pub(crate) fn enclosing_function(&self, site: Node) -> Option<(&str, Point)> {
-        let mut ancestor = Some(site);
-        while let Some(node) = ancestor {
-            if let Some(Some(ScopePart::Function(name))) = self.owners.get(&node.id()) {
-                return Some((name, node.start_position()));
-            }
-            ancestor = node.parent();
-        }
-        None
-    }
 }
 
 fn declaration_owner(node: Node, code: &[u8], lang: LANG) -> Option<Option<ScopePart>> {
@@ -487,7 +474,6 @@ pub(crate) struct Source<'a> {
 pub(crate) struct ScannedFile {
     pub file: FileReport,
     pub hints: Vec<hints::Hint>,
-    pub diagnostics: Vec<rules::Diagnostic>,
 }
 
 pub(crate) fn scan(source: &Source, code: &str) -> Result<ScannedFile, String> {
@@ -510,13 +496,7 @@ pub(crate) fn scan(source: &Source, code: &str) -> Result<ScannedFile, String> {
         bca: None,
         objective_estimates: vec![],
     };
-    let mut checks = rules::Checks::new(source.policy, &file.language);
-    syntax::inspect(
-        ast.as_tree_sitter().root_node(),
-        code,
-        &mut file,
-        &mut checks,
-    )?;
+    syntax::inspect(ast.as_tree_sitter().root_node(), code, &mut file)?;
     let raw = ast
         .metrics(MetricsOptions::default())
         .map_err(|e| e.to_string())?;
@@ -540,10 +520,5 @@ pub(crate) fn scan(source: &Source, code: &str) -> Result<ScannedFile, String> {
     }
     file.bca = Some(raw);
     let hints = hints::collect(&file, code, &nodes, source.policy);
-    let diagnostics = checks.finish(name, &nodes);
-    Ok(ScannedFile {
-        file,
-        hints,
-        diagnostics,
-    })
+    Ok(ScannedFile { file, hints })
 }

@@ -64,54 +64,6 @@ fn cost(count: usize) -> String {
 }
 
 #[test]
-fn cr024_a_repaired_parse_error_keeps_new_diagnostics() {
-    let mut policy = Policy::default();
-    policy.rules.unsafe_cast = crapy::RuleLevel::Warn;
-    let base = scan(&[("a.ts", "function f( {")], policy.clone(), None);
-    let candidate = scan(
-        &[("a.ts", "function f(x) { return x as any; }")],
-        policy,
-        None,
-    );
-    let edit = PathEdit {
-        old_path: Some("a.ts"),
-        new_path: Some("a.ts"),
-        hunks: &[hunk((1, 1), (1, 1))],
-    };
-    let report = compare(&base, &candidate, &[edit]);
-    assert_eq!(report.verdict, "unverified");
-    assert_eq!(report.diagnostics.unwrap().len(), 1);
-}
-
-#[test]
-fn cr024_diagnostics_follow_changed_lines_across_a_rename_and_deletion() {
-    let old = "function f() {}\ninit();\nx as any;\nrun();\n";
-    let new = "function f() {}\nx as any;\ny as any;\n";
-    let mut policy = Policy::default();
-    policy.rules.unsafe_cast = crapy::RuleLevel::Warn;
-    let base = scan(&[("a.ts", old)], policy.clone(), None);
-    let candidate = scan(&[("b.ts", new)], policy, None);
-    let edit = PathEdit {
-        old_path: Some("a.ts"),
-        new_path: Some("b.ts"),
-        hunks: &[hunk((2, 1), (2, 0)), hunk((4, 1), (3, 1))],
-    };
-    let report = compare(&base, &candidate, &[edit]);
-    assert_eq!(report.verdict, "continue");
-    let changed = report.diagnostics.unwrap();
-    assert_eq!(changed.len(), 1);
-    assert_eq!(changed[0].file, "b.ts");
-    assert_eq!(changed[0].line, 3);
-    assert_eq!(changed[0].function, None);
-    assert!(
-        compare(&candidate, &candidate, &[])
-            .diagnostics
-            .unwrap()
-            .is_empty()
-    );
-}
-
-#[test]
 fn cr004_parameter_table_and_raw_values() {
     for (before, after, verdict) in [
         (4, 5, "continue"),

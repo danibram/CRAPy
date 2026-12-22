@@ -169,9 +169,6 @@ fn scan(root: &Path, relative: &Path, args: &Value) -> Result<crapy::Report, Str
         let rename = |name: &mut String| *name = name.replace(&*from, &to);
         report.files.iter_mut().for_each(|f| rename(&mut f.path));
         report.findings.iter_mut().for_each(|f| rename(&mut f.file));
-        for diagnostic in report.diagnostics.iter_mut().flatten() {
-            rename(&mut diagnostic.file);
-        }
         for hint in &mut report.hints {
             rename(&mut hint.file);
         }
@@ -212,7 +209,7 @@ fn analyze_path(root: &Path, args: &Value) -> Result<Value, String> {
                    "value": f.value, "bound": f.bound, "limit": f.limit})
         })
         .collect();
-    let mut result = json!({
+    Ok(json!({
         "verdict": report.verdict,
         "counts": {
             "files": report.summary.files,
@@ -222,12 +219,7 @@ fn analyze_path(root: &Path, args: &Value) -> Result<Value, String> {
         "errors": report.errors,
         "findings": page,
         "next_cursor": (to < all.len()).then(|| to.to_string()),
-    });
-    if let Some(diagnostics) = &report.diagnostics {
-        result["diagnostics"] = json!(diagnostics);
-        result["rules_unavailable"] = json!(report.rules_unavailable);
-    }
-    Ok(result)
+    }))
 }
 
 fn span(f: &crapy::Function) -> usize {
@@ -285,18 +277,14 @@ fn explain_function(root: &Path, args: &Value) -> Result<Value, String> {
     let file = &report.files[0];
     let (function, alternatives) = innermost(file, line)?;
     let ambiguous = is_ambiguous(function, &alternatives);
-    let (violations, hint, diagnostics) = if ambiguous {
-        (Vec::new(), None, Vec::new())
+    let (violations, hint) = if ambiguous {
+        (Vec::new(), None)
     } else {
-        (
-            violations_of(&report, function)?,
-            report.hint_for(function),
-            report.diagnostics_for(file, function),
-        )
+        (violations_of(&report, function)?, report.hint_for(function))
     };
     let serialized = serde_json::to_value(function).map_err(|e| e.to_string())?;
     let lost = serde_json::to_value(&function.health_points_lost).map_err(|e| e.to_string())?;
-    let mut result = json!({
+    Ok(json!({
         "function": {"name": function.name, "line": function.line, "end": function.end},
         "model": report.health_model,
         "verdict": function.verdict,
@@ -306,12 +294,7 @@ fn explain_function(root: &Path, args: &Value) -> Result<Value, String> {
         "hint": hint,
         "alternatives": alternatives,
         "ambiguous": ambiguous,
-    });
-    if report.diagnostics.is_some() {
-        result["diagnostics"] = json!(diagnostics);
-        result["rules_unavailable"] = json!(report.rules_unavailable);
-    }
-    Ok(result)
+    }))
 }
 
 /// True when another tied function has the same name and the same first and last line.

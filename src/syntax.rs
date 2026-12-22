@@ -237,7 +237,7 @@ fn observe_condition(f: &mut Function, n: Node, code: &str, in_group: bool) -> b
     group
 }
 
-pub(crate) fn is_docstring(n: Node, language: &str, code: &str) -> bool {
+fn is_docstring(n: Node, language: &str, code: &str) -> bool {
     if language != "python" || n.kind() != "expression_statement" || n.child_count() != 1 {
         return false;
     }
@@ -336,7 +336,7 @@ pub fn enrich(f: &mut Function, root: Node, code: &str, nodes: &Index, language:
     f.experimental = probe.map(|extra| extra.finish(f.cognitive, f.code_lines));
 }
 
-pub(crate) fn member_name<'a>(node: Node, code: &'a str) -> Option<(&'a str, &'a str)> {
+fn member_name<'a>(node: Node, code: &'a str) -> Option<(&'a str, &'a str)> {
     let object = node.child_by_field_name("object")?;
     let property = node.child_by_field_name("property")?;
     (object.kind() == "identifier").then_some((text(object, code), text(property, code)))
@@ -419,12 +419,7 @@ fn metadata(n: Node, code: &str, file: &mut FileReport) {
     }
 }
 
-pub fn inspect<'tree>(
-    root: Node<'tree>,
-    code: &'tree str,
-    file: &mut FileReport,
-    checks: &mut crate::rules::Checks<'tree>,
-) -> Result<(), String> {
+pub fn inspect(root: Node, code: &str, file: &mut FileReport) -> Result<(), String> {
     let mut stack = vec![(root, 0)];
     while let Some((n, depth)) = stack.pop() {
         let line = n.start_position().row + 1;
@@ -439,7 +434,6 @@ pub fn inspect<'tree>(
             ));
         }
         metadata(n, code, file);
-        checks.observe(n, code);
         if let Some(group) = crate::cohesion::measure(n, code) {
             file.cohesion.push(group);
         }

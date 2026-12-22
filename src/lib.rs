@@ -23,8 +23,6 @@ mod graph;
 mod health;
 pub mod hints;
 pub use health::{Bound, Measurement};
-mod rules;
-pub use rules::{Diagnostic, RuleLevel, Rules, UnavailableRule};
 mod scoring;
 mod syntax;
 pub use scoring::{Contribution, Estimate, HealthModel};
@@ -71,11 +69,6 @@ pub struct Policy {
     /// An explicit table replaces all built-in warning limits, even when empty.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub warn: Option<BTreeMap<String, usize>>,
-    #[serde(
-        deserialize_with = "rules::deserialize_table",
-        skip_serializing_if = "Rules::disabled"
-    )]
-    pub rules: Rules,
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub length_warnings: BTreeMap<String, LengthWarning>,
 }
@@ -101,7 +94,6 @@ impl Default for Policy {
             review_clones: false,
             review_cycles: false,
             warn: None,
-            rules: Rules::default(),
             length_warnings: BTreeMap::new(),
         }
     }
@@ -333,10 +325,6 @@ pub struct Report {
     pub summary: Summary,
     pub findings: Vec<Finding>,
     pub warnings: Vec<Finding>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub diagnostics: Option<Vec<Diagnostic>>,
-    #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub rules_unavailable: Vec<UnavailableRule>,
     pub hints: Vec<hints::Hint>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub clones: Vec<Vec<String>>,
@@ -568,9 +556,6 @@ fn scan_sources(
                     file.functions[hint.function_index].hint_index = Some(report.hints.len());
                     report.hints.push(hint);
                 }
-                if let Some(diagnostics) = &mut report.diagnostics {
-                    diagnostics.extend(scanned.diagnostics);
-                }
                 if let Err(e) = coverage.apply(&path, &mut file) {
                     report.errors.push(format!("{display}: {e}"));
                 }
@@ -617,8 +602,6 @@ pub fn analyze_with_coverages(
         health_model: model.id(),
         version: env!("CARGO_PKG_VERSION"),
         verdict: "unverified",
-        diagnostics: (!policy.rules.disabled()).then(Vec::new),
-        rules_unavailable: vec![],
         policy: policy.with_warnings(),
         summary: Summary::default(),
         hints: vec![],
@@ -633,6 +616,5 @@ pub fn analyze_with_coverages(
     scan_sources(root, paths, &mut coverage, &mut report);
     report.errors.extend(coverage.errors());
     evaluate(&mut report, model);
-    report.rules_unavailable = report.policy.rules.unavailable(&report.summary);
     Ok(report)
 }
