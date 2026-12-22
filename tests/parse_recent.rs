@@ -170,3 +170,36 @@ fn cr071_broken_code_stays_unverified() {
         assert_eq!(report["verdict"], "unverified", "{name}: {code}");
     }
 }
+
+#[test]
+fn a_minus_sign_belongs_to_its_own_const_argument() {
+    let source = "fn f() { if b { n::<-1, 1>() } else { n::<1, -1>() } }";
+    let report = crapy::measure_source("a.rs", source).unwrap();
+    assert_eq!(report.functions[0].identical_branches, 0);
+}
+
+#[test]
+fn pattern_attributes_affect_only_their_own_body() {
+    let source = "fn f() {
+        let S {
+            #[cfg(
+                /* TODO */
+                test
+            )]
+            b, .. } = c;
+    }";
+    let report = crapy::measure_source("a.rs", source).unwrap();
+    let other = crapy::measure_source("a.rs", &source.replace("test", "unix")).unwrap();
+    assert_eq!(report.todo_comments, 1);
+    assert_eq!(report.functions[0].code_lines, 7);
+    assert_ne!(
+        report.functions[0].body_fingerprint(),
+        other.functions[0].body_fingerprint()
+    );
+    let alone = crapy::measure_source("a.rs", RUST).unwrap();
+    let together = crapy::measure_source("a.rs", &format!("{source}\n{RUST}")).unwrap();
+    assert_eq!(
+        together.functions[1].body_fingerprint(),
+        alone.functions[0].body_fingerprint()
+    );
+}

@@ -41,7 +41,9 @@ CRAPy checks for missing or error nodes before it accepts the engine's metrics. 
 
 ### Grammar compatibility
 
-The [compatibility pass](../src/engine/compat.rs) runs only after a failed TypeScript, TSX or Rust parse. It tries one in-memory copy with edits of exactly the same byte length. It accepts that tree only if every edit lands in the expected syntax context and the entire tree passes validation. A normal parse never takes this path. The file report lists the adaptations in `syntax_adaptations`.
+The [compatibility pass](../src/engine/compat.rs) can retry Go, JavaScript, JSX, TypeScript, TSX and Rust. It checks rejected syntax and a few TypeScript expressions that the grammar can mistake for comparisons. It tries one in-memory copy with edits of exactly the same byte length. It accepts that tree only if every edit lands in the expected syntax context and the entire tree passes validation. The file report lists the adaptations in `syntax_adaptations`. In TSX, `<any>x` opens an unclosed JSX element and fails validation. In TypeScript it remains a type assertion.
+
+When a retry replaces code with spaces, CRAPy keeps the [original token and comment ranges](../src/engine/compat/erased.rs). It inserts the original token text in source order when fingerprinting branches, bodies and signatures. A fingerprint outside those ranges stays unchanged. Each function counts the recovered code lines in its own body. Comment-only lines stay out of that count, and the file counts TODO markers once per comment.
 
 | Adaptation | Input | What the parser sees |
 | --- | --- | --- |

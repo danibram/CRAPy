@@ -2,9 +2,13 @@
 //! Invariants: Else-if branches share a depth. Python docstrings retain their tokens and fingerprints.
 //! Verify: cargo test --locked --test measurement
 
-use crate::{FileReport, Function, engine::Index};
+use crate::{
+    FileReport, Function,
+    engine::{Erased, Index},
+};
 use big_code_analysis::tree_sitter::Node;
 use std::collections::BTreeSet;
+use std::ops::Range;
 
 pub(crate) fn is_control(n: Node) -> bool {
     n.is_named() && (flow(n.kind()) || matches!(n.kind(), "if" | "while" | "for"))
@@ -103,17 +107,30 @@ fn text<'a>(n: Node, code: &'a str) -> &'a str {
 }
 
 pub(crate) fn fingerprint(body: Node, code: &str) -> String {
-    fingerprint_tree(body, code, None)
+    fingerprint_tree(body, code, None, &Erased::default())
 }
 
-fn fingerprint_tree(root: Node, code: &str, omitted_body: Option<Node>) -> String {
+pub(crate) fn fingerprint_tree(
+    root: Node,
+    code: &str,
+    omitted_body: Option<Node>,
+    erased: &Erased,
+) -> String {
     let mut hash = blake3::Hasher::new();
+    let mut tokens = erased.within(root);
     let mut stack = vec![root];
     while let Some(n) = stack.pop() {
         if comment(n) {
             continue;
         }
+        // The retry has no error nodes, so their reserved kind marks an erased token.
+        while let Some(token) = tokens.next_before(n.start_byte()) {
+            hash.update(&u16::MAX.to_le_bytes());
+            hash.update(&(token.bytes.len() as u64).to_le_bytes());
+            hash.update(&code.as_bytes()[token.bytes.clone()]);
+        }
         if Some(n) == omitted_body {
+            tokens.skip_to(n.end_byte());
             hash.update(b"body");
             continue;
         }
@@ -208,7 +225,7 @@ fn alternative(n: Node) -> Option<Node> {
     Some(other)
 }
 
-fn identical_branches(n: Node, code: &str) -> bool {
+fn identical_branches(n: Node, code: &str, erased: &Erased) -> bool {
     if !matches!(
         n.kind(),
         "if_statement" | "if_expression" | "ternary_expression" | "conditional_expression"
@@ -218,10 +235,17 @@ fn identical_branches(n: Node, code: &str) -> bool {
     let (Some(a), Some(b)) = (n.child_by_field_name("consequence"), alternative(n)) else {
         return false;
     };
-    a.kind() == b.kind() && fingerprint(a, code) == fingerprint(b, code)
+    a.kind() == b.kind()
+        && fingerprint_tree(a, code, None, erased) == fingerprint_tree(b, code, None, erased)
 }
 
-fn observe_condition(f: &mut Function, n: Node, code: &str, in_group: bool) -> bool {
+fn observe_condition(
+    f: &mut Function,
+    n: Node,
+    code: &str,
+    in_group: bool,
+    erased: &Erased,
+) -> bool {
     let group = boolean_group(n);
     if !in_group && group {
         let count = operator_count(n);
@@ -230,18 +254,30 @@ fn observe_condition(f: &mut Function, n: Node, code: &str, in_group: bool) -> b
             f.max_boolean_line = Some(n.start_position().row + 1);
         }
     }
-    if identical_branches(n, code) {
+    if identical_branches(n, code, erased) {
         f.identical_branches += 1;
         f.identical_branch_lines.push(n.start_position().row + 1);
     }
     group
 }
 
+fn unparenthesized(mut expression: Node) -> Option<Node> {
+    fn is_expression(child: &Node) -> bool {
+        !child.is_extra()
+    }
+
+    while expression.kind() == "parenthesized_expression" {
+        let mut cursor = expression.walk();
+        expression = expression.named_children(&mut cursor).find(is_expression)?;
+    }
+    Some(expression)
+}
+
 fn is_docstring(n: Node, language: &str, code: &str) -> bool {
     if language != "python" || n.kind() != "expression_statement" || n.child_count() != 1 {
         return false;
     }
-    let Some(string) = n.child(0) else {
+    let Some(string) = n.child(0).and_then(unparenthesized) else {
         return false;
     };
     if string.kind() != "string" || !first_in_definition(n) {
@@ -287,11 +323,16 @@ fn walk_body<'a>(
     mut details: Option<&mut Details<'a, '_>>,
 ) -> (usize, usize) {
     let body = root.child_by_field_name("body").unwrap_or(root);
+    let mut tokens = nodes.erased.within(body);
     let mut deepest = 0;
     let mut lines = BTreeSet::new();
     let mut stack = vec![(body, 0, false, false)];
     while let Some((n, depth, in_group, in_docstring)) = stack.pop() {
+        while let Some(token) = tokens.next_before(n.start_byte()) {
+            lines.extend(token.rows.clone());
+        }
         if comment(n) || (n != root && nodes.boundaries.contains(&n.id())) {
+            tokens.skip_to(n.end_byte());
             continue;
         }
         let nesting = depth + usize::from(adds_nesting(n));
@@ -301,7 +342,7 @@ fn walk_body<'a>(
         let mut group = false;
         if let Some(full) = &mut details {
             let f = &mut full.function;
-            group = observe_condition(f, n, code, in_group);
+            group = observe_condition(f, n, code, in_group, &nodes.erased);
             record_call(n, nodes, code, &mut f.calls, &mut full.targets);
             f.tokens += usize::from(token);
             if let Some(extra) = &mut full.probe {
@@ -331,8 +372,8 @@ pub fn enrich(f: &mut Function, root: Node, code: &str, nodes: &Index, language:
     f.nesting = nesting;
     f.code_lines = code_lines;
     f.fan_out = targets.len();
-    f.fingerprint = Some(fingerprint(body, code));
-    f.signature_fingerprint = Some(fingerprint_tree(root, code, Some(body)));
+    f.fingerprint = Some(fingerprint_tree(body, code, None, &nodes.erased));
+    f.signature_fingerprint = Some(fingerprint_tree(root, code, Some(body), &nodes.erased));
     f.experimental = probe.map(|extra| extra.finish(f.cognitive, f.code_lines));
 }
 
@@ -384,10 +425,11 @@ fn is_export_specifier(node: Node) -> bool {
     node.kind() == "export_specifier"
 }
 
-fn metadata(n: Node, code: &str, file: &mut FileReport) {
+fn metadata(n: Node, code: &str, file: &mut FileReport, erased_comments: &[Range<usize>]) {
     file.exports = file.exports || module_export(n, code);
-    if comment(n) {
-        let content = text(n, code);
+    let current = comment(n).then_some(n.byte_range());
+    for range in current.iter().chain(erased_comments) {
+        let content = &code[range.clone()];
         if ["TODO", "FIXME", "HACK", "XXX"]
             .iter()
             .any(|tag| content.contains(tag))
@@ -419,7 +461,12 @@ fn metadata(n: Node, code: &str, file: &mut FileReport) {
     }
 }
 
-pub fn inspect(root: Node, code: &str, file: &mut FileReport) -> Result<(), String> {
+pub fn inspect(
+    root: Node,
+    code: &str,
+    file: &mut FileReport,
+    mut erased_comments: &[Range<usize>],
+) -> Result<(), String> {
     let mut stack = vec![(root, 0)];
     while let Some((n, depth)) = stack.pop() {
         let line = n.start_position().row + 1;
@@ -433,7 +480,7 @@ pub fn inspect(root: Node, code: &str, file: &mut FileReport) -> Result<(), Stri
                 n.kind()
             ));
         }
-        metadata(n, code, file);
+        metadata(n, code, file, std::mem::take(&mut erased_comments));
         if let Some(group) = crate::cohesion::measure(n, code) {
             file.cohesion.push(group);
         }

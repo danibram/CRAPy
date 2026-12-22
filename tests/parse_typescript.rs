@@ -128,7 +128,7 @@ fn cr067_jsx_can_hold_a_bare_ampersand() {
 fn cr067_several_constructs_work_in_one_file() {
     adapted(
         "a.tsx",
-        "export { x } from './x' with { type: 'text' };\nconst m = await original<typeof import('x')>();\nconst r = sql<{ id: string }>`a`;\nconst v = <any>m;\nconst a = <a href=\"/?a=1&b=2\">Q&A</a>;",
+        "export { x } from './x' with { type: 'text' };\nconst m = await original<typeof import('x')>();\nconst r = sql<{ id: string }>`a`;\nconst a = <a href=\"/?a=1&b=2\">Q&A</a>;",
     );
 }
 
@@ -174,9 +174,41 @@ fn cr067_broken_code_stays_unverified() {
         ("a.ts", "export { x } from './x' with type;"),
         ("a.ts", "const a = 1 & ;"),
         ("a.tsx", "const a = <a href=\"/?a=1&b=2>x</a>;"),
+        ("a.tsx", "const view = <any>x;"),
         ("a.tsx", "const a = <p>Terms & {conditions</p>;"),
     ] {
         let report = scan(name, &format!("{code}\n{AFTER}"));
         assert_eq!(report["verdict"], "unverified", "{name}: {code}");
     }
+}
+
+#[test]
+fn erased_type_comments_count_once_and_stay_out_of_code_lines() {
+    let source = "function outer() {
+        function inner() {
+            return sql<{
+                // TODO fix
+                /* FIXME
+                   HACK */
+                id: 'TODO'
+            }[]>`select *`;
+        }
+        return inner();
+    }";
+    let report = crapy::measure_source("a.ts", source).unwrap();
+    assert_eq!(report.syntax_adaptations, ["typescript_tagged_template"]);
+    assert_eq!(report.todo_comments, 2);
+    assert_eq!(report.functions[0].code_lines, 3);
+    assert_eq!(report.functions[1].code_lines, 5);
+}
+
+#[test]
+fn erased_types_ignore_formatting_and_comments_in_branch_comparisons() {
+    let source = "function f(b: boolean) {
+        if (b) { return sql<{ /* FIXME */ id: string }[]>`a`; }
+        else { return sql<{id:string}[]>`a`; }
+    }";
+    let report = crapy::measure_source("a.ts", source).unwrap();
+    assert_eq!(report.todo_comments, 1);
+    assert_eq!(report.functions[0].identical_branches, 1);
 }
