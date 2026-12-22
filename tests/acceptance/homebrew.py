@@ -12,6 +12,27 @@ ROOT = HERE.parents[1]
 TRIAL = runpy.run_path(str(HERE / "cr019.py"))
 FORMULA = ROOT / "packaging/homebrew/crapy.rb"
 DOWNLOAD = "https://github.com/danibram/CRAPy/releases/download"
+TARGETS = {
+    ("on_macos", "on_arm"): "aarch64-apple-darwin",
+    ("on_macos", "on_intel"): "x86_64-apple-darwin",
+    ("on_linux", "on_arm"): "aarch64-unknown-linux-gnu",
+    ("on_linux", "on_intel"): "x86_64-unknown-linux-gnu",
+}
+
+
+def archive_targets(text):
+    blocks = []
+    for raw in text.splitlines():
+        line = raw.partition("#")[0].strip()
+        if block := re.fullmatch(r"(on_\w+)\s+do", line):
+            blocks.append(block[1])
+        elif line == "end" and blocks:
+            blocks.pop()
+        elif re.match(r"url\b", line):
+            target = TARGETS.get(tuple(blocks))
+            if not target:
+                raise ValueError(f"Expected OS and processor blocks around {line}")
+            yield target
 
 
 def read_archives(text):
@@ -23,7 +44,11 @@ def read_archives(text):
     )
     if directives != ["url", "sha256"] * 4 or len(pairs) != 4:
         raise ValueError("Expected four archive URLs with 64-digit hexadecimal SHA-256 checksums")
-    archives = {url: digest.lower() for url, digest in pairs}
+    archives = {}
+    for (url, digest), target in zip(pairs, archive_targets(text), strict=True):
+        if not url.endswith(f"-{target}.tar.gz"):
+            raise ValueError(f"Expected an archive for {target}, got {url}")
+        archives[url] = digest.lower()
     if len(set(archives.values())) != 4:
         raise ValueError("Each archive needs a distinct SHA-256 checksum")
     return archives
