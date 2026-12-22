@@ -2,7 +2,7 @@
 //! Invariants: Tokens stay in source order. Comments contribute only to the file's TODO count.
 //! Verify: cargo test --locked --test parse_recent --test parse_typescript
 
-use super::{Change, Node};
+use super::{Change, Fill, Node, types};
 use crate::syntax;
 use std::collections::{BTreeMap, btree_map};
 use std::iter::Peekable;
@@ -24,6 +24,9 @@ fn blank_range(tree: Node, pos: usize, change: Change) -> Option<Range<usize>> {
         return None;
     }
     let end = pos + change.len();
+    if matches!(change, Change::Fill(Fill::ImportType, _)) {
+        return Some(pos + types::IMPORT.len()..end);
+    }
     let owner = tree.descendant_for_byte_range(pos, end)?;
     // A replacement inside a surviving literal or comment still has its original text.
     (owner.child_count() > 0 && !syntax::comment(owner)).then_some(pos..end)

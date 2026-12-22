@@ -200,6 +200,8 @@ fn erased_type_comments_count_once_and_stay_out_of_code_lines() {
     assert_eq!(report.todo_comments, 2);
     assert_eq!(report.functions[0].code_lines, 3);
     assert_eq!(report.functions[1].code_lines, 5);
+    assert_eq!(report.functions[0].tokens, 7);
+    assert_eq!(report.functions[1].tokens, 19);
 }
 
 #[test]
@@ -211,4 +213,27 @@ fn erased_types_ignore_formatting_and_comments_in_branch_comparisons() {
     let report = crapy::measure_source("a.ts", source).unwrap();
     assert_eq!(report.todo_comments, 1);
     assert_eq!(report.functions[0].identical_branches, 1);
+}
+
+#[test]
+fn import_types_keep_each_token_and_ignore_comments_between_tokens() {
+    let source = "function f() { if (b) { return original<typeof import('x y')>(); } }";
+    let spaced = source.replace("import('x y')", "import(\n // TODO\n 'x y' /* FIXME */\n)");
+    let compact = crapy::measure_source("a.ts", source).unwrap();
+    let report = crapy::measure_source("a.ts", &spaced).unwrap();
+    let different = crapy::measure_source("a.ts", &source.replace("x y", "xy")).unwrap();
+    let f = &report.functions[0];
+    assert_eq!(report.todo_comments, 2);
+    assert_eq!(f.code_lines, 3);
+    assert_eq!(f.calls, 1);
+    assert_eq!(f.tokens, 22);
+    assert_eq!(f.tokens, compact.functions[0].tokens);
+    assert_eq!(
+        f.body_fingerprint(),
+        compact.functions[0].body_fingerprint()
+    );
+    assert_ne!(
+        f.body_fingerprint(),
+        different.functions[0].body_fingerprint()
+    );
 }

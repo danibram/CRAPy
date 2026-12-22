@@ -7,7 +7,7 @@ mod variables;
 
 use crate::{
     engine::Index,
-    syntax::{comment, fingerprint, is_control, logical},
+    syntax::{comment, fingerprint_tree, is_control, logical},
 };
 use big_code_analysis::tree_sitter::Node;
 use serde::Serialize;
@@ -163,9 +163,13 @@ impl<'a> Probe<'a> {
         })
     }
 
+    pub fn record_token_depth(&mut self, depth: usize) {
+        self.metrics.nesting_area += depth;
+    }
+
     pub fn observe(&mut self, n: Node, depth: usize, token: usize, index: &Index) {
         if n.child_count() == 0 && n.end_byte() > n.start_byte() {
-            self.metrics.nesting_area += depth;
+            self.record_token_depth(depth);
             self.variables.observe(n, self.code, token, self.python);
         }
         if logical(n) {
@@ -199,7 +203,9 @@ impl<'a> Probe<'a> {
         if simple_statement(n)
             && n.named_children(&mut n.walk()).any(|child| !comment(child))
             && !contains_function(n, index)
-            && !self.statements.insert(fingerprint(n, self.code))
+            && !self
+                .statements
+                .insert(fingerprint_tree(n, self.code, None, &index.erased))
         {
             self.metrics.local_duplicate_statements += 1;
         }

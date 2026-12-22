@@ -106,10 +106,6 @@ fn text<'a>(n: Node, code: &'a str) -> &'a str {
     &code[n.byte_range()]
 }
 
-pub(crate) fn fingerprint(body: Node, code: &str) -> String {
-    fingerprint_tree(body, code, None, &Erased::default())
-}
-
 pub(crate) fn fingerprint_tree(
     root: Node,
     code: &str,
@@ -315,6 +311,15 @@ struct Details<'a, 'f> {
     probe: Option<crate::experimental::Probe<'a>>,
 }
 
+fn record_recovered(details: Option<&mut Details>, depth: usize) {
+    if let Some(full) = details {
+        full.function.tokens += 1;
+        if let Some(probe) = &mut full.probe {
+            probe.record_token_depth(depth);
+        }
+    }
+}
+
 fn walk_body<'a>(
     root: Node,
     code: &'a str,
@@ -330,6 +335,7 @@ fn walk_body<'a>(
     while let Some((n, depth, in_group, in_docstring)) = stack.pop() {
         while let Some(token) = tokens.next_before(n.start_byte()) {
             lines.extend(token.rows.clone());
+            record_recovered(details.as_deref_mut(), depth);
         }
         if comment(n) || (n != root && nodes.boundaries.contains(&n.id())) {
             tokens.skip_to(n.end_byte());
@@ -481,6 +487,9 @@ pub fn inspect(
             ));
         }
         metadata(n, code, file, std::mem::take(&mut erased_comments));
+        if comment(n) {
+            continue;
+        }
         if let Some(group) = crate::cohesion::measure(n, code) {
             file.cohesion.push(group);
         }
