@@ -214,7 +214,11 @@ Line numbers start at 1. Ranges include both endpoints. Each measurement object 
 | `extract.extracted` | Measurements of the block as a function body on its own. |
 | `extract.enough` | If `true`, both measured bodies meet the cognitive, nesting and length limits. If `false`, the caller still exceeds at least one of them. Other rules can still trigger `review`. |
 
-CRAPy tries at most 20 candidates per function. It takes the longest complete statements that span at least three lines and contain control flow, skipping nested functions. For each candidate, CRAPy edits the source in memory and runs the same engine twice. One version replaces the statement with `pass` in Python or `;` elsewhere. The other keeps only the statement in the body. Both versions must parse. CRAPy uses no AI model and leaves the file untouched.
+CRAPy counts the names a closure reads or changes in the surrounding function. Parameters and local variables hide outer names in the closure body. CRAPy resolves parameter defaults in the enclosing scope. In JavaScript, an arrow function inherits `this` and an ordinary function has its own `this`.
+
+If a closure outside the proposed block reads a name the block changes, CRAPy lists that name as an output. The closure can run after the block even if you defined it earlier.
+
+CRAPy tries at most 20 candidates per function. It takes the longest complete statements that span at least three lines and contain control flow, skipping nested functions. For each candidate, CRAPy measures two versions of the source in memory. One version replaces the statement with `pass` in Python or `;` elsewhere. The other keeps only the statement in the body. Both versions must parse. If keeping the statement leaves the source byte for byte unchanged, CRAPy reuses the original measurements. CRAPy uses no AI model and leaves the file untouched.
 
 The helper must meet all three limits and have at most six inputs and one output. Its own cognitive complexity must reach at least three points and 15% of the original value. CRAPy prefers a proposal that brings both functions within limits. A partial proposal must cut the caller's cognitive complexity by at least five points.
 

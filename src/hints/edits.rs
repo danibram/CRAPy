@@ -279,7 +279,12 @@ pub(super) fn measure(
     bytes[block.clone()].copy_from_slice(&source.code.as_bytes()[block.clone()]);
     blank(&mut bytes[range.start..block.start]);
     blank(&mut bytes[block.end..range.end]);
-    let extracted = measure_edit(hint, source.start, str::from_utf8(&bytes).ok()?)?;
+    // Both the original and a validated compact copy have the hint's measurements.
+    let extracted = if bytes == source.code.as_bytes() {
+        hint.measures
+    } else {
+        measure_edit(hint, source.start, str::from_utf8(&bytes).ok()?)?
+    };
     Some((remaining, extracted))
 }
 
