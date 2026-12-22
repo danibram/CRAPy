@@ -22,6 +22,7 @@ pub struct FunctionLocation<'a> {
 }
 
 #[derive(Debug)]
+#[non_exhaustive]
 pub enum FunctionMatch<'a> {
     Matched {
         old: FunctionLocation<'a>,
