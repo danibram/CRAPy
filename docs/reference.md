@@ -242,6 +242,8 @@ CRAPy counts the names a closure reads or changes in the surrounding function. P
 
 JavaScript and TypeScript evaluate defaults at call time. In `(value = total) => value`, the default can read a later change to `total`. Parameter names hide outer names throughout the parameter list, even before initialization. Variables declared in the body do not hide names in defaults. An arrow function inherits `this` and an ordinary function has its own `this`.
 
+In JavaScript, TypeScript and TSX, `class View { value = total; }` reads `total` each time you create an instance. If the proposed block changes `total` after the class definition, CRAPy lists it as an output. Static field initializers, static blocks and computed keys run when you define the class.
+
 Python evaluates defaults in the enclosing scope when it defines the function. In `lambda total=total: total`, the default reads the current outer value. A class body and its method defaults can read earlier class attributes. A bare name in a method body skips the class attributes and can refer to a variable in the enclosing function.
 
 In Python, a closure that declares `nonlocal total` needs an enclosing binding for `total`. A `for total in items:` statement in that closure writes to the enclosing binding. A comprehension such as `[total for total in items]` keeps its own loop variable.

@@ -106,6 +106,53 @@ fn only_a_read_outside_the_block_can_observe_the_write() {
 }
 
 #[test]
+fn only_the_instance_field_value_reads_the_updated_binding() {
+    let code = "function f(scale, total) {
+    class View {
+        [scale] = total;
+        static value = scale;
+        static { log(scale); }
+    }
+    if (ready()) {
+        if (valid()) {
+            if (open()) { scale++; total++; }
+        }
+    }
+    return new View();
+}";
+    for path in ["f.js", "f.ts", "f.tsx"] {
+        let block = nested_extract(path, code);
+        assert_eq!(block.outputs, ["total".to_owned()].into(), "{path}");
+    }
+}
+
+#[test]
+fn static_elements_keep_the_timing_of_the_enclosing_code() {
+    for before in [
+        "const make = () => class { static { log(total); } };",
+        "class View { static { save(() => total); } }",
+        "class View { static read = () => total; }",
+    ] {
+        let block = javascript(before, "total++;", "");
+        assert_eq!(block.outputs, ["total".to_owned()].into(), "{before}");
+    }
+}
+
+#[test]
+fn class_initializers_keep_their_own_this_and_static_block_locals() {
+    let block = javascript(
+        "",
+        "class View {
+            [scale] = this.value;
+            static value = this;
+            static { log(total, this); var total = 1; }
+        }",
+        "",
+    );
+    assert_eq!(block.inputs, ["scale".to_owned()].into());
+}
+
+#[test]
 fn defaults_read_outer_names_before_parameters_hide_them() {
     let python = nested_extract(
         "f.py",
