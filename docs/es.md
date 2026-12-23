@@ -91,7 +91,7 @@ Ejecuta solo el comando `curl` y revisa `install-crapy.sh` antes de añadir este
 
 ```sh
 set -e
-curl -fsSLo install-crapy.sh https://raw.githubusercontent.com/danibram/CRAPy/97e2977b4b37af4ff657515ba1e1958c2985fb4b/install.sh
+curl -fsSLo install-crapy.sh https://raw.githubusercontent.com/danibram/CRAPy/5818ea362b41241b1622015cfe1a905a45567560/install.sh
 sh install-crapy.sh v1.0.0
 export PATH="$HOME/.local/bin:$PATH"
 crapy --version

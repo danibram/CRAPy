@@ -58,7 +58,7 @@ class Homebrew(unittest.TestCase):
     def setUp(self):
         self.check = load(ROOT / "tests/acceptance/homebrew.py").verify_formula
         formula = (ROOT / "research/homebrew-0.2.1.rb").read_text()
-        self.next = formula.replace("0.2.1", "1.0.0")
+        self.next = formula.replace("0.2.1", "99.0.0")
         for n, digest in enumerate(re.findall(r'sha256 "(\w+)"', formula), 1):
             self.next = self.next.replace(digest, f"{n:064x}")
 
@@ -70,7 +70,7 @@ class Homebrew(unittest.TestCase):
     def test_the_next_formula_passes_and_every_mistake_fails(self):
         self.check(self.next)
         published = (ROOT / "research/homebrew-0.2.1.rb").read_text()
-        self.rejects(published.replace("0.2.1", "1.0.0"))
+        self.rejects(published.replace("0.2.1", "99.0.0"))
         one = re.search(r'sha256 "(\w+)"', published)[1]
         self.rejects(self.next.replace(f"{1:064x}", one))
         self.rejects(self.next.replace(', "cargo-crapy"', ""))
