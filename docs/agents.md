@@ -2,7 +2,7 @@
 
 ## CLI with the Skill
 
-CRAPy supports agent checks through the CLI with the [`crapy` Skill](../examples/agents/SKILL.md).
+CRAPy supports agent checks through the CLI with the [`crapy` Skill](../skills/crapy/SKILL.md).
 If your agent cannot load the Skill, copy the [AGENTS.md](../examples/agents/AGENTS.md)
 or [CLAUDE.md](../examples/agents/CLAUDE.md) template into your project's agent instructions.
 All three use the same check without an MCP server, hooks or configuration changes.
@@ -24,6 +24,31 @@ For example, if the comparison reports `identical_branches` at `cost.ts:2`, run
 `crapy cost.ts --explain` and explain why both branches produce the same result.
 Exit 2 means CRAPy could not verify the edit. Report what prevented the comparison
 even if CRAPy also found violations.
+
+## Claude Code
+
+[Install the CLI](../README.md#run-it) first. Choose either the plugin or the standalone Skill.
+To install the plugin in Claude Code, run these commands in order.
+
+```text
+/plugin marketplace add danibram/CRAPy
+/plugin install crapy@crapy
+```
+
+Run `/reload-plugins`, then ask `/crapy:crapy Check my changes against HEAD`.
+
+## Codex and Cursor
+
+With the CLI on your path, run one of these commands in your project.
+
+| Agent | Install | Try it |
+| --- | --- | --- |
+| Codex | `npx skills add danibram/CRAPy --skill crapy -a codex` | `$crapy Review my changes against HEAD` |
+| Cursor | `npx skills add danibram/CRAPy --skill crapy -a cursor` | Ask Cursor to check your changes with CRAPy. |
+
+The [Cursor plugin](../.cursor-plugin/plugin.json) also includes an optional
+[review rule](../rules/crapy.mdc). To use the rule with the standalone Skill,
+copy it to `.cursor/rules/crapy.mdc` in your project.
 
 ## Optional extraction hints
 

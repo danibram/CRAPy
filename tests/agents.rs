@@ -11,7 +11,7 @@ use std::process::{Command, Output};
 
 const INSTRUCTION: &str = "Check the edited path against the base before and after your edit. Explain the first new violation at its evidence line. Fix the behavior, run the relevant tests and compare again. If the check is unverified, report the missing evidence. Do not relax the policy to pass.";
 const TEMPLATES: [&str; 3] = [
-    "examples/agents/SKILL.md",
+    "skills/crapy/SKILL.md",
     "examples/agents/AGENTS.md",
     "examples/agents/CLAUDE.md",
 ];
@@ -165,7 +165,7 @@ fn cr014_each_template_carries_the_instruction_and_one_cli_check_without_mcp() {
 
 #[test]
 fn cr014_the_skill_declares_its_name_and_when_to_use_it() {
-    let skill = read("examples/agents/SKILL.md");
+    let skill = read("skills/crapy/SKILL.md");
     let mut lines = skill.lines();
     assert_eq!(
         lines.next(),
@@ -261,9 +261,9 @@ fn cr014_running_a_recipe_changes_no_configuration() {
 #[test]
 fn cr014_the_agent_guide_links_the_templates_and_the_fallback() {
     let guide = read("docs/agents.md");
-    for template in ["SKILL.md", "AGENTS.md", "CLAUDE.md"] {
+    for template in TEMPLATES {
         assert!(
-            guide.contains(&format!("../examples/agents/{template}")),
+            guide.contains(&format!("../{template}")),
             "docs/agents.md links {template}"
         );
     }

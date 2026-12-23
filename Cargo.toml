@@ -26,6 +26,7 @@ include = [
     "/src/**",
     "/profiles/**",
     "/examples/**",
+    "/skills/crapy/**",
     "/tests/**",
     "!/tests/acceptance/**",
     "!/tests/contracts/**",

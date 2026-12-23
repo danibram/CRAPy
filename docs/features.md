@@ -35,7 +35,7 @@ These reports never change the verdict.
 
 ## Work with agents
 
-- Ships a [Skill](../examples/agents/SKILL.md) and templates for [`AGENTS.md`](../examples/agents/AGENTS.md) and [`CLAUDE.md`](../examples/agents/CLAUDE.md).
+- Ships a [Skill](../skills/crapy/SKILL.md) and templates for [`AGENTS.md`](../examples/agents/AGENTS.md) and [`CLAUDE.md`](../examples/agents/CLAUDE.md).
 - Returns 0 to continue, 1 to review and 2 when it could not verify the code.
 - Prints JSON with `--json`. Field names and meanings [stay the same throughout 1.x](reference.md#what-stays-stable).
 

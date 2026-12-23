@@ -126,9 +126,10 @@ class Formula(unittest.TestCase):
         with self.assertRaises(ValueError):
             verify_formula(text.replace("x86_64-unknown-linux-gnu", "x86_64-unknown-linux-musl"))
 
-    def test_no_guide_advertises_brew(self):
+    def test_guides_install_from_the_published_tap(self):
         for guide in GUIDES:
-            self.assertNotIn("brew install", (BASE / guide).read_text(), f"{guide} advertises an unpublished command")
+            commands = re.findall(r"^brew install .*", (BASE / guide).read_text(), re.M)
+            self.assertEqual(commands, ["brew install danibram/tap/crapy"], guide)
 
 
 class Record(unittest.TestCase):

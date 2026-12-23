@@ -16,7 +16,7 @@ fn cr016_the_guide_leads_with_the_skill_and_cites_both_studies() {
     let guide = read("docs/agents.md");
     let first_mcp = guide.find("MCP").unwrap_or(guide.len());
     assert!(
-        guide[..first_mcp].contains("examples/agents/SKILL.md"),
+        guide[..first_mcp].contains("skills/crapy/SKILL.md"),
         "the Skill comes before any MCP text"
     );
     assert!(guide.contains("../research/e1.md"), "links E1");
@@ -51,7 +51,7 @@ fn cr016_the_verify_steps_build_the_prototype_too() {
 #[test]
 fn cr016_nothing_shipped_installs_a_hook() {
     for path in [
-        "examples/agents/SKILL.md",
+        "skills/crapy/SKILL.md",
         "examples/agents/AGENTS.md",
         "examples/agents/CLAUDE.md",
         "docs/agents.md",

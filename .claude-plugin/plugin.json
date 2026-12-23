@@ -1,0 +1,10 @@
+{
+  "name": "crapy",
+  "version": "1.0.0",
+  "description": "Check a Git diff for new or worsening code quality issues with the CRAPy CLI.",
+  "author": { "name": "Daniel Biedma", "url": "https://github.com/danibram" },
+  "homepage": "https://crapy.konae.app",
+  "repository": "https://github.com/danibram/CRAPy",
+  "license": "MIT",
+  "keywords": ["code-review", "static-analysis", "complexity", "code-quality"]
+}
