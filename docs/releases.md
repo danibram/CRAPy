@@ -66,12 +66,14 @@ Check each `[warn]` value against the [earlier limits](migration.md#keep-the-ear
 
 The [release workflow](../.github/workflows/release.yml) reads the version from `Cargo.toml`. Update the version, lockfile, examples and action references together. Then run `cargo build --locked --release` followed by `python3 benchmark/run.py` to regenerate the benchmark results. Check that only `analyzer.version` changed in `benchmark/results.json` and that `benchmark/results.md` is unchanged.
 
-1. Open [Actions → Release](https://github.com/danibram/CRAPy/actions/workflows/release.yml) on `main`. Leave `check_only` selected to test the packaged crate and verify trusted publishing without uploading a release.
-2. To publish, run it again with `check_only` cleared, or push a matching `vMAJOR.MINOR.PATCH` tag. Use one trigger per release.
+1. Open [Actions → Release](https://github.com/danibram/CRAPy/actions/workflows/release.yml) on any branch and leave `check_only` selected. The rehearsal builds, tests and packages the CLI on all five platforms. It checks the packaged crate and skips both publishing jobs. On `main` it also verifies trusted publishing.
+2. To publish, run the workflow on `main` with `check_only` cleared, or push a `vMAJOR.MINOR.PATCH` tag that matches `Cargo.toml`. Use one trigger per release.
 3. Check the [crate](https://crates.io/crates/crapy) and the [GitHub assets](https://github.com/danibram/CRAPy/releases). Verify both commands using a fresh install.
 4. Once GitHub publishes the archives and `SHA256SUMS`, update the version and archive URLs in `packaging/homebrew/crapy.rb`. Copy each archive's new checksum from `SHA256SUMS` into its `sha256` entry. Run `python3 -I tests/acceptance/homebrew.py` to check the formula.
 
-The workflow builds five native archives and runs the packaged executables on each platform. It also tests the shell installer or the PowerShell instructions with local fixtures and saves an installation log for each platform as a separate workflow artifact. After the builds and package tests pass, GitHub exchanges its identity for a temporary publishing credential through the [official Rust action](https://github.com/rust-lang/crates-io-auth-action). The [trusted publisher](https://crates.io/crates/crapy/settings) must match `danibram/CRAPy`, `release.yml` and the `crates-io` environment. No long-lived Cargo token is stored in the repository.
+On each platform, the workflow runs the packaged executables and tests the shell installer or PowerShell instructions with local fixtures. It saves the archive and installation log as separate workflow artifacts. During a release, only the Linux x86_64 runner runs the rest of the CLI test suite.
+
+To publish the crate after the builds and package tests pass, GitHub exchanges its identity for a temporary publishing credential through the [official Rust action](https://github.com/rust-lang/crates-io-auth-action). The [trusted publisher](https://crates.io/crates/crapy/settings) must match `danibram/CRAPy`, `release.yml` and the `crates-io` environment. No long-lived Cargo token is stored in the repository.
 
 After publishing to crates.io, the workflow uploads the binaries and `SHA256SUMS` to GitHub Releases. If that last job fails, rerun only the failed jobs.
 

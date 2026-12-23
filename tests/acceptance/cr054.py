@@ -113,16 +113,45 @@ class Plan(unittest.TestCase):
 
     def test_nothing_is_published_before_the_checks(self):
         self.assertRegex(WORKFLOW, r"check_only:\n(?: {8}.*\n)*? {8}default: true")
-        self.assertIn("if: github.event_name == 'push' || !inputs.check_only", job("build"))
         self.assertIn("needs: [package, build]", job("publish-crate"))
         self.assertIn("needs: [version, build, publish-crate]", job("publish"))
         for name in ("publish-crate", "publish"):
-            self.assertNotRegex(job(name), r"(?m)^    if:")
+            self.assertEqual(re.findall(r"(?m)^    if: (.*)$", job(name)), ["github.event_name == 'push' || !inputs.check_only"])
         uploads = [name for name in ("version", "package", "build", "check-publisher", "publish-crate", "publish")
                    if re.search(r"cargo publish(?!.*--dry-run)|gh release create", job(name))]
         self.assertEqual(uploads, ["publish-crate", "publish"])
         for action in re.findall(r"uses: (\S+)", WORKFLOW):
             self.assertRegex(action, r"@[0-9a-f]{40}$")
+
+    def test_a_rehearsal_builds_and_tests_every_platform(self):
+        self.assertNotRegex(job("build"), r"(?m)^    if:")
+        rest = re.search(r"- name: Test the rest of the release\n +if: (.*)\n", job("build"))
+        self.assertEqual(rest[1], "matrix.target == 'x86_64-unknown-linux-gnu' || inputs.check_only")
+
+    def test_only_a_rehearsal_can_start_from_another_branch(self):
+        script = re.search(r"        run: \|\n(.*?)(?=^  \S|\Z)", job("version"), re.M | re.S)[1]
+        script = re.sub(r"(?m)^          ", "", script)
+        main, branch, tag = "refs/heads/main", "refs/heads/work", f"refs/tags/v{VERSION}"
+        for event, ref, check, allowed in (
+            ("workflow_dispatch", main, "true", True),
+            ("workflow_dispatch", main, "false", True),
+            ("workflow_dispatch", branch, "true", True),
+            ("workflow_dispatch", branch, "false", False),
+            ("workflow_dispatch", branch, "", False),
+            ("push", tag, "", True),
+            ("push", "refs/tags/v9.9.9", "", False),
+        ):
+            with self.subTest(event=event, ref=ref, check=check), tempfile.TemporaryDirectory() as folder:
+                tools = Path(folder)
+                (tools / "gh").write_text("#!/bin/sh\nexit 1\n")
+                (tools / "gh").chmod(0o755)
+                env = os.environ | {"PATH": f"{tools}:{os.environ['PATH']}", "GITHUB_EVENT_NAME": event, "GITHUB_REF": ref,
+                                    "CHECK_ONLY": check, "GITHUB_OUTPUT": str(tools / "out")}
+                run = subprocess.run(["bash", "-c", script], cwd=ROOT, env=env, capture_output=True, text=True)
+                self.assertEqual(run.returncode == 0, allowed, run.stderr)
+
+    def test_trusted_publishing_is_checked_from_main_only(self):
+        self.assertIn("if: github.event_name == 'workflow_dispatch' && inputs.check_only && github.ref == 'refs/heads/main'", job("check-publisher"))
 
     def test_the_package_holds_the_code_and_no_studies(self):
         run = subprocess.run(["cargo", "package", "--list", "--locked", "--offline", "--allow-dirty"], cwd=ROOT, capture_output=True, text=True)
@@ -139,7 +168,7 @@ class Plan(unittest.TestCase):
                       "code_lines_min_cognitive", "hints", "exit 2"):
             self.assertIn(words, section[1])
         publishing = re.search(r"^## Publish a version\n(.*?)(?=^## |\Z)", GUIDE, re.M | re.S)[1]
-        for words in ("cargo yank", "cannot be overwritten", "action-v"):
+        for words in ("cargo yank", "cannot be overwritten", "action-v", "any branch"):
             self.assertIn(words, publishing)
 
 
