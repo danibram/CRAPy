@@ -20,13 +20,13 @@ jobs:
         run: python3 -m unittest discover -s .github/scripts
       - name: Check the documented coverage example
         id: coverage
-        uses: danibram/CRAPy@action-v1.1.0
+        uses: danibram/CRAPy@action-v1.2.0
         with:
           path: examples/mixed/hello.ts
           coverage: examples/coverage.info
       - name: Report a review without blocking
         id: advisory
-        uses: danibram/CRAPy@action-v1.1.0
+        uses: danibram/CRAPy@action-v1.2.0
         with:
           path: examples/review
           fail-on-review: false
