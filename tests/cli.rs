@@ -1209,6 +1209,26 @@ fn cr006_diff_reports_candidate_and_comparison_and_keeps_unchanged_debt_at_one()
 }
 
 #[test]
+fn cr092_diff_preserves_the_file_path_and_suggests_its_folder() {
+    let dir = tempdir().unwrap();
+    let root = dir.path();
+    fs::create_dir(root.join("order items")).unwrap();
+    fs::write(root.join("order items/price.ts"), "").unwrap();
+
+    for (cwd, path, folder) in [
+        (root.to_owned(), "./order items/price.ts", "./order items"),
+        (root.join("order items"), "price.ts", "."),
+    ] {
+        let report = run(&cwd, &[path, "--diff=HEAD", "--ratchet"], 2);
+        assert_eq!(report["mode"], "ratchet");
+        assert_eq!(
+            report["errors"][0],
+            format!("--diff compares folders and `{path}` is a file. Compare `{folder}` instead.")
+        );
+    }
+}
+
+#[test]
 fn cr006_diff_invalid_base_returns_two() {
     let repo = cr006_repo();
     let root = repo.path();

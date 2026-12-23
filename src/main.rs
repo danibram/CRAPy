@@ -583,8 +583,23 @@ fn print_json(report: &impl serde::Serialize) -> io::Result<()> {
     out.flush()
 }
 
+fn diff_file_error(path: &Path) -> String {
+    let folder = match path.parent() {
+        Some(parent) if !parent.as_os_str().is_empty() => parent,
+        _ => Path::new("."),
+    };
+    format!(
+        "--diff compares folders and `{}` is a file. Compare `{}` instead.",
+        path.display(),
+        folder.display()
+    )
+}
+
 fn execute(cli: &Cli) -> Result<u8, String> {
     if let Some(reference) = &cli.diff {
+        if cli.path.is_file() {
+            return Err(diff_file_error(&cli.path));
+        }
         let (envelope, code) = run_diff(cli, reference, None)?;
         if cli.json {
             return Ok(output_code(code, print_json(&envelope)));
