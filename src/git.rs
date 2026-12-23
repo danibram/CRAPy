@@ -1012,6 +1012,11 @@ fn count_commits(repo: &Path, window: &[String], path: &str) -> Result<usize> {
 }
 
 /// Ranking input only. Nothing here reaches a verdict, so a failure becomes a diagnostic.
+/// Git writes `/` on every system, but reports use the system's separator.
+fn report_path(path: &str) -> String {
+    path.replace('/', std::path::MAIN_SEPARATOR_STR)
+}
+
 fn read_churn(repo: &Path, base_sha: &str, selection: &Path, edits: &[Edit]) -> Churn {
     let window = checked(git(repo).args([
         "rev-list",
@@ -1037,7 +1042,7 @@ fn read_churn(repo: &Path, base_sha: &str, selection: &Path, edits: &[Edit]) -> 
                     Err(error) => {
                         churn
                             .diagnostics
-                            .push(format!("History for {old}. {error}"));
+                            .push(format!("History for {}. {error}", report_path(old)));
                         None
                     }
                 }
@@ -1045,13 +1050,13 @@ fn read_churn(repo: &Path, base_sha: &str, selection: &Path, edits: &[Edit]) -> 
             (Some(old), None) => {
                 churn
                     .diagnostics
-                    .push(format!("History for {old} is unavailable."));
+                    .push(format!("History for {} is unavailable.", report_path(old)));
                 None
             }
         };
         churn.files.push(FileChurn {
-            path: path.clone(),
-            base_path: edit.old.clone(),
+            path: report_path(path),
+            base_path: edit.old.as_deref().map(report_path),
             commits,
         });
     }
