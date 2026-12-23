@@ -1714,7 +1714,7 @@ fn computed_paths_outside_the_scan_resolve_from_the_caller() {
     let report = run(root, &["src", "--context"], 0);
     assert_eq!(
         report["modules"]["possible_orphans"],
-        serde_json::json!(["parts-old/item.js"])
+        serde_json::json!([format!("parts-old{}item.js", std::path::MAIN_SEPARATOR)])
     );
 }
 

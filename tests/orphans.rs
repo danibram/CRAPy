@@ -34,6 +34,11 @@ fn json(root: &Path, args: &[&str]) -> Value {
     serde_json::from_str(&crapy(root, args)).unwrap()
 }
 
+/// Reports write paths with the separator of the system they run on.
+fn native(path: &str) -> String {
+    path.replace('/', std::path::MAIN_SEPARATOR_STR)
+}
+
 fn orphans(files: &[(&str, &str)]) -> Value {
     let dir = project(files);
     json(dir.path(), &[".", "--context", "--json"])["modules"]["possible_orphans"].take()
@@ -58,7 +63,7 @@ fn cr030_a_module_nobody_imports_or_names_is_a_possible_orphan() {
     ]);
     let plain = json(dir.path(), &[".", "--json"]);
     let context = json(dir.path(), &[".", "--context", "--json"]);
-    let expected = json!(["src/legacy.cjs", "src/old-parser.ts"]);
+    let expected = json!([native("src/legacy.cjs"), native("src/old-parser.ts")]);
     assert_eq!(context["modules"]["possible_orphans"], expected);
     assert!(plain.get("modules").is_none());
     for field in ["verdict", "files", "findings", "warnings"] {
@@ -97,7 +102,7 @@ fn cr030_imports_and_mentions_in_any_file_protect_a_module() {
         ("src/table/index.js", MODULE),
         ("src/unused.js", MODULE),
     ]);
-    assert_eq!(list, json!(["src/unused.js"]));
+    assert_eq!(list, json!([native("src/unused.js")]));
 }
 
 #[test]
@@ -110,7 +115,7 @@ fn cr030_part_of_a_longer_word_is_not_a_mention() {
         ("src/parser-new.js", MODULE),
         ("src/parser.js", MODULE),
     ]);
-    assert_eq!(list, json!(["src/parser.js"]));
+    assert_eq!(list, json!([native("src/parser.js")]));
 }
 
 #[test]
@@ -151,7 +156,7 @@ fn cr030_a_computed_import_protects_the_folder_it_can_reach() {
         ),
         ("tasks/daily/clean.js", MODULE),
     ]);
-    assert_eq!(list, json!(["src/other/lonely.js"]));
+    assert_eq!(list, json!([native("src/other/lonely.js")]));
 }
 
 #[test]
@@ -168,7 +173,7 @@ fn cr086_an_absolute_import_protects_only_its_subtree_in_a_partial_scan() {
     let report = json(dir.path(), &["src", "--context", "--json"]);
     assert_eq!(
         report["modules"]["possible_orphans"],
-        json!(["lang-old/unused.js"])
+        json!([native("lang-old/unused.js")])
     );
 }
 
@@ -182,7 +187,7 @@ fn cr086_the_filesystem_root_does_not_protect_the_callers_folder() {
         ),
         ("src/unused.js", MODULE),
     ]);
-    assert_eq!(list, json!(["src/unused.js"]));
+    assert_eq!(list, json!([native("src/unused.js")]));
 }
 
 #[test]
