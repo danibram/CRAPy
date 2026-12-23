@@ -60,7 +60,7 @@ class Recipes(unittest.TestCase):
         upcoming = homebrew.next_formula(formula)
         homebrew.verify_formula(upcoming)
         with self.assertRaises(ValueError):
-            homebrew.verify_formula(upcoming.replace("1.0.0", "2.0.0", 1))
+            homebrew.verify_formula(upcoming.replace("99.0.0", "100.0.0", 1))
         digest = re.search(r'sha256 "(\w+)"', formula)[1]
         with self.assertRaises(ValueError):
             homebrew.verify_formula(formula.replace(digest, digest[:-1]))

@@ -134,6 +134,8 @@ These pull requests are open so you can read the whole exchange.
 - [Same function, a quarter of the risk](https://github.com/danibram/CRAPy/pull/2). New tests bring a JavaScript CRAP score from 12 to 3.
 - [Two files that import each other](https://github.com/danibram/CRAPy/pull/6). CRAPy finds the cycle and the fix removes it.
 
+CRAPy 0.2.1 wrote these reports, before [the default limits changed](docs/migration.md#keep-the-earlier-crapy-limits).
+
 [See all demo pull requests](https://github.com/danibram/CRAPy/pulls?q=is%3Apr+label%3Ademo)
 
 <details>
@@ -143,7 +145,7 @@ Run the `curl` command on its own and review `install-crapy.sh` before adding th
 
 ```sh
 set -e
-curl -fsSLo install-crapy.sh https://raw.githubusercontent.com/danibram/CRAPy/97e2977b4b37af4ff657515ba1e1958c2985fb4b/install.sh
+curl -fsSLo install-crapy.sh https://raw.githubusercontent.com/danibram/CRAPy/5818ea362b41241b1622015cfe1a905a45567560/install.sh
 sh install-crapy.sh v1.0.0
 export PATH="$HOME/.local/bin:$PATH"
 crapy --version

@@ -76,11 +76,12 @@ class Route(unittest.TestCase):
     def test_the_readiness_notes_name_their_evidence(self):
         text = (PLANS.parents[1] / "research/readiness.md").read_text()
         rows = {row[1]: row[2] for row in re.finditer(r"^\| (CR-\d{3}) · [^|]+ \| ([^|]+) \|", text, re.M)}
-        self.assertEqual(rows, {"CR-020": "Deferred", "CR-023": "Ready", "CR-035": "Ready"})
+        self.assertEqual(rows, {"CR-020": "Deferred", "CR-023": "Ready", "CR-035": "Ready", "CR-059": "Published"})
         for name in ("tests/compatibility.rs", "rules.md", "near-clones.md", "feedback.md", "homebrew.md"):
             self.assertIn(name, text)
         self.assertIn("Node", text)
-        self.assertIn("not published", text)
+        self.assertIn("releases/tag/v1.0.0", text)
+        self.assertIn("not published an npm package", text)
 
     def test_the_milestones_follow_the_index(self):
         text = (PLANS / "v0.4-v1.0.md").read_text()

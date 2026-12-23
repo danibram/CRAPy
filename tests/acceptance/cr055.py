@@ -1,7 +1,7 @@
-# Purpose: Check that every place that names the version agrees on the release candidate.
-# Invariants: Standard library and local files only. Links to published 0.2.1 files stay until 1.0.0 exists.
+# Purpose: Check that every place that names the version agrees on the current release.
+# Invariants: Standard library and local files only. The demo reports keep the version that wrote them.
 # Verify: cargo build --locked --bins && python3 -I tests/acceptance/cr055.py -v
-"""Check the version of the release candidate across Cargo, the lockfile, the Action and the guides."""
+"""Check the version of the current release across Cargo, the lockfile, the Action and the guides."""
 
 import os
 import re
@@ -12,7 +12,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 BUILT = Path(os.environ.get("CARGO_TARGET_DIR", ROOT / "target")) / "debug"
-VERSION, PUBLISHED = "1.0.0", "0.2.1"
+VERSION, PREVIOUS, DEMOS = "1.0.0", "0.2.1", "0.2.1"
 BACK = "## Go back to an earlier version\n"
 
 
@@ -39,24 +39,26 @@ class Candidate(unittest.TestCase):
         self.assertEqual(run.stdout.strip(), f"v{VERSION}")
         self.assertIn('install.sh" "$version"', read("action.yml"))
 
-    def test_the_guides_install_the_candidate(self):
+    def test_the_guides_install_the_current_release(self):
         self.assertEqual(pins(read("README.md")), [VERSION] * 2)
         self.assertEqual(set(pins(read("docs/es.md"))), {VERSION})
         before, after = read("docs/releases.md").split(BACK)
         back, rest = after.split("\n## ", 1)
         self.assertEqual(pins(before), [VERSION] * 2)
-        self.assertEqual(set(pins(back)), {PUBLISHED})
+        self.assertEqual(set(pins(back)), {PREVIOUS})
         self.assertEqual(pins(rest), [])
 
-    def test_formula_uses_the_published_or_cargo_version(self):
+    def test_formula_uses_the_version_in_cargo(self):
         formula = read("packaging/homebrew/crapy.rb")
         cargo = tomllib.loads(read("Cargo.toml"))["package"]["version"]
         versions = re.findall(r'^\s*version\s+"([^"]+)"', formula, re.M)
-        self.assertEqual(len(versions), 1)
-        self.assertIn(versions[0], {PUBLISHED, cargo})
+        self.assertEqual(versions, [cargo])
 
-    def test_links_to_published_files_wait_for_the_release(self):
-        self.assertIn(f"install.sh v{PUBLISHED}", read(".github/workflows/demo.yml"))
+    def test_the_demos_say_which_version_wrote_their_reports(self):
+        self.assertIn(f"install.sh v{DEMOS}", read(".github/workflows/demo.yml"))
+        self.assertIn(f"CRAPy {DEMOS} wrote these reports", read("README.md"))
+
+    def test_the_release_steps_update_the_formula(self):
         steps = read("docs/releases.md").split("## Publish a version\n")[1]
         self.assertIn("packaging/homebrew/crapy.rb", steps)
 
