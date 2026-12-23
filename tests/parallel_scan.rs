@@ -63,7 +63,8 @@ fn cr070_the_report_keeps_the_path_order() {
             long(200 - 3 * n) + &format!("const deep = {}1{};\n", "(".repeat(200), ")".repeat(200))
         };
         fs::write(path, code).unwrap();
-        names.push((name, n % 10 == 7));
+        let reported = name.replace('/', std::path::MAIN_SEPARATOR_STR);
+        names.push((reported, n % 10 == 7));
     }
     names.sort();
     let first = json(dir.path(), ".");

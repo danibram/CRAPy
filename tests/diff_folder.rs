@@ -41,6 +41,11 @@ fn repo() -> TempDir {
     dir
 }
 
+/// Reports write paths with the separator of the system they run on.
+fn native(path: &str) -> String {
+    path.replace('/', std::path::MAIN_SEPARATOR_STR)
+}
+
 fn compare(cwd: &Path, path: &str, extra: &[&str]) -> (i32, Value) {
     let output = Command::new(env!("CARGO_BIN_EXE_crapy"))
         .current_dir(cwd)
@@ -67,9 +72,9 @@ fn cr033_a_folder_is_compared_with_its_own_policy() {
     let changes = report["comparison"]["changes"].as_array().unwrap();
     assert!(!changes.is_empty());
     for change in changes {
-        assert_eq!(change["path"], "core/a.py");
+        assert_eq!(change["path"], native("core/a.py"));
     }
-    assert_eq!(report["churn"]["files"][0]["path"], "core/a.py");
+    assert_eq!(report["churn"]["files"][0]["path"], native("core/a.py"));
     assert_eq!(report["churn"]["files"][0]["commits"], 1);
 
     let (code, report) = compare(root, "api", &[]);

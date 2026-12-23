@@ -12,6 +12,8 @@ Throughout 1.x, CRAPy keeps existing CLI options, exit codes and JSON fields and
 
 Minor releases can change measurements in `experimental`, the `v3` and `v3-language` models, and extraction hints under `hints = true`. They can also add JSON fields and change human-readable output. A parser update can change measurements for the same file. Check `engine` for the parser name and version.
 
+Reports write relative paths with the system's separator. On Windows, a path looks like `src\price.ts`, which JSON escapes as `src\\price.ts`.
+
 Public Rust functions and types stay compatible throughout 1.x. You can read fields such as `report.verdict`, but you cannot construct `#[non_exhaustive]` results with struct literals because minor releases can add fields. Use `..Policy::default()` when building a custom `Policy`.
 
 In 1.x, a `match` on `Bound`, `ComparisonSide` or `Measurement` needs no `_` arm because each enum covers all cases.

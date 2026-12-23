@@ -17,6 +17,8 @@ fn git(root: &Path, args: &[&str]) -> String {
         .env("GIT_CONFIG_GLOBAL", "/dev/null")
         .args(["-c", "core.hooksPath=/dev/null", "-c", "user.name=Fixture"])
         .args(["-c", "user.email=fixture@example.invalid"])
+        // Background maintenance adds a lock file while a test compares the repository.
+        .args(["-c", "maintenance.auto=false"])
         .args(args)
         .output()
         .unwrap();
@@ -839,7 +841,7 @@ fn cr080_allowlist_keeps_git_metadata_out_of_snapshots_and_orphan_searches() {
     assert_eq!(code, 0, "{report}");
     assert_eq!(
         report["candidate"]["modules"]["possible_orphans"],
-        serde_json::json!(["deep/widget.ts"])
+        serde_json::json!([format!("deep{}widget.ts", std::path::MAIN_SEPARATOR)])
     );
     let snapshots = read_snapshots(root, None, Path::new(".")).unwrap();
     assert!(!snapshots.candidate_path().join(".git").exists());
