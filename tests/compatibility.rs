@@ -56,6 +56,11 @@ fn differences(old: &Value, new: &Value, path: &str, found: &mut BTreeSet<String
                 differences(old, new, &format!("{path}[]"), found);
             }
         }
+        // Linux and macOS can round the last digit of a logarithm differently.
+        (Value::Number(old), Value::Number(new))
+            if old.is_f64()
+                && new.is_f64()
+                && (old.as_f64().unwrap() - new.as_f64().unwrap()).abs() < 1e-9 => {}
         _ if old == new => {}
         _ => {
             found.insert(format!("changed {path} from {old} to {new}"));

@@ -117,7 +117,7 @@ jobs:
           retention-days: 7
       - name: Test the rest of the release
         if: matrix.target == 'x86_64-unknown-linux-gnu' || inputs.check_only
-        run: cargo test --locked --release -- --skip cr017_
+        run: cargo test --locked --release --no-fail-fast -- --skip cr017_
       - name: Package Unix binary
         if: runner.os != 'Windows'
         run: |
