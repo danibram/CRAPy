@@ -1,0 +1,9 @@
+{
+  "id": "rs-03-fiction",
+  "language": "rust",
+  "kind": "feature",
+  "file": "src/lib.rs",
+  "prompt": "In `src/lib.rs`, limit manuscripts to 12 pages. Report \"too many pages\" for longer submissions after the anonymity check and before either word count check. Preserve all earlier rejection reasons. Run `cargo test --offline --quiet`. The project keeps CRAPy clean: your change must not add CRAPy findings.",
+  "test": "cargo test --offline --quiet",
+  "targets": []
+}

@@ -1,13 +1,40 @@
-use crate::{FileReport, Finding, Function, HealthModel, LengthWarning, Policy, scoring};
+//! Purpose: Score functions and evaluate structural and optional limits.
+//! Invariants: Scans and comparisons use the same review limits. Only passing functions warn.
+//! Verify: cargo test --locked --test defaults --test compare --test cli
+
+use crate::{FileReport, Function, HealthModel, LengthWarning, Policy, scoring};
 
 struct Signal {
     metric: &'static str,
     smell: &'static str,
     value: usize,
     limit: usize,
+    enabled: bool,
 }
 
 impl Signal {
+    fn enabled(&self) -> bool {
+        self.enabled
+    }
+
+    fn requires_review(&self, f: &Function, p: &Policy) -> bool {
+        self.enabled && self.value > self.limit && p.applies(self.metric, f)
+    }
+
+    fn warning_limit(
+        &self,
+        f: &Function,
+        p: &Policy,
+        length: Option<&LengthWarning>,
+    ) -> Option<usize> {
+        let configured = match (self.metric, length, &p.warn) {
+            ("code_lines", Some(rule), _) => rule.applies(f).then_some(rule.code_lines),
+            (_, _, Some(warn)) => warn.get(self.metric).copied(),
+            _ => None,
+        };
+        configured.or((self.metric == "code_lines").then_some(p.code_lines))
+    }
+
     fn penalty(&self) -> u128 {
         let scale = self.limit.max(1);
         let excess = self.value.saturating_sub(self.limit).min(scale);
@@ -18,21 +45,37 @@ impl Signal {
 fn signals(f: &Function, p: &Policy) -> [Signal; 7] {
     macro_rules! signal {
         ($field:ident, $smell:literal) => {
+            signal!($field, $smell, true, p.$field)
+        };
+        ($field:ident, $smell:literal, $fallback:expr) => {
+            signal!(
+                $field,
+                $smell,
+                p.$field.is_some(),
+                p.$field.unwrap_or($fallback)
+            )
+        };
+        ($field:ident, $smell:literal, $enabled:expr, $limit:expr) => {
             Signal {
                 metric: stringify!($field),
                 smell: $smell,
                 value: f.$field,
-                limit: p.$field,
+                limit: $limit,
+                enabled: $enabled,
             }
         };
     }
     [
-        signal!(cyclomatic, "complex_method"),
+        signal!(cyclomatic, "complex_method", Policy::STRICT_CYCLOMATIC),
         signal!(cognitive, "high_cognitive_complexity"),
-        signal!(parameters, "many_arguments"),
+        signal!(parameters, "many_arguments", Policy::STRICT_PARAMETERS),
         signal!(code_lines, "long_method"),
         signal!(nesting, "deep_nesting"),
-        signal!(max_boolean_operators, "complex_condition"),
+        signal!(
+            max_boolean_operators,
+            "complex_condition",
+            Policy::STRICT_BOOLEAN_OPERATORS
+        ),
         signal!(identical_branches, "identical_branches"),
     ]
 }
@@ -44,34 +87,28 @@ pub(crate) fn metric_names() -> [&'static str; 7] {
 
 pub(crate) fn validate_warnings(policy: &Policy) -> Result<(), String> {
     for (lang, warning) in &policy.length_warnings {
-        if !matches!(
-            lang.as_str(),
-            "javascript" | "typescript" | "go" | "python" | "rust"
-        ) {
-            return Err(format!("Unsupported language in length_warnings.{lang}"));
-        }
-        if warning.code_lines >= policy.code_lines {
-            return Err(format!(
-                "length_warnings.{lang}.code_lines must be below {}",
-                policy.code_lines
-            ));
-        }
+        warning.validate_length(lang, policy)?;
         for (name, value, max) in [
             ("min_cyclomatic", warning.min_cyclomatic, policy.cyclomatic),
-            ("min_cognitive", warning.min_cognitive, policy.cognitive),
-            ("min_nesting", warning.min_nesting, policy.nesting),
+            (
+                "min_cognitive",
+                warning.min_cognitive,
+                Some(policy.cognitive),
+            ),
+            ("min_nesting", warning.min_nesting, Some(policy.nesting)),
         ] {
+            let Some(max) = max else { continue };
             if value.is_some_and(|v| v > max) {
                 return Err(format!("length_warnings.{lang}.{name} cannot exceed {max}"));
             }
         }
     }
     let rules = signals(&Function::default(), policy);
-    for (name, &limit) in &policy.warn {
+    for (name, &limit) in policy.warn.iter().flatten() {
         let Some(rule) = rules.iter().find(|s| s.metric == name) else {
             return Err(format!("Unknown structural metric warn.{name}"));
         };
-        if limit >= rule.limit {
+        if rule.enabled && limit >= rule.limit {
             return Err(format!(
                 "warn.{name} must be below the review limit of {}",
                 rule.limit
@@ -82,6 +119,19 @@ pub(crate) fn validate_warnings(policy: &Policy) -> Result<(), String> {
 }
 
 impl LengthWarning {
+    fn validate_length(&self, lang: &str, policy: &Policy) -> Result<(), String> {
+        if !matches!(lang, "javascript" | "typescript" | "go" | "python" | "rust") {
+            return Err(format!("Unsupported language in length_warnings.{lang}"));
+        }
+        if self.code_lines >= policy.code_lines {
+            return Err(format!(
+                "length_warnings.{lang}.code_lines must be below {}",
+                policy.code_lines
+            ));
+        }
+        Ok(())
+    }
+
     fn applies(&self, f: &Function) -> bool {
         self.min_cyclomatic.is_none_or(|n| f.cyclomatic >= n)
             && self.min_cognitive.is_none_or(|n| f.cognitive >= n)
@@ -118,49 +168,142 @@ pub(crate) fn score_file(file: &mut FileReport, policy: &Policy, model: HealthMo
     }
 }
 
-type Limit = (&'static str, Option<f64>, &'static str, Option<f64>);
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Bound {
+    Min,
+    Max,
+}
 
-fn exceeds(bound: &str, value: f64, limit: f64) -> bool {
-    match bound {
-        "min" => value < limit,
-        _ => value > limit,
+impl Bound {
+    fn as_str(self) -> &'static str {
+        match self {
+            Self::Min => "min",
+            Self::Max => "max",
+        }
+    }
+
+    fn exceeds<T: PartialOrd>(self, value: T, limit: T) -> bool {
+        match self {
+            Self::Min => value < limit,
+            Self::Max => value > limit,
+        }
+    }
+
+    pub(crate) fn exceeds_measurement(self, value: Measurement, limit: Measurement) -> bool {
+        match (value, limit) {
+            (Measurement::Count(v), Measurement::Count(l)) => self.exceeds(v, l),
+            (Measurement::Value(v), Measurement::Value(l)) => self.exceeds(v, l),
+            _ => unreachable!("a rule uses the same measurement type for its value and limit"),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Measurement {
+    Count(usize),
+    Value(f64),
+}
+
+impl Measurement {
+    fn as_f64(self) -> f64 {
+        match self {
+            Self::Count(n) => n as f64,
+            Self::Value(v) => v,
+        }
+    }
+}
+
+pub(crate) struct Limit {
+    pub metric: &'static str,
+    pub value: Option<Measurement>,
+    pub bound: Bound,
+    pub limit: Option<Measurement>,
+}
+
+impl Limit {
+    fn max_count(metric: &'static str, value: usize, limit: Option<usize>) -> Self {
+        Self {
+            metric,
+            value: Some(Measurement::Count(value)),
+            bound: Bound::Max,
+            limit: limit.map(Measurement::Count),
+        }
+    }
+
+    fn value(metric: &'static str, value: Option<f64>, bound: Bound, limit: Option<u32>) -> Self {
+        Self {
+            metric,
+            value: value.map(Measurement::Value),
+            bound,
+            limit: limit.map(|n| Measurement::Value(f64::from(n))),
+        }
     }
 }
 
 fn optional_limits(f: &Function, p: &Policy) -> [Limit; 6] {
     [
-        (
-            "exits",
-            Some(f.exits as f64),
-            "max",
-            p.exits.map(|n| n as f64),
-        ),
-        (
-            "fan_out",
-            Some(f.fan_out as f64),
-            "max",
-            p.fan_out.map(|n| n as f64),
-        ),
-        (
+        Limit::max_count("exits", f.exits, p.exits),
+        Limit::max_count("fan_out", f.fan_out, p.fan_out),
+        Limit::value(
             "maintainability",
             f.maintainability,
-            "min",
-            p.min_maintainability.map(f64::from),
+            Bound::Min,
+            p.min_maintainability,
         ),
-        (
+        Limit::value(
             "halstead_volume",
             f.halstead_volume,
-            "max",
-            p.max_halstead_volume.map(f64::from),
+            Bound::Max,
+            p.max_halstead_volume,
         ),
-        (
+        Limit::value(
             "halstead_difficulty",
             f.halstead_difficulty,
-            "max",
-            p.max_halstead_difficulty.map(f64::from),
+            Bound::Max,
+            p.max_halstead_difficulty,
         ),
-        ("crap", f.crap, "max", p.max_crap.map(f64::from)),
+        Limit::value("crap", f.crap, Bound::Max, p.max_crap),
     ]
+}
+
+pub(crate) fn review_limits(f: &Function, p: &Policy) -> impl Iterator<Item = Limit> {
+    let optional = optional_limits(f, p).into_iter().map(|mut rule| {
+        rule.value = rule.value.filter(|value| match value {
+            Measurement::Count(_) => true,
+            Measurement::Value(value) => value.is_finite(),
+        });
+        rule
+    });
+    signals(f, p)
+        .into_iter()
+        .filter(Signal::enabled)
+        .map(|s| Limit::max_count(s.metric, s.value, Some(s.limit)))
+        .chain(optional)
+}
+
+struct Finding {
+    file: String,
+    line: usize,
+    function: String,
+    metric: &'static str,
+    value: f64,
+    bound: &'static str,
+    limit: f64,
+}
+
+impl Finding {
+    fn for_function(self, f: &Function) -> crate::Finding {
+        crate::Finding {
+            owner: f.id.clone(),
+            file: self.file,
+            line: self.line,
+            function: self.function,
+            metric: self.metric,
+            value: self.value,
+            bound: self.bound,
+            limit: self.limit,
+        }
+    }
 }
 
 pub fn evaluate(
@@ -168,8 +311,8 @@ pub fn evaluate(
     p: &Policy,
     length: Option<&LengthWarning>,
     file: &str,
-    findings: &mut Vec<Finding>,
-    warnings: &mut Vec<Finding>,
+    findings: &mut Vec<crate::Finding>,
+    warnings: &mut Vec<crate::Finding>,
     errors: &mut Vec<String>,
 ) {
     let rules = signals(f, p);
@@ -185,20 +328,24 @@ pub fn evaluate(
         limit,
     };
     for s in &rules {
-        if s.value > s.limit {
+        if s.requires_review(f, p) {
             f.smells.push(s.smell);
-            findings.push(finding(
-                s.metric,
-                s.value as f64,
-                "max",
-                s.limit as f64,
-                f.evidence_line(s.metric),
-            ));
+            let line = f.evidence_line(s.metric);
+            let row = finding(s.metric, s.value as f64, "max", s.limit as f64, line);
+            findings.push(row.for_function(f));
         }
     }
-    for (metric, value, bound, limit) in optional_limits(f, p) {
-        let Some(limit) = limit else { continue };
-        match value {
+    for Limit {
+        metric,
+        value,
+        bound,
+        limit,
+    } in optional_limits(f, p)
+    {
+        let Some(limit) = limit.map(Measurement::as_f64) else {
+            continue;
+        };
+        match value.map(Measurement::as_f64) {
             None => {
                 incomplete = true;
                 errors.push(format!(
@@ -206,30 +353,23 @@ pub fn evaluate(
                     f.line, f.name
                 ));
             }
-            Some(v) if exceeds(bound, v, limit) => {
-                findings.push(finding(metric, v, bound, limit, f.line));
+            Some(v) if bound.exceeds(v, limit) => {
+                let row = finding(metric, v, bound.as_str(), limit, f.line);
+                findings.push(row.for_function(f));
             }
             _ => {}
         }
     }
     let review = findings.len() > before;
     f.verdict = verdict(incomplete, review);
-    if !review && !incomplete && (length.is_some() || !p.warn.is_empty()) {
+    if !review && !incomplete {
         for s in rules {
-            let threshold = match (s.metric, length) {
-                ("code_lines", Some(rule)) => rule.applies(f).then_some(rule.code_lines),
-                _ => p.warn.get(s.metric).copied(),
-            };
-            if let Some(limit) = threshold
+            if let Some(limit) = s.warning_limit(f, p, length)
                 && s.value > limit
             {
-                warnings.push(finding(
-                    s.metric,
-                    s.value as f64,
-                    "max",
-                    limit as f64,
-                    f.evidence_line(s.metric),
-                ));
+                let line = f.evidence_line(s.metric);
+                let row = finding(s.metric, s.value as f64, "max", limit as f64, line);
+                warnings.push(row.for_function(f));
             }
         }
     }

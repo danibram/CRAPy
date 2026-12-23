@@ -1,0 +1,18 @@
+{
+  "id": "py-01-library",
+  "language": "python",
+  "kind": "debt",
+  "file": "library.py",
+  "prompt": "Clear all CRAPy findings in `library.py` without changing behaviour or the public API. Run `python3 -m unittest`.",
+  "test": "python3 -m unittest",
+  "targets": [
+    {
+      "function": "can_renew",
+      "rule": "max_boolean_operators"
+    },
+    {
+      "function": "loan_period",
+      "rule": "identical_branches"
+    }
+  ]
+}

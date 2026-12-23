@@ -1,0 +1,8 @@
+{
+  "id": "py-06-backups",
+  "language": "python",
+  "file": "backups.py",
+  "function": "expired",
+  "request": "In expired, keep all complete ancestors needed to restore any complete snapshot that the current rules keep, including pinned and future snapshots. Follow parent names exactly, regardless of input order. Stop at None, a missing name, an incomplete snapshot or a repeated name. Only snapshots with status 'complete' can start or extend protection. An expired chain or cycle with no link from a kept complete snapshot stays eligible for deletion. Preserve the input order of names in the result and the existing duplicate-name check.",
+  "test": "python3 -m unittest"
+}

@@ -1,11 +1,22 @@
-cyclomatic = 10
-cognitive = 15
-parameters = 5
-code_lines = 60
+# Purpose: Document the default review and warning limits.
+# Invariants: A missing warn table keeps the built-in warnings.
+# Verify: cargo test --locked --test defaults
+
+cognitive = 20
+code_lines = 80
+# Below this cognitive complexity, excess lines only trigger a warning.
+code_lines_min_cognitive = 6
 nesting = 4
 clone_min_tokens = 40
-max_boolean_operators = 3
 identical_branches = 0
+
+# Experimental extraction hints
+# hints = true
+
+# Uncomment a limit to require review above it.
+# cyclomatic = 10
+# parameters = 5
+# max_boolean_operators = 3
 
 # Optional limits apply to every measured function.
 # exits = 4
@@ -14,3 +25,11 @@ identical_branches = 0
 # max_halstead_volume = 3000
 # max_halstead_difficulty = 30
 # max_crap = 30
+
+# A [warn] table replaces the built-in warnings, even if empty.
+# CRAPy skips each built-in warning at or above its review limit.
+# [warn]
+# cognitive = 15
+# cyclomatic = 10
+# parameters = 5
+# max_boolean_operators = 3

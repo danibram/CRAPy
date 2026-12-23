@@ -1,0 +1,18 @@
+{
+  "id": "ts-02-archery",
+  "language": "typescript",
+  "kind": "debt",
+  "file": "archery.ts",
+  "prompt": "Clear all CRAPy findings in `archery.ts` without changing behaviour or the public API. Run `node --test archery.test.ts`.",
+  "test": "node --test archery.test.ts",
+  "targets": [
+    {
+      "function": "points",
+      "rule": "cyclomatic"
+    },
+    {
+      "function": "subtotal",
+      "rule": "parameters"
+    }
+  ]
+}

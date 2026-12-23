@@ -1,3 +1,7 @@
+# Purpose: Run the example checks and refresh their pull request comments.
+# Invariants: Each comment links to the commit that CRAPy analyzed.
+# Verify: python3 -I tests/acceptance/cr077_release.py
+
 name: CRAPy demo
 
 on:
@@ -21,6 +25,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ github.event.pull_request.head.sha }}
           persist-credentials: false
       - name: Choose the example
         id: example

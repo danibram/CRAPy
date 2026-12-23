@@ -1,83 +1,104 @@
 # CRAPy en español
 
-[README en inglés](../README.md) · [Referencia técnica](reference.md) · [Migración desde crap4ts](migration.md)
+**Tu agente pasa las pruebas. CRAPy le dice cuándo el código es una chapuza.**
 
-CRAPy analiza un archivo o directorio y señala qué funciones necesitan revisión. Indica el archivo, la línea, la métrica y el límite que se ha superado. El análisis se ejecuta en local y no necesita compilar ni ejecutar el proyecto que revisas.
+Un agente para cuando las pruebas pasan. La función de 60 líneas que acaba de empeorar se queda ahí hasta que la encuentras tú al revisar. CRAPy se la señala antes al agente, con archivo, línea, medida y límite, y termina con código 1 hasta que la arregla.
+
+[Web, en inglés](https://crapy.konae.app) · [README en inglés](../README.md) · [Todo lo que hace, en inglés](features.md) · [Referencia técnica](reference.md) · [Migración desde crap4ts](migration.md)
+
+## ¿Funciona?
+
+Le pedimos a Claude Sonnet 5.6 los mismos 12 cambios en archivos de Python y TypeScript, con y sin los avisos de CRAPy en el script de comprobación que ejecutaba. Hizo cada cambio tres veces de cada forma, 36 ejecuciones por opción. Todas pasaron todas las pruebas.
+
+| | Solo pruebas | Pruebas y CRAPy |
+| --- | ---: | ---: |
+| Dejó una función por encima del límite de complejidad | 33 de 36 | **0 de 36** |
+| Complejidad mediana de la peor función | 29,5 | **9** |
+| Tareas ganadas a ciegas según otros dos modelos | 0 de 12 | **12 de 12** |
+| Coste medio por ejecución | 0,08 $ | 0,10 $ |
+
+Eran archivos pequeños que escribimos para la prueba, y todos partían de una función que ya superaba el límite. Pedir código fácil de mantener en una frase también ayudó, pero 13 de 36 resultados siguieron por encima. [Lee el estudio](../research/feedback.md) o [comprueba las cifras](../research/feedback.json).
+
+## Dáselo a tu agente
+
+[Instala el comando `crapy`](#instalar-y-probar) y añade la Skill a tu proyecto. Funciona con Claude Code, Codex, Cursor y [otros agentes](https://github.com/vercel-labs/skills).
+
+```sh
+npx skills add danibram/CRAPy
+```
+
+Si tu agente no admite Skills, copia [estas instrucciones](../examples/agents/AGENTS.md) en tu `AGENTS.md` o `CLAUDE.md`. El agente ejecutará un comando antes y después de cada cambio.
+
+```sh
+crapy . --diff=HEAD --ratchet
+```
+
+- **Solo responde por lo suyo.** Los problemas antiguos no hacen fallar la comprobación. Añadir uno o empeorarlo, sí.
+- **Sabe por dónde empezar.** `gallery.ts:23 searchGallery  cognitive 22 -> 29 (limit 20)` indica la función, el cambio y el límite.
+- **No aprueba por accidente.** Si CRAPy no puede leer un archivo, termina con código 2 y explica por qué.
+- **No necesita nada más.** No hay servidor, cuenta ni clave, y tu código no sale de tu ordenador.
 
 ## Instalar y probar
 
+En macOS o Linux con glibc, esto instala la última versión en `$HOME/.local/bin` después de comprobar su suma SHA-256. En Windows, sigue las [instrucciones para PowerShell](releases.md#windows-x64).
+
 ```sh
-cargo install crapy --locked
+curl -fsSL https://raw.githubusercontent.com/danibram/CRAPy/main/install.sh | sh
+export PATH="$HOME/.local/bin:$PATH"
 crapy src
 ```
 
-También puedes usar `cargo crapy src`. Si omites la ruta, se analiza el directorio actual. Ambos comandos funcionan aunque tu proyecto no use Rust.
+Con Rust 1.94 y compiladores de C y C++ también puedes usar `cargo install crapy --locked`.
 
-Para instalar sin compiladores, descarga el [binario para tu sistema](https://github.com/danibram/CRAPy/releases/latest). La [guía de instalación](releases.md) incluye comandos para macOS, Linux y Windows.
+CRAPy imprime un resumen y una línea por problema. En [este ejemplo](../examples/review/shipping.ts), las dos ramas de una condición devuelven el mismo precio.
+
+```text
+examples/review/shipping.ts:2 shippingCost  identical_branches 1.00 (max 0)
+```
+
+| Comando | Qué muestra |
+| --- | --- |
+| `crapy src --functions` | Todas las funciones con sus medidas |
+| `crapy src --explain` | Por qué pierde puntos cada función |
+| `crapy src --context` | Funciones copiadas, ciclos de importación en JS/TS y módulos que nadie importa |
+| `crapy src --coverage coverage/lcov.info` | Código complejo que tus pruebas apenas tocan |
+| `crapy src --json` | Un informe para scripts |
+
+El código de salida 0 indica que puedes continuar, el 1 pide revisión y el 2 avisa de que CRAPy no ha podido verificar el código.
+
+## Qué hace fallar la comprobación
+
+- Una complejidad cognitiva superior a 20, es decir, un flujo de control difícil de seguir
+- Más de 80 líneas de código, si además la complejidad cognitiva supera 5
+- Más de 4 niveles de anidamiento
+- Una condición cuyas ramas hacen lo mismo
+
+Todo lo demás es un aviso. Puedes [cambiar cualquier límite](reference.md#configure-a-decision) en un archivo TOML o copiar [`examples/strict.toml`](../examples/strict.toml) para conservar los límites de CRAPy 0.2.
+
+Probamos estos límites en proyectos públicos. Los revisores de IA habrían cambiado [76 de 100](https://github.com/danibram/CRAPy/blob/main/research/recalibration.md) funciones señaladas en una muestra de diez proyectos y [73 de 100](https://github.com/danibram/CRAPy/blob/main/research/release-confirmation.md) en otra de diez distintos. Solo 2 de esas últimas 100 eran de JavaScript, demasiado pocas para confirmar los límites en ese lenguaje.
+
+CRAPy mide la mantenibilidad. No determina si el código es correcto, y ninguna persona que mantenga esos proyectos ha revisado todavía los resultados.
 
 ## Revisar cada pull request
 
-Guarda el [flujo de ejemplo](../README.md#use-in-github-actions) en `.github/workflows/crapy.yml`. Elige el directorio con `path`. La acción descarga el binario, comprueba su suma SHA-256 y añade anotaciones a GitHub Checks. Con `comment: per-commit` y el permiso `pull-requests: write`, el bot deja un comentario por cada revisión de la PR. Si prefieres que actualice un único comentario, usa `comment: true`. En las PR desde forks solo aparecen las comprobaciones. Si quieres empezar solo con avisos, añade `fail-on-review: false`. Los análisis incompletos seguirán fallando.
+Guarda el [flujo de ejemplo](../README.md#use-in-github-actions) en `.github/workflows/crapy.yml` y elige el directorio con `path`. Con `comment: per-commit`, el bot comenta en cada cambio qué ha mejorado y qué ha empeorado. Añade `fail-on-review: false` para empezar sin bloquear a nadie.
 
-## Interpretar un resultado
+En las [pull requests de ejemplo](../README.md#live-pull-requests) puedes leer la conversación completa, desde el primer aviso hasta el arreglo.
 
-Desde el repositorio de CRAPy, ejecuta `crapy examples/review/shipping.ts --explain`. En la [línea 2](../examples/review/shipping.ts#L2) las dos ramas del condicional calculan el mismo precio. CRAPy muestra `identical_branches` y termina con código 1. Si el envío urgente debe costar 10, la [versión corregida](../examples/review/shipping-fixed.ts) aplica esa tarifa. Compruébalo con `crapy examples/review/shipping-fixed.ts --functions`.
+### Fijar el instalador y la versión en otros sistemas de CI
 
-| Código | Veredicto | Qué hacer |
-| ---: | --- | --- |
-| 0 | `continue` | Las funciones cumplen los límites. Puede haber avisos opcionales. |
-| 1 | `review` | Revisa las infracciones en `findings`. |
-| 2 | `unverified` | Consulta `errors`. Puede faltar cobertura, haber errores de análisis o no haberse encontrado funciones. |
-
-La puntuación de salud estructural va de 0 a 100. Una cifra alta indica una estructura más sencilla según el modelo. El veredicto depende de los límites que hayas configurado. Una función puede tener buena puntuación y superar uno de esos límites.
-
-## Ejemplos en pull requests
-
-El segundo comentario compara las métricas con el anterior. En la [PR de JavaScript](https://github.com/danibram/CRAPy/pull/2#issuecomment-7838296875), la cobertura de `discount` subió del 0% al 100% y el índice CRAP bajó de 12 a 3. Si antes faltaban datos, el bot indica `n/a`, como en la [PR de Rust](https://github.com/danibram/CRAPy/pull/5#issuecomment-7838299088).
-
-En la [PR de Python](https://github.com/danibram/CRAPy/pull/4), el bot [detecta seis parámetros](https://github.com/danibram/CRAPy/pull/4#issuecomment-7838256289). El siguiente commit agrupa los campos de dirección y el bot [confirma que quedan cuatro](https://github.com/danibram/CRAPy/pull/4#issuecomment-7838296341). Las [seis PR de demostración](../README.md#live-pull-requests) conservan los dos comentarios y enlazan el cambio que resolvió cada aviso.
-
-## Analizar tu proyecto
-
-Desde tu proyecto, cambia `src` por la ruta que quieras analizar. Si omites la ruta, se analiza el directorio actual. Las pruebas que estén dentro de esa ruta también cuentan.
+Ejecuta solo el comando `curl` y revisa `install-crapy.sh` antes de añadir este bloque a CI. La URL fija el instalador a un commit concreto. El comando `sh` selecciona CRAPy `v1.0.0` y requiere que los archivos de esa versión estén disponibles.
 
 ```sh
-crapy src
-crapy src --functions
-crapy src --context
-crapy src --json > crapy-report.json
+set -e
+curl -fsSLo install-crapy.sh https://raw.githubusercontent.com/danibram/CRAPy/97e2977b4b37af4ff657515ba1e1958c2985fb4b/install.sh
+sh install-crapy.sh v1.0.0
+export PATH="$HOME/.local/bin:$PATH"
+crapy --version
 ```
 
-La opción `--context` busca cuerpos de función duplicados y ciclos de importación en JavaScript y TypeScript. Estos datos no cambian el veredicto. Para integrar el análisis en CI, conserva el código de salida al [guardar el JSON](migration.md#run-in-ci).
+## Sugerencias experimentales de extracción
 
-## Configurar los límites
-
-Por defecto, cada función admite hasta 10 puntos de complejidad ciclomática, 15 de complejidad cognitiva, 5 parámetros, 60 líneas de código, 4 niveles de anidamiento y 3 operadores booleanos por expresión. Las ramas idénticas activan la revisión.
-
-Guarda este ejemplo en `crapy.toml` y ejecuta `crapy src --config crapy.toml`.
-
-```toml
-parameters = 4
-code_lines = 60
-
-[warn]
-code_lines = 40
-```
-
-Si la función cumple los demás límites, entre 41 y 60 líneas recibe un aviso. A partir de 61 líneas o de 5 parámetros se pide revisión. Los avisos dejan intactos la puntuación y el código de salida.
-
-El [perfil por lenguaje](../profiles/advisory-v2/length.toml) avisa desde 41 líneas en JavaScript, TypeScript y Python, 42 en Go y 47 en Rust. Puedes copiarlo a tu proyecto y pasarlo con `--config`.
-
-## Añadir cobertura
-
-Genera la cobertura con tus pruebas y ejecuta, por ejemplo, `crapy src --coverage coverage/lcov.info --functions`. CRAPy admite LCOV, Istanbul JSON, los perfiles de Go y el JSON de coverage.py. Puedes repetir `--coverage` para informes que cubran archivos distintos.
-
-El índice CRAP combina complejidad ciclomática y cobertura. Si falta cobertura, el informe muestra `n/a` o `null`. Para exigirla en todas las funciones, añade `max_crap = 50` al principio del TOML, antes de cualquier tabla. Consulta la [fórmula y las condiciones de uso](reference.md#add-coverage).
-
-## Cómo se evaluó
-
-Los [estudios](../research/README.md) distinguen los resultados de revisores humanos de los votos de IA. En el [estudio de avisos](../research/warning-calibration.md), 12 revisores de IA evaluaron a ciegas 420 funciones. El perfil eliminó 7 de 99 falsos positivos y conservó 54 de 55 avisos útiles en las muestras finales. Queda pendiente la validación humana independiente de estos avisos.
-
-[CRAPy sustituye a crap4ts](migration.md). Revisa la diferencia entre analizar una ruta completa y bloquear solo regresiones antes de cambiar tu CI.
+CRAPy puede sugerir qué líneas mover a otra función. Todavía no las recomendamos. En [nuestra prueba](../research/feedback.md) perdieron 9 de 12 tareas frente a los avisos sin sugerencias. Para probarlas, añade `hints = true` al principio de `policy.toml` y ejecuta `crapy src --config policy.toml`.
 
 CRAPy se distribuye con [licencia MIT](../LICENSE).

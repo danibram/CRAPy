@@ -1,0 +1,9 @@
+{
+  "id": "rs-02-webhooks",
+  "language": "rust",
+  "file": "src/lib.rs",
+  "function": "should_retry",
+  "rule": "max_boolean_operators",
+  "prompt": "CRAPy reports `max_boolean_operators` on `should_retry` in `src/lib.rs`. Change the code so CRAPy no longer reports it, without changing behaviour. The tests run with `cargo test --offline --quiet`.",
+  "test": "cargo test --offline --quiet"
+}

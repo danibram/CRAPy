@@ -1,0 +1,12 @@
+{
+  "$schema": "https://schemas.agentskills.io/discovery/0.2.0/schema.json",
+  "skills": [
+    {
+      "name": "crapy",
+      "type": "skill-md",
+      "description": "Use the CRAPy CLI to check whether a working tree edit introduces or worsens a policy violation against a Git base.",
+      "url": "https://crapy.konae.app/discovery/agent-skills/crapy/SKILL.md",
+      "digest": "sha256:6a4e612d324d33b4a378c07b2aa10bc4998d33141eaf9955a7f56ee9ad8df456"
+    }
+  ]
+}

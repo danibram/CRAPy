@@ -1,0 +1,9 @@
+{
+  "id": "ts-03-postage",
+  "language": "typescript",
+  "file": "postage.ts",
+  "function": "parcelFee",
+  "rule": "parameters",
+  "prompt": "CRAPy reports `parameters` on `parcelFee` in `postage.ts`. Change the code so CRAPy no longer reports it, without changing behaviour. The tests run with `node --test`.",
+  "test": "node --test"
+}

@@ -1,0 +1,8 @@
+{
+  "id": "py-03-transit",
+  "language": "python",
+  "file": "transit.py",
+  "function": "charges",
+  "request": "In charges, let a paid non-express bus ride cover one free non-express bus ride on a different route within 60 minutes, including minutes 0 and 60. Compare route names exactly. A free ride uses up the transfer and earns none. A paid ride on the same route or after expiry starts a fresh window and replaces the old one. Rail and express rides keep their fares and neither use nor replace a transfer. Apply this to both fare classes before the daily cap. Keep a zero in the result for each free ride.",
+  "test": "python3 -m unittest"
+}

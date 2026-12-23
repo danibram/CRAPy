@@ -1,3 +1,7 @@
+//! Purpose: Compute structural health and model estimates from function metrics.
+//! Invariants: V2 is the default model. Its point losses sum to 100 minus health.
+//! Verify: cargo test --locked --lib scoring::tests
+
 mod objectives;
 use crate::Function;
 pub(crate) use objectives::java_objectives;
@@ -5,6 +9,7 @@ use serde::{Deserialize, Serialize};
 use std::sync::LazyLock;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum HealthModel {
     V1,
     #[default]
@@ -39,12 +44,14 @@ impl std::str::FromStr for HealthModel {
 }
 
 #[derive(Debug, Serialize)]
+#[non_exhaustive]
 pub struct Contribution {
     pub metric: &'static str,
     pub points: f64,
 }
 
 #[derive(Debug, Serialize)]
+#[non_exhaustive]
 pub struct Estimate {
     pub model: &'static str,
     pub value: f64,

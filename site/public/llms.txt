@@ -1,0 +1,25 @@
+# CRAPy
+
+> CRAPy is a free, open source command that tells coding agents which function they just made harder to maintain. It gives a file, a line, a number and a limit, and returns exit code 1 until the function is fixed. It runs locally on 19 languages without a server, account or API key.
+
+Run `crapy . --diff=HEAD --ratchet` from the Git root before and after an edit. Exit code 0 means continue, 1 means fix the function it names, and 2 means CRAPy could not verify the code. Exit code 2 is not a pass. If `crapy` is missing, ask the user before installing it.
+
+## Start here
+
+- [Overview](https://crapy.konae.app/index.md): What CRAPy does, how to install it, what fails the check and the evidence
+- [CRAPy Skill](https://crapy.konae.app/discovery/agent-skills/crapy/SKILL.md): Instructions for checking your own edits
+- [Site map](https://crapy.konae.app/sitemap.md): Every page and document
+
+## Documentation
+
+- [Everything it does](https://raw.githubusercontent.com/danibram/CRAPy/main/docs/features.md): Every feature, grouped by task
+- [CLI reference](https://raw.githubusercontent.com/danibram/CRAPy/main/docs/reference.md): Options, JSON output, limits and policy files
+- [GitHub Action](https://raw.githubusercontent.com/danibram/CRAPy/main/docs/action.md): Inputs, outputs and pull request comments
+- [Install a release](https://raw.githubusercontent.com/danibram/CRAPy/main/docs/releases.md): Archives, checksums and Windows instructions
+- [AGENTS.md snippet](https://raw.githubusercontent.com/danibram/CRAPy/main/examples/agents/AGENTS.md): Instructions for agents without Skills support
+
+## Optional
+
+- [Feedback study](https://raw.githubusercontent.com/danibram/CRAPy/main/research/feedback.md): Whether CRAPy's findings improve agent code
+- [Limit validation](https://raw.githubusercontent.com/danibram/CRAPy/main/research/release-confirmation.md): How often AI reviewers agreed with a finding
+- [Guía en español](https://raw.githubusercontent.com/danibram/CRAPy/main/docs/es.md): Spanish guide

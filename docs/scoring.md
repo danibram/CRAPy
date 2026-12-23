@@ -90,16 +90,23 @@ On a local Devflow scan of 490 functions, the number scoring 100 fell from 460 t
 
 Use `--health-model v1` for the previous integer scores and JSON fields. In Rust, call `analyze_with_model(root, policy, coverage, HealthModel::V1)`. The type of `Function::structural_health` is now `f64`. Keep `health_model` with stored scores and separate the two series in dashboards. Existing TOML files and exit codes retain their meanings.
 
-To reproduce the model export, start with the checked-in research reports. To regenerate the reports first, follow the [benchmark](../research/methodology.md#reproduce-both-experiments) and [human calibration](../research/human-calibration.md#reproduce-the-results) instructions. Use the same Python environment.
+The published calibration and comparison results come from CRAPy 0.2.1. CRAPy 1.0 measures some functions differently, even with the study's original limits. Run these commands from the repository root to reproduce the results in a separate worktree using the checked-in reports.
 
 ```sh
+git worktree add --detach ../crapy-study-v2 v0.2.1
+cd ../crapy-study-v2
 P=target/calibration/env/bin/python
+uv venv --python 3.13 target/calibration/env
+uv pip install --python "$P" -r calibration/requirements.txt
 "$P" calibration/export_models.py
 cargo build --release --locked
 cargo build --release --locked --example measure
 "$P" calibration/check_v2.py
+git diff --exit-code -- profiles/models-v2.json research/structural-v2-results.json
 "$P" -m unittest discover -s calibration -v
 cargo test --locked
 ```
+
+To regenerate the input reports, follow the [benchmark](../research/methodology.md#reproduce-both-experiments) and [human calibration](../research/human-calibration.md#reproduce-the-results) instructions in the same worktree and Python environment before running the export.
 
 The export records source report hashes and checks that each selected model improves on body lines by mean absolute error. Rebuild after exporting because Rust embeds the file at compile time. The comparison downloads the pinned human datasets and MLCQ source files if the local cache is empty. [Parity tests](../calibration/test_scoring.py) compare Rust scores, file aggregation and individual terms against Python. Review any change to the scales, terms, coefficients or prediction scope and give changed models new IDs.

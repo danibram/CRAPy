@@ -1,0 +1,181 @@
+{
+  "reviewers": {
+    "opus": {
+      "model": "claude-opus-5-6",
+      "effort": "high"
+    },
+    "astra": {
+      "model": "gpt-6.3-astra",
+      "effort": "high"
+    },
+    "sonnet": {
+      "model": "claude-sonnet-5-6",
+      "effort": "high"
+    }
+  },
+  "before": {
+    "cognitive": 15,
+    "code_lines": 60,
+    "long_needs_cognitive": -1,
+    "nesting": 4,
+    "identical_branches": 0,
+    "cyclomatic": 10,
+    "parameters": 5,
+    "max_boolean_operators": 3
+  },
+  "first": {
+    "policy": {
+      "cognitive": 15,
+      "code_lines": 80,
+      "long_needs_cognitive": 5,
+      "nesting": 4,
+      "identical_branches": 0,
+      "cyclomatic": null,
+      "parameters": null,
+      "max_boolean_operators": null
+    },
+    "tune": {
+      "flagged": 120,
+      "actionable": 90,
+      "noise": 29,
+      "other": 1,
+      "actionable_without_tiebreak": 74
+    },
+    "confirm": {
+      "flagged": 100,
+      "actionable": 60,
+      "noise": 40,
+      "other": 0,
+      "actionable_without_tiebreak": 47,
+      "coverage": {
+        "go": [
+          159,
+          159
+        ],
+        "javascript": [
+          51,
+          51
+        ],
+        "python": [
+          49,
+          49
+        ],
+        "rust": [
+          90,
+          90
+        ],
+        "typescript": [
+          473,
+          474
+        ]
+      },
+      "passes": false
+    }
+  },
+  "final": {
+    "policy": {
+      "cognitive": 20,
+      "code_lines": 80,
+      "long_needs_cognitive": 5,
+      "nesting": 4,
+      "identical_branches": 0,
+      "cyclomatic": null,
+      "parameters": null,
+      "max_boolean_operators": null
+    },
+    "tune": {
+      "flagged": 72,
+      "actionable": 64,
+      "noise": 8,
+      "other": 0,
+      "actionable_without_tiebreak": 56
+    },
+    "confirm-1": {
+      "flagged": 69,
+      "actionable": 53,
+      "noise": 16,
+      "other": 0,
+      "actionable_without_tiebreak": 42
+    },
+    "confirm": {
+      "flagged": 100,
+      "actionable": 76,
+      "noise": 24,
+      "other": 0,
+      "actionable_without_tiebreak": 56,
+      "coverage": {
+        "go": [
+          94,
+          94
+        ],
+        "javascript": [
+          22,
+          22
+        ],
+        "python": [
+          277,
+          277
+        ],
+        "rust": [
+          43,
+          43
+        ],
+        "typescript": [
+          1235,
+          1237
+        ]
+      },
+      "passes": true
+    }
+  },
+  "tune": {
+    "flagged": 192,
+    "actionable": 103,
+    "noise": 88,
+    "other": 1,
+    "actionable_without_tiebreak": 82
+  },
+  "mild": {
+    "flagged": 37,
+    "actionable": 16,
+    "noise": 20,
+    "other": 1,
+    "actionable_without_tiebreak": 12
+  },
+  "bands_round_1": {
+    "16-18": [
+      16,
+      52
+    ],
+    "19-22": [
+      37,
+      58
+    ],
+    "23-30": [
+      42,
+      52
+    ],
+    "31+": [
+      54,
+      56
+    ]
+  },
+  "bands_round_2": {
+    "16-18": [
+      9,
+      27
+    ],
+    "19-22": [
+      13,
+      25
+    ],
+    "23-30": [
+      20,
+      33
+    ],
+    "31+": [
+      49,
+      51
+    ]
+  }
+}

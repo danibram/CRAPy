@@ -1,3 +1,7 @@
+# Purpose: Publish the check result and metric changes on a pull request.
+# Invariants: Saved function values follow METRICS order. Incompatible history only skips the comparison.
+# Verify: python3 -m unittest discover -s .github/scripts
+
 """Publish a short report for the PR revision that triggered the check."""
 
 import hashlib
@@ -20,11 +24,15 @@ METRICS = {
     "cyclomatic": "Cyclomatic complexity",
     "parameters": "Parameters",
     "identical_branches": "Identical branches",
+    "cognitive": "Cognitive complexity",
+    "nesting": "Nesting",
+    "code_lines": "Code lines",
 }
 STATE = "<!-- crapy-metrics-v1 "
+SNAPSHOT_VERSION = 2
 
 
-def snapshot(report, source, sha):
+def unique_functions(report, source):
     entries = {}
     for file in report.get("files", []):
         path = file["path"] if source.is_dir() else os.path.relpath(source)
@@ -33,9 +41,15 @@ def snapshot(report, source, sha):
             entries[key] = None if key in entries else f
     unique = [(k, f) for k, f in entries.items() if f is not None]
     unique.sort(key=lambda pair: pair[1]["verdict"] == "continue")
+    return unique
+
+
+def snapshot(report, source, sha):
+    unique = unique_functions(report, source)
     data = {
+        "version": SNAPSHOT_VERSION,
         "sha": sha,
-        "warnings": len(report.get("warnings", [])),
+        "warnings": len(report["warnings"]) if "warnings" in report else None,
         "cycles": len(report["modules"]["cycles"]) if "modules" in report else None,
         "functions": {
             key: [f.get(field) for field in METRICS] for key, f in unique[:100]
@@ -44,6 +58,24 @@ def snapshot(report, source, sha):
     return data, {
         key: (f["name"], [f.get(field) for field in METRICS]) for key, f in unique
     }
+
+
+def valid_metrics(values):
+    return len(values) == len(METRICS) and all(
+        v is None or isinstance(v, (int, float)) for v in values
+    )
+
+
+def valid_snapshot(data):
+    if data.get("version") != SNAPSHOT_VERSION:
+        return False
+    if not re.fullmatch(r"[a-f0-9]{7,64}", data["sha"]):
+        return False
+    for key in ("warnings", "cycles"):
+        count = data[key]
+        if count is not None and (type(count) is not int or count < 0):
+            return False
+    return all(valid_metrics(values) for values in data["functions"].values())
 
 
 def read_state(body):
@@ -55,20 +87,9 @@ def read_state(body):
         if not isinstance(pair, list) or len(pair) != 2:
             return None, None
         for data in pair:
-            if data is None:
-                continue
-            if not re.fullmatch(r"[a-f0-9]{7,64}", data["sha"]):
+            if data is not None and not valid_snapshot(data):
                 return None, None
-            if not isinstance(data["warnings"], int) or not isinstance(
-                data["cycles"], (int, type(None))
-            ):
-                return None, None
-            for values in data["functions"].values():
-                if len(values) != len(METRICS) or not all(
-                    v is None or isinstance(v, (int, float)) for v in values
-                ):
-                    return None, None
-        return pair
+        return tuple(pair)
     except (ValueError, KeyError, TypeError, AttributeError):
         return None, None
 
@@ -111,6 +132,14 @@ def comparison(previous, current, names, repo):
     return [heading, "", *changes[:10], ""]
 
 
+def cycle_notice(cycle):
+    shown = cycle[:8]
+    names = ", ".join(code(path) for path in shown)
+    if len(cycle) > len(shown):
+        names += f" · {len(cycle)} modules total"
+    return "- **Import cycle** " + names
+
+
 def render(report, source, repo, sha, run, changes=()):
     def link(file, line):
         path = source / file if source.is_dir() else source
@@ -149,8 +178,7 @@ def render(report, source, repo, sha, run, changes=()):
         notices.append(
             f"- **Unverified** {code(error.replace(str(Path.cwd()) + '/', ''))}"
         )
-    for cycle in cycles[:10]:
-        notices.append("- **Import cycle** " + " → ".join(code(p) for p in cycle[:8]))
+    notices.extend(cycle_notice(cycle) for cycle in cycles[:10])
     count = len(findings) + len(warnings) + len(errors) + len(cycles)
     lines.extend(notices[:10])
     if count > 10:
@@ -166,7 +194,7 @@ def render(report, source, repo, sha, run, changes=()):
             coverage = "n/a" if coverage is None else f"{coverage:.0f}%"
             risk = "n/a" if f["crap"] is None else f"{f['crap']:.2f}"
             rows.append(
-                f"| {code(f['name'])} | {link(file['path'], f['line'])} | "
+                f"| {code(f['name'])} | {link(file['path'], f['line'])} | {f['cognitive']} | "
                 f"{f['cyclomatic']} | {f['parameters']} | {coverage} | {risk} | {code(f['verdict'])} |"
             )
             if len(rows) == 10:
@@ -177,8 +205,8 @@ def render(report, source, repo, sha, run, changes=()):
         lines.extend(
             [
                 "",
-                "| Function | Location | Cyclomatic | Parameters | Lines covered | CRAP | Verdict |",
-                "| --- | --- | ---: | ---: | ---: | ---: | --- |",
+                "| Function | Location | Cognitive | Cyclomatic | Parameters | Lines covered | CRAP | Verdict |",
+                "| --- | --- | ---: | ---: | ---: | ---: | ---: | --- |",
                 *rows,
             ]
         )
@@ -196,23 +224,7 @@ def api(endpoint, *options, body=None):
     )
 
 
-def publish(pr, source, report, mode, *, refresh=False):
-    slug = os.environ["GITHUB_REPOSITORY"]
-    repo = f"{os.environ['GITHUB_SERVER_URL']}/{slug}"
-    run = f"{repo}/actions/runs/{os.environ['GITHUB_RUN_ID']}"
-    number = pr["number"]
-    sha = pr["head"]["sha"]
-    root = f"repos/{slug}"
-    if (
-        mode == "true"
-        and api(f"{root}/pulls/{number}", "--jq", ".head.sha").strip() != sha
-    ):
-        print("Skipping the comment because the PR has a newer commit.")
-        return
-    scope = hashlib.sha256(os.fsencode(os.path.relpath(source))).hexdigest()[:16]
-    key = sha if mode == "per-commit" else "latest"
-    marker = f"<!-- crapy:{scope}:{key} -->"
-    endpoint = f"{root}/issues/{number}/comments"
+def comment_history(endpoint, scope, marker):
     query = (
         '.[] | select(.user.login == "github-actions[bot]") | '
         f'select(.body | startswith("<!-- crapy:{scope}:")) | [.id,.body] | @json'
@@ -224,33 +236,63 @@ def publish(pr, source, report, mode, *, refresh=False):
     existing = next(
         ((i, text) for i, text in comments if text.startswith(marker)), None
     )
-    if refresh and not existing:
-        raise ValueError("No matching bot comment for this demo commit")
-    previous = None
+    return comments, existing
+
+
+def comparison_baseline(comments, existing, mode, scope, sha):
+    if existing:
+        saved, baseline = read_state(existing[1])
+        if saved and saved["sha"] == sha:
+            return baseline
+        return saved if mode == "true" else None
+    if mode != "per-commit":
+        return None
+    for _, text in reversed(comments):
+        if text.startswith(f"<!-- crapy:{scope}:latest "):
+            continue
+        return read_state(text)[0]
+    return None
+
+
+def publish(pr, source, report, mode, *, refresh=False):
+    slug = os.environ["GITHUB_REPOSITORY"]
+    repo = f"{os.environ['GITHUB_SERVER_URL']}/{slug}"
+    run = f"{repo}/actions/runs/{os.environ['GITHUB_RUN_ID']}"
+    number = pr["number"]
+    sha = pr["head"]["sha"]
+    root = f"repos/{slug}"
+
+    def stale():
+        if mode != "true":
+            return False
+        if api(f"{root}/pulls/{number}", "--jq", ".head.sha").strip() == sha:
+            return False
+        print("Skipping the comment because the PR has a newer commit.")
+        return True
+
+    if stale():
+        return
+    scope = hashlib.sha256(os.fsencode(os.path.relpath(source))).hexdigest()[:16]
+    key = sha if mode == "per-commit" else "latest"
+    marker = f"<!-- crapy:{scope}:{key} -->"
+    endpoint = f"{root}/issues/{number}/comments"
+    comments, existing = comment_history(endpoint, scope, marker)
+    previous = comparison_baseline(comments, existing, mode, scope, sha)
     if existing:
         comment_id, text = existing
         endpoint = f"{root}/issues/comments/{int(comment_id)}"
-        saved, baseline = read_state(text)
-        if saved:
-            previous = baseline if saved["sha"] == sha else saved
-        if refresh:
-            original = re.search(r"/actions/runs/([0-9]+)\)", text)
-            if original:
-                run = f"{repo}/actions/runs/{original[1]}"
-    if mode == "per-commit" and not previous:
-        for i, text in reversed(comments):
-            if existing and i >= existing[0]:
-                continue
-            if text.startswith(f"<!-- crapy:{scope}:latest "):
-                continue
-            previous, _ = read_state(text)
-            break
+        if refresh and (original := re.search(r"/actions/runs/([0-9]+)\)", text)):
+            run = f"{repo}/actions/runs/{original[1]}"
+    elif refresh:
+        raise ValueError("No matching bot comment for this demo commit")
     current, names = snapshot(report, source, sha)
     changes = comparison(previous, current, names, repo)
     body = marker + "\n" + render(report, source, repo, sha, run, changes)
     state = json.dumps([current, previous], separators=(",", ":"))
     if len(body) + len(state) < 65000:
         body += f"\n\n{STATE}{state} -->"
+    if stale():
+        return
     api(
         endpoint, "--method", "PATCH" if existing else "POST", "--input", "-", body=body
     )

@@ -1,0 +1,9 @@
+{
+  "id": "ts-04-address",
+  "language": "typescript",
+  "file": "address.ts",
+  "function": "abbreviateStreet",
+  "rule": "cyclomatic",
+  "prompt": "CRAPy reports `cyclomatic` on `abbreviateStreet` in `address.ts`. Change the code so CRAPy no longer reports it, without changing behaviour. The tests run with `node --test`.",
+  "test": "node --test"
+}

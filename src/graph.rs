@@ -1,4 +1,11 @@
-use crate::FileReport;
+//! Purpose: Report local JS and TS dependencies and possible orphan modules.
+//! Invariants: Only context requests inspect the project. Graph evidence never changes a verdict.
+//! Verify: cargo test --locked --test orphans --test cli
+
+mod literal;
+mod orphans;
+
+use crate::{FileReport, ScanRoot};
 use petgraph::{Direction, algo::kosaraju_scc, graphmap::DiGraphMap};
 use serde::Serialize;
 use std::collections::{BTreeMap, BTreeSet};
@@ -8,6 +15,8 @@ use std::path::{Component, Path, PathBuf};
 pub struct Modules {
     pub javascript_and_typescript: BTreeMap<String, Dependencies>,
     pub cycles: Vec<Vec<String>>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub possible_orphans: Vec<String>,
 }
 
 impl Modules {
@@ -46,28 +55,51 @@ fn source_extensions(path: &Path) -> &'static [&'static str] {
     }
 }
 
+const MODULE_EXTENSIONS: [&str; 8] = ["ts", "tsx", "js", "jsx", "mjs", "cjs", "mts", "cts"];
+
+fn resolve_source<'a>(path: &Path, paths: &BTreeSet<&'a str>) -> Option<&'a str> {
+    if let Some(p) = paths.get(path.to_str()?) {
+        return Some(*p);
+    }
+    for ext in source_extensions(path) {
+        if let Some(p) = paths.get(path.with_extension(ext).to_str()?) {
+            return Some(*p);
+        }
+    }
+    None
+}
+
 fn resolve<'a>(file: &str, import: &str, paths: &BTreeSet<&'a str>) -> Option<&'a str> {
     if !import.starts_with('.') {
         return None;
     }
     let path = relative_path(file, import)?;
-    let base = path.to_str()?;
-    if let Some(p) = paths.get(base) {
-        return Some(*p);
+    let base = import.rsplit(std::path::is_separator).next()?;
+    let folder = matches!(base, "" | "." | "..");
+    if !folder && let Some(target) = resolve_source(&path, paths) {
+        return Some(target);
     }
-    let alternatives = source_extensions(&path);
-    for ext in alternatives {
-        if let Some(p) = paths.get(path.with_extension(ext).to_str()?) {
-            return Some(*p);
-        }
-    }
-    ["ts", "tsx", "js", "jsx", "mjs", "cjs", "mts", "cts"]
+
+    // Try all file extensions before the folder's indexes.
+    let mut indexes = Vec::new();
+    for name in MODULE_EXTENSIONS
         .into_iter()
         .flat_map(|ext| [format!("{base}.{ext}"), format!("{base}/index.{ext}")])
+    {
+        if let Some((_, index)) = name.split_once('/') {
+            indexes.push(path.join(index).to_string_lossy().into_owned());
+        } else if !folder
+            && let Some(target) = paths.get(path.with_file_name(name).to_string_lossy().as_ref())
+        {
+            return Some(*target);
+        }
+    }
+    indexes
+        .iter()
         .find_map(|candidate| paths.get(candidate.as_str()).copied())
 }
 
-pub fn analyze(files: &[FileReport]) -> Modules {
+pub fn analyze(files: &[FileReport], root: &ScanRoot) -> Modules {
     let mut graph = DiGraphMap::<&str, ()>::new();
     let mut result = Modules::default();
     let sources = files
@@ -107,5 +139,27 @@ pub fn analyze(files: &[FileReport]) -> Modules {
         }
     }
     result.cycles.sort();
+    result.possible_orphans = orphans::find(root, files, &result).unwrap_or_default();
     result
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::path::MAIN_SEPARATOR;
+
+    #[test]
+    fn folder_imports_use_the_native_index_path() {
+        let index = format!("pkg{MAIN_SEPARATOR}index.ts");
+        let paths = BTreeSet::from(["pkg.js", index.as_str()]);
+        assert_eq!(resolve("a.ts", "./pkg/", &paths), Some(index.as_str()));
+        assert_eq!(resolve("a.ts", "./pkg", &paths), Some("pkg.js"));
+    }
+
+    #[test]
+    fn a_folder_without_an_index_never_resolves_to_a_file() {
+        let paths = BTreeSet::from(["pkg.ts"]);
+        assert_eq!(resolve("a.ts", "./pkg/.", &paths), None);
+        assert_eq!(resolve("a.ts", "./pkg.js/", &paths), None);
+    }
 }

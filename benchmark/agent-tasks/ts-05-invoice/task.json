@@ -1,0 +1,9 @@
+{
+  "id": "ts-05-invoice",
+  "language": "typescript",
+  "file": "invoice.ts",
+  "function": "invoiceDue",
+  "rule": "identical_branches",
+  "prompt": "CRAPy reports `identical_branches` on `invoiceDue` in `invoice.ts`. Change the code so CRAPy no longer reports it, without changing behaviour. The tests run with `node --test`.",
+  "test": "node --test"
+}

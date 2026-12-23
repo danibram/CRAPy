@@ -1,0 +1,9 @@
+{
+  "id": "rs-04-loom",
+  "language": "rust",
+  "kind": "feature",
+  "file": "src/lib.rs",
+  "prompt": "In `src/lib.rs`, list each thread colour once for the whole pattern, in order of first use. Keep ignoring disabled panels and empty rows. Run `cargo test --offline --quiet`. The project keeps CRAPy clean: your change must not add CRAPy findings.",
+  "test": "cargo test --offline --quiet",
+  "targets": []
+}

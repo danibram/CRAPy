@@ -1,0 +1,13 @@
+# Purpose: Apply the original seven review limits.
+# Invariants: The line limit applies at every cognitive complexity.
+# Verify: cargo test --locked --test defaults
+
+cyclomatic = 10
+cognitive = 15
+parameters = 5
+code_lines = 60
+code_lines_min_cognitive = 0
+nesting = 4
+clone_min_tokens = 40
+max_boolean_operators = 3
+identical_branches = 0

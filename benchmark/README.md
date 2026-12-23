@@ -4,9 +4,10 @@ Can a score distinguish a simpler implementation from an edit that merely improv
 
 ## Reproduce the comparison
 
-Run from the CRAPy root with Python 3.13 or later. The runner uses only the standard library and the release CLI.
+Run from the CRAPy root with Python 3.13 or later. The comparison uses only the standard library and the release CLI. The agent tests also need the debug CLI, Git, Cargo and Node with TypeScript support.
 
 ```sh
+cargo build --locked
 cargo build --release --locked
 python3 -m unittest discover -s benchmark -v
 python3 benchmark/run.py --check
@@ -37,3 +38,68 @@ The JSON sums counts for nesting area, simple statements, duplicated statements,
 - `flatten_loop` reduces nesting area and adds operators. Two measurements point in different directions. An independent reviewer could reasonably prefer either implementation.
 
 Use the pairs to diagnose regressions. Validate future weights on other tasks and independent reviewers before interpreting a higher match count as a better model.
+
+## Fragmentation study
+
+[Ten separate tasks](fragmentation.py) each start with one function. A trivial split moves code but leaves the reader tracing the same decision across functions. A genuine extraction gives a rule its own inputs and result. For example, the checkout split passes a partial freight charge and all four inputs to `finish`. The extraction gives `standard_freight` everything it needs to quote delivery before an express upgrade.
+
+Each task stores its base once. The module builds both variants from that source and keeps all three available to `run.task` through Python's source cache. The fixtures use plain functions with positional arguments. The [tests](test_fragmentation.py) compare return types and values against an independent oracle over each declared domain. These checks cover behavior on those inputs. They cannot establish whether a split helps a maintainer.
+
+Review the functions before reading `why_trivial` and `why_genuine`. Identify a rule you could change and test in isolation. Keep the caller's contract in view. The CSV reader requires `import_row(row, number)` to return `(number, status)`, so the adapter keeps the line number out of order validation. Flag a case for revision if either label is debatable.
+
+Run the checks and print a task from the CRAPy root.
+
+```sh
+cargo build --locked --release -q
+python3 -m unittest discover -s benchmark -p test_fragmentation.py
+cd benchmark
+python3 - <<'PY'
+from fragmentation import TRIPLES
+from run import task
+
+case = next(t for t in TRIPLES if t.name == "checkout")
+for entry in (case.base, case.trivial, case.genuine):
+    print("\n\n".join(task(entry).values()))
+PY
+```
+
+The [E2 study](../research/fragmentation.md) compares the frozen candidate with v2 task loss and worst health. From the CRAPy root, run `python3 benchmark/fragmentation_score.py` to regenerate the [measurements](../research/fragmentation.json) with the release CLI. Run `python3 -m unittest discover -s benchmark -p 'test_fragmentation*.py'` to check the oracles and replay the recorded decision without rewriting the file.
+
+## Agent studies
+
+E1 and E1b use [the original limits](../examples/strict.toml) for task checks, the edit hook, the CLI skill and scoring. The tasks depend on specific findings. For example, [the rentals task](agent-tasks/py-02-rentals/task.json) asks the agent to fix a `parameters` finding in `_stay_total`. With the current defaults, CRAPy returns `continue` for the untouched file and lets some naive E1b feature implementations pass the ratchet.
+
+The [refactoring comparison](run.py) still uses the default policy.
+
+The MCP tools `analyze_path` and `explain_function` cannot accept a policy file. If any pending trial uses MCP, [the runner](agents.py) stops before calling Claude, even when another mode comes first. The offline `--agent fake` runs all three modes without calling MCP and scores each edit with the same strict CLI policy.
+
+## E8 feedback study
+
+Run [feedback.py](feedback.py) from the CRAPy root with an authenticated Claude Code CLI. Give each task a directory with `repo/`, `hidden/` and a `task.json` containing `id`, `file`, `request` and `test`. The test command must discover the public and hidden suites separately.
+
+```sh
+cargo build --locked
+python3 benchmark/feedback.py --tasks /path/to/tasks --out /path/to/run \
+  --crapy target/debug/crapy --model claude-sonnet-5-6 --repeats 2
+```
+
+The runner rotates four arms and runs each task twice per arm by default. Each trial gets a fresh checkout and Claude session with `SHELL=/bin/bash`, $1 and 900 seconds. The common prompt ends with "Run `./check` before you start and again before you finish, and fix what it reports."
+
+| Arm | Prompt | What `./check` runs |
+| --- | --- | --- |
+| `none` | Common prompt | Original public tests only |
+| `sentence` | Common prompt plus "Leave the code you touch easy to maintain." | Original public tests only |
+| `crapy` | Common prompt | Public tests and CRAPy with default limits, without extraction hints |
+| `hints` | Common prompt | Public tests and the same CRAPy checks with extraction hints |
+
+The `crapy` arm uses the default policy. Only the `hints` arm passes `--config` with a private policy that sets `hints = true`. The runner keeps the file outside the task checkout and blocks agent access.
+
+Rerun the same command to resume. Under `--out`, the runner appends one line per trial to `records.jsonl`. Each record includes `prompt_sha256`, the hash of the prompt Claude received. The runner saves the final code in `final/<task>-<repeat>-<arm>/` and the raw Claude transcript in `streams/<task>-<repeat>-<arm>.jsonl`.
+
+After all trials finish, sign in to Claude Code and Codex and use the same directories to run the blind comparison.
+
+```sh
+python3 benchmark/feedback_judge.py --tasks /path/to/tasks --out /path/to/run
+```
+
+Opus and Astra see each pair of distinct passing solutions in both orders. A change of winner counts as a tie for that judge. Only a solution that passes both test suites can win. Rerun the command to resume from `votes.jsonl`. The judge writes pass counts and per-task scores to `summary.json` once all votes are in.

@@ -1,0 +1,21 @@
+{
+  "specVersion": "0.9",
+  "host": {
+    "displayName": "CRAPy",
+    "identifier": "did:web:crapy.konae.app"
+  },
+  "entries": [
+    {
+      "identifier": "urn:air:crapy.konae.app:crapy:skill",
+      "type": "text/markdown",
+      "displayName": "CRAPy Skill",
+      "description": "Use the CRAPy CLI to check whether a working tree edit introduces or worsens a policy violation against a Git base.",
+      "url": "https://crapy.konae.app/discovery/agent-skills/crapy/SKILL.md",
+      "representativeQueries": [
+        "Did my edit make any function harder to maintain?",
+        "Which function should I simplify first?",
+        "How do I check an agent's changes before a pull request?"
+      ]
+    }
+  ]
+}

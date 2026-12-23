@@ -1,8 +1,10 @@
 # CRAPy
 
-CRAPy checks the structure of each function in a source file or directory. It reports the location, measured value and limit for every violation. Analysis runs locally without executing the source or reading Git history. With a coverage report, it also calculates the CRAP score.
+Your agent's tests pass. CRAPy tells it when the code is crap.
 
-[Documentation](https://github.com/danibram/CRAPy#run-it) · [Live examples](https://github.com/danibram/CRAPy#live-pull-requests) · [Migration from crap4ts](https://github.com/danibram/CRAPy/blob/main/docs/migration.md)
+CRAPy measures each function in a source file or directory and reports the location, value and limit for every violation. Analysis runs locally without executing the source. With a coverage report, it also calculates the CRAP score.
+
+[Documentation](https://github.com/danibram/CRAPy#run-it) · [Use it with a coding agent](https://github.com/danibram/CRAPy#give-it-to-your-agent) · [Live examples](https://github.com/danibram/CRAPy#live-pull-requests) · [Migration from crap4ts](https://github.com/danibram/CRAPy/blob/main/docs/migration.md)
 
 ## Install the CLI
 
@@ -18,13 +20,25 @@ crapy src --json > crapy-report.json
 
 The same installation provides `cargo crapy`. Run `cargo crapy src` to check a source directory or `cargo crapy` for the current directory. Both commands accept the same flags and return the same exit codes. The project you check can use any supported language.
 
-The default policy checks cyclomatic and cognitive complexity, parameter count, code lines, nesting, boolean expressions and identical branches. Use `--config` with a [TOML policy](https://github.com/danibram/CRAPy/blob/main/examples/policy.toml) to change a limit. Use `--coverage` for LCOV, Istanbul JSON, Go coverprofiles or coverage.py JSON.
+To check only what you changed since the last commit, run `crapy . --diff=HEAD --ratchet`.
+
+Use `--coverage` for LCOV, Istanbul JSON, Go coverprofiles or coverage.py JSON.
 
 | Exit code | Verdict | Meaning |
 | --- | --- | --- |
 | 0 | `continue` | All measured functions pass. Warnings are advisory. |
 | 1 | `review` | Inspect the findings for violations. |
 | 2 | `unverified` | Check errors for missing data, parse failures or an empty scan. |
+
+## Default limits
+
+CRAPy checks maintainability per function. In the [second recalibration round](https://github.com/danibram/CRAPy/blob/main/research/recalibration.md) across ten new projects, AI models did all the reviews and recommended changes to 76 of 100 functions flagged by these limits.
+
+The default policy triggers `review` for cognitive complexity above 20, nesting deeper than 4 levels or any conditional with identical branches. More than 80 lines of code trigger review only when cognitive complexity exceeds 5. Otherwise, excess length only warns.
+
+On passing functions, CRAPy also warns about cognitive complexity of 16 to 20, cyclomatic complexity above 10, more than 5 parameters or more than 3 boolean operators in one expression.
+
+Use `--config` with a [TOML policy](https://github.com/danibram/CRAPy/blob/main/examples/policy.toml) to change individual limits. To keep the earlier limits, save [`examples/strict.toml`](https://github.com/danibram/CRAPy/blob/main/examples/strict.toml) at that path and run `crapy src --config examples/strict.toml`. In the Rust example below, use `Policy::strict()` in place of `Policy::default()`.
 
 ## Use the Rust library
 

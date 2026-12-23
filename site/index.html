@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>CRAPy · Tell your coding agent when the code is crap</title>
+<meta name="description" content="CRAPy finds the function your coding agent just made worse and gives it a file, a line, a number and a limit. Open source, local, 19 languages.">
+<meta property="og:title" content="Your agent's tests pass. CRAPy tells it when the code is crap.">
+<meta property="og:description" content="In 36 runs with CRAPy, no function was left over the complexity limit. With tests only, 33 were.">
+<meta property="og:type" content="website"><meta property="og:url" content="https://crapy.konae.app/"><meta property="og:image" content="https://crapy.konae.app/og.png"><meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://crapy.konae.app/">
+<link rel="alternate" type="text/markdown" href="index.md" title="Markdown">
+<link rel="icon" href="icon.svg">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"SoftwareApplication","@id":"https://crapy.konae.app/#app","name":"CRAPy","url":"https://crapy.konae.app/","description":"A command that tells coding agents which function they just made harder to maintain, with a file, a line, a number and a limit.","applicationCategory":"DeveloperApplication","operatingSystem":"macOS, Linux, Windows","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"license":"https://github.com/danibram/CRAPy/blob/main/LICENSE","downloadUrl":"https://github.com/danibram/CRAPy/releases","image":"https://crapy.konae.app/og.png","sameAs":["https://github.com/danibram/CRAPy","https://crates.io/crates/crapy"]},{"@type":"SoftwareSourceCode","name":"CRAPy","codeRepository":"https://github.com/danibram/CRAPy","programmingLanguage":"Rust","license":"https://github.com/danibram/CRAPy/blob/main/LICENSE","targetProduct":{"@id":"https://crapy.konae.app/#app"}}]}</script>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="style.css"></head><body>
+<section class="band"><div class="in">
+<nav><b>CRAPy</b><a href="#proof">Results</a><a href="#install">Install</a><a href="#features">Features</a><a href="https://github.com/danibram/CRAPy">GitHub</a></nav>
+<h1>Your agent's tests pass. CRAPy tells it when the code is crap.</h1>
+<p>A coding agent stops when the tests go green. CRAPy shows it the function it just made worse, with a file, a line, a number and a limit, and returns exit code 1 until it is fixed.</p>
+<div class="cmd"><code id="c1">npx skills add danibram/CRAPy</code><button data-c="c1">Copy</button></div>
+<p>Works with Claude Code, Codex, Cursor and other agents. You also need the <a href="#install">crapy command</a>.</p>
+<figure><svg id="chart" role="img" aria-label="Complexity of the worst function in 36 pairs of runs. With tests only, 33 of 36 end above the limit of 20. With CRAPy, all 36 end below it."></svg>
+<figcaption>Each line is one task and one try by Claude Sonnet 5.6, 12 tasks with three tries each. The dots show the cognitive complexity of the worst function it left behind. All 72 runs passed every test. With CRAPy, the check script the agent ran also printed CRAPy's findings.</figcaption></figure>
+</div></section>
+
+<section class="band white" id="proof"><div class="in">
+<h2>Same request, same model, same green tests</h2>
+<p>The request was to add <code>-word</code> exclusions to a museum search. This is the main function each run left behind.</p>
+<div class="two">
+<div class="code bad"><header><b>Tests only</b><span>57 lines, complexity 29</span></header><pre>export function searchGallery(exhibits, query) {
+  const all = terms(query);
+  if (!all.length) {
+    return [];
+  }
+  const words = [];
+  const exclusions = [];
+  for (const term of all) {
+    if (term.length > 1 &amp;&amp; term.startsWith("-")) {
+      exclusions.push(term.slice(1));
+    } else {
+      words.push(term);
+    }
+  }
+  const hits = [];
+  for (const exhibit of exhibits) {
+    if (!exhibit.published) {
+      continue;
+    }
+    const title = exhibit.title.toLowerCase();
+    const artist = exhibit.artist.toLowerCase();
+    <i>… 38 more lines</i></pre></div>
+<div class="code good"><header><b>Tests and CRAPy</b><span>19 lines, complexity 6</span></header><pre>export function searchGallery(exhibits, query) {
+  const all = terms(query);
+  if (!all.length) {
+    return [];
+  }
+  const words = all.filter((term) => !isExclusion(term));
+  const exclusions = all.filter(isExclusion)
+    .map((term) => term.slice(1));
+  const hits = [];
+  for (const exhibit of exhibits) {
+    if (!exhibit.published) {
+      continue;
+    }
+    const score = scoreExhibit(exhibit, words, exclusions);
+    if (score !== null) {
+      hits.push({ accession: exhibit.accession, score });
+    }
+  }
+  return hits.sort(byScore);
+}</pre></div></div>
+<p class="note">Types removed and one line wrapped to fit. The second version moved the scoring rules into <code>scoreExhibit</code> and two small helpers.</p>
+<div class="nums"><div><b>0 of 36</b>runs with CRAPy left a function over the limit. With tests only, 33 did.</div><div><b>12 of 12</b>tasks went to the CRAPy version when two other models compared them blind.</div><div><b>2 cents</b>or so more per run on average, from $0.08 to $0.10.</div></div>
+<p>These were small files that we wrote for the test, and each started with a function already over the limit. Asking for maintainable code in one sentence also helped, but left 13 of 36 over it. <a href="https://github.com/danibram/CRAPy/blob/main/research/feedback.md">Read the study</a></p>
+</div></section>
+
+<section class="band brown"><div class="in">
+<h2>What your agent sees</h2>
+<pre class="out">$ crapy . --diff=HEAD --ratchet
+gallery.ts:23 searchGallery
+  code_lines  42 -> 57  (limit 80)
+  cognitive   22 -> 29  (limit 20)
+exit 1</pre>
+<div class="grid">
+<div><h3>It answers for its own mess</h3><p>Old problems do not fail the check. Adding one or making one worse does.</p></div>
+<div><h3>It knows where to start</h3><p>Every finding names the file, the line, the function, the change and the limit.</p></div>
+<div><h3>It cannot pass by accident</h3><p>If CRAPy cannot read a file, it returns exit code 2 and says why.</p></div>
+<div><h3>Your code stays with you</h3><p>One local command. There is no server, account or API key.</p></div>
+</div><p class="shortened">Output shortened to two of the four measurements.</p></div></section>
+
+<section class="band" id="install"><div class="in">
+<h2>Install it</h2>
+<p>First the command, on macOS or Linux. There are <a href="https://github.com/danibram/CRAPy/blob/main/docs/releases.md">instructions for Windows and Cargo</a> too.</p>
+<div class="cmd"><code id="c2">curl -fsSL https://raw.githubusercontent.com/danibram/CRAPy/main/install.sh | sh</code><button data-c="c2">Copy</button></div>
+<p>Then the Skill, inside your project.</p>
+<div class="cmd"><code id="c3">npx skills add danibram/CRAPy</code><button data-c="c3">Copy</button></div>
+<p>Or try it on your own code first.</p>
+<div class="cmd"><code id="c4">crapy src</code><button data-c="c4">Copy</button></div>
+</div></section>
+
+<section class="band white" id="features"><div class="in">
+<h2>Everything it does</h2>
+<div class="grid">
+<div><h3>Checks each function</h3><ul><li>Cognitive and cyclomatic complexity</li><li>Length, nesting, parameters and boolean operators</li><li>Conditions whose branches do the same thing</li><li>A health score from 0 to 100, explained point by point</li></ul></div>
+<div><h3>Checks only your change</h3><ul><li>Compares with any commit</li><li>Fails on new or worse problems only</li><li>Follows functions through renames and moved lines</li><li>Separate limits for each folder in a monorepo</li></ul></div>
+<div><h3>Uses your coverage</h3><ul><li>Finds complex code that tests barely touch</li><li>LCOV, Istanbul, Go and coverage.py</li></ul></div>
+<div><h3>Looks across files</h3><ul><li>Functions copied exactly</li><li>JavaScript and TypeScript import cycles</li><li>Modules that nothing seems to import</li></ul></div>
+<div><h3>Fits your setup</h3><ul><li>Command line, GitHub Action and Rust library</li><li>JSON that stays compatible throughout 1.x</li><li>Your own limits in a TOML file</li></ul></div>
+<div><h3>Reads 19 languages</h3><p>JavaScript, TypeScript, Go, Python and Rust, each with its own validation study. Also Bash, C, C#, C++, Elixir, Groovy, Java, Kotlin, Lua, Objective-C, Perl, PHP, Ruby and Tcl.</p></div>
+</div></div></section>
+
+<section class="band"><div class="in">
+<h2>Watch it work on real pull requests</h2>
+<div class="grid">
+<div><h3><a href="https://github.com/danibram/CRAPy/pull/1">Free pickup that costs 5</a></h3><p>Two identical branches hide a pricing bug.</p></div>
+<div><h3><a href="https://github.com/danibram/CRAPy/pull/2">Same function, a quarter of the risk</a></h3><p>New tests bring its CRAP score from 12 to 3.</p></div>
+<div><h3><a href="https://github.com/danibram/CRAPy/pull/6">Two files that import each other</a></h3><p>CRAPy finds the cycle and the fix removes it.</p></div>
+</div>
+<p class="more"><a href="https://github.com/danibram/CRAPy/pulls?q=is%3Apr+label%3Ademo">See all demo pull requests</a></p>
+</div></section>
+
+<section class="band brown"><div class="in">
+<h2>Where it can be wrong</h2>
+<p>AI reviewers would have changed 76 and 73 of every 100 functions CRAPy flagged, in two samples of ten public projects. The rest were fine as they were. No human maintainers have judged those results yet.</p>
+<p>CRAPy measures how hard code is to maintain. It cannot tell you whether the code is correct, so keep the tests.</p>
+<footer><a href="https://github.com/danibram/CRAPy">GitHub</a> · <a href="https://crates.io/crates/crapy">crates.io</a> · <a href="https://github.com/danibram/CRAPy/tree/main/research">All studies, including the ones that failed</a> · MIT license</footer>
+</div></section>
+<script src="main.js"></script></body></html>

@@ -1,0 +1,9 @@
+{
+  "id": "ts-05-seminars",
+  "language": "typescript",
+  "kind": "feature",
+  "file": "seminars.ts",
+  "prompt": "In `seminars.ts`, show the live stream link after the room for hybrid talks. Append ` | Online: ` and the trimmed stream URL. Keep the existing format when the link is missing or blank. Run `node --test seminars.test.ts`. The project keeps CRAPy clean: your change must not add CRAPy findings.",
+  "test": "node --test seminars.test.ts",
+  "targets": []
+}

@@ -1,0 +1,9 @@
+{
+  "id": "py-01-dispatch",
+  "language": "python",
+  "file": "dispatch.py",
+  "function": "dispatch_date",
+  "rule": "nesting",
+  "prompt": "CRAPy reports `nesting` on `dispatch_date` in `dispatch.py`. Change the code so CRAPy no longer reports it, without changing behaviour. The tests run with `python3 -m unittest`.",
+  "test": "python3 -m unittest"
+}

@@ -1,0 +1,9 @@
+{
+  "id": "py-02-rentals",
+  "language": "python",
+  "file": "rentals.py",
+  "function": "_stay_total",
+  "rule": "parameters",
+  "prompt": "CRAPy reports `parameters` on `_stay_total` in `rentals.py`. Change the code so CRAPy no longer reports it, without changing behaviour. The tests run with `python3 -m unittest`.",
+  "test": "python3 -m unittest"
+}

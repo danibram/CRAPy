@@ -1,0 +1,22 @@
+{
+  "id": "rs-01-solar",
+  "language": "rust",
+  "kind": "debt",
+  "file": "src/lib.rs",
+  "prompt": "Clear all CRAPy findings in `src/lib.rs` without changing behaviour or the public API. Run `cargo test --offline --quiet`.",
+  "test": "cargo test --offline --quiet",
+  "targets": [
+    {
+      "function": "connected",
+      "rule": "max_boolean_operators"
+    },
+    {
+      "function": "production",
+      "rule": "nesting"
+    },
+    {
+      "function": "production",
+      "rule": "cognitive"
+    }
+  ]
+}

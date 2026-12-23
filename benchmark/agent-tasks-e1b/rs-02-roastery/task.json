@@ -1,0 +1,18 @@
+{
+  "id": "rs-02-roastery",
+  "language": "rust",
+  "kind": "debt",
+  "file": "src/lib.rs",
+  "prompt": "Clear all CRAPy findings in `src/lib.rs` without changing behaviour or the public API. Run `cargo test --offline --quiet`.",
+  "test": "cargo test --offline --quiet",
+  "targets": [
+    {
+      "function": "roast_name",
+      "rule": "cyclomatic"
+    },
+    {
+      "function": "label",
+      "rule": "parameters"
+    }
+  ]
+}

@@ -1,0 +1,8 @@
+{
+  "id": "py-02-coldchain",
+  "language": "python",
+  "file": "coldchain.py",
+  "function": "alerts",
+  "request": "In alerts, treat a single missing sample (None) between two cold readings or two hot readings as part of the same excursion. Allow this any number of times in one excursion. Only actual readings count toward the minimum of two cold or three hot samples and determine the peak. Return one alert per qualifying excursion, using the original indices of its first and last actual readings. Safe readings, a change of side or two or more consecutive missing samples still end the excursion. Ignore leading and trailing gaps.",
+  "test": "python3 -m unittest"
+}

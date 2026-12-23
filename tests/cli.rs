@@ -1,8 +1,14 @@
+//! Purpose: Test the CRAPy command line.
+//! Invariants: Tests run the compiled binary and check its output and exit status.
+//! Verify: cargo test --locked --test cli
+
 use serde_json::Value;
 use std::fs;
 use std::path::Path;
 use std::process::Command;
 use tempfile::tempdir;
+
+const STRICT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/examples/strict.toml");
 
 fn run(root: &Path, args: &[&str], exit: i32) -> Value {
     let output = Command::new(env!("CARGO_BIN_EXE_crapy"))
@@ -313,7 +319,11 @@ function outer(){ return () => true && true && false && true && true; }
 "#,
     )
     .unwrap();
-    let r = run(root, &["checks.ts", "--health-model", "v1"], 1);
+    let r = run(
+        root,
+        &["checks.ts", "--health-model", "v1", "--config", STRICT],
+        1,
+    );
     let fs = &r["files"][0]["functions"];
     assert_eq!(r["health_model"], "crapy-structural-v1");
     assert_eq!(fs[0]["max_boolean_operators"], 1);
@@ -341,7 +351,7 @@ fn health_survives_relocation_git_metadata_duplicate_files_and_unrelated_violati
     let b = tempdir().unwrap();
     let code = "export function fixed(x: boolean){return x && x && x && x && x;}";
     fs::write(a.path().join("fixed.ts"), code).unwrap();
-    let original = run(a.path(), &["fixed.ts"], 1);
+    let original = run(a.path(), &["fixed.ts", "--config", STRICT], 1);
     let root = b.path();
     fs::create_dir(root.join(".git")).unwrap();
     fs::write(root.join(".git/HEAD"), "invalid").unwrap();
@@ -352,7 +362,11 @@ fn health_survives_relocation_git_metadata_duplicate_files_and_unrelated_violati
         "function other(a,b,c,d,e,f,g,h,i,j){return 0;}",
     )
     .unwrap();
-    fs::write(root.join("p.toml"), "clone_min_tokens=5").unwrap();
+    fs::write(
+        root.join("p.toml"),
+        "clone_min_tokens=5\nmax_boolean_operators=3\nparameters=5",
+    )
+    .unwrap();
     let changed = run(root, &[".", "--config", "p.toml"], 1);
     assert!(changed["summary"]["duplicate_functions"].is_null());
     assert!(changed.get("clones").is_none());
@@ -376,8 +390,15 @@ fn modern_typescript_is_accepted_but_a_recovered_parse_is_not() {
     fs::write(root.join("ok.ts"), "export type { Request } from './a.js';\nexport type Info = { new: number; };\nexport function ok(x:boolean){return x;}").unwrap();
     run(root, &["."], 0);
     fs::write(
+        root.join("text.ts"),
+        "function check(x:string) { return x === '\0'; }",
+    )
+    .unwrap();
+    let text = run(root, &["text.ts"], 0);
+    assert_eq!(text["files"][0]["syntax_adaptations"][0], "null_in_text");
+    fs::write(
         root.join("bad.ts"),
-        "function bad(x:string) { return x === '\0'; }",
+        "function bad(x:string) { return x === \0''; }",
     )
     .unwrap();
     let r = run(root, &["."], 2);
@@ -430,7 +451,7 @@ fn branches_preserve_indentation_and_report_the_actual_condition_line() {
     fs::write(dir.path().join("nested.py"),"def check(x):\n    if x:\n        if x:\n            first()\n        second()\n    else:\n        if x:\n            first()\n            second()\n").unwrap();
     run(dir.path(), &["."], 0);
     fs::write(dir.path().join("branches.ts"),"function equal(x:boolean) {\n  if (x && x && x && x && x) {\n    return 3;\n  } else { return 3; }\n}").unwrap();
-    let r = run(dir.path(), &["branches.ts"], 1);
+    let r = run(dir.path(), &["branches.ts", "--config", STRICT], 1);
     assert_eq!(r["findings"].as_array().unwrap().len(), 2);
     assert_eq!(r["findings"][0]["line"], 2);
     assert_eq!(r["findings"][1]["line"], 2);
@@ -1013,7 +1034,10 @@ fn advisory_limits_leave_verdict_findings_and_scores_unchanged() {
     )
     .unwrap();
     for model in ["v1", "v2", "v3", "v3-language"] {
-        let baseline = run(root, &["a.js", "--health-model", model], 0);
+        let mut baseline = run(root, &["a.js", "--health-model", model], 0);
+        assert_eq!(baseline["warnings"], serde_json::json!([]));
+        baseline.as_object_mut().unwrap().remove("warnings");
+        baseline["policy"].as_object_mut().unwrap().remove("warn");
         let mut report = run(
             root,
             &["a.js", "--health-model", model, "--config", "warn.toml"],
@@ -1053,13 +1077,13 @@ fn advisory_limits_only_report_passing_functions() {
     for config in ["parameters = 3", "exits = 0"] {
         fs::write(&policy, format!("{config}\n[warn]\nparameters = 2")).unwrap();
         let report = run(root, &args, 1);
-        assert!(report.get("warnings").is_none());
+        assert_eq!(report["warnings"], serde_json::json!([]));
         assert_eq!(report["summary"]["flagged_functions"], 1);
     }
     fs::write(&policy, "max_crap = 20\n[warn]\nparameters = 2").unwrap();
-    assert!(run(root, &args, 2).get("warnings").is_none());
+    assert_eq!(run(root, &args, 2)["warnings"], serde_json::json!([]));
     for bad in ["parameters = 5", "parameters = 6", "typo = 1", "exits = 1"] {
-        fs::write(&policy, format!("[warn]\n{bad}")).unwrap();
+        fs::write(&policy, format!("parameters = 5\n[warn]\n{bad}")).unwrap();
         let report = run(root, &args, 2);
         assert!(report["errors"][0].as_str().unwrap().contains("warn"));
     }
@@ -1109,10 +1133,9 @@ fn language_length_warnings_override_only_length_and_include_tsx() {
             "[warn]\ncode_lines = 0\n[length_warnings]\njavascript = {{code_lines = 1, {key} = 3}}"
         );
         fs::write(&policy, config).unwrap();
-        assert!(
-            run(root, &["f.js", "--config", "rules.toml"], 0)
-                .get("warnings")
-                .is_none()
+        assert_eq!(
+            run(root, &["f.js", "--config", "rules.toml"], 0)["warnings"],
+            serde_json::json!([])
         );
     }
 }
@@ -1130,9 +1153,607 @@ fn language_length_rules_reject_typos_and_impossible_thresholds() {
     ] {
         fs::write(
             root.join("config.toml"),
-            format!("[length_warnings]\n{invalid}"),
+            format!("code_lines = 60\ncognitive = 15\n[length_warnings]\n{invalid}"),
         )
         .unwrap();
         run(root, &["a.py", "--config", "config.toml"], 2);
+    }
+}
+
+fn cr006_git(root: &Path, args: &[&str]) {
+    let output = Command::new("git")
+        .current_dir(root)
+        .env("GIT_CONFIG_GLOBAL", "/dev/null")
+        .args(["-c", "core.hooksPath=/dev/null", "-c", "user.name=Fixture"])
+        .args(["-c", "user.email=fixture@example.invalid"])
+        .args(args)
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{output:?}");
+}
+
+fn cr006_repo() -> tempfile::TempDir {
+    let repo = tempdir().unwrap();
+    let root = repo.path();
+    cr006_git(root, &["init", "--template="]);
+    fs::write(
+        root.join("cost.ts"),
+        "export function cost(a: number, b: number, c: number, d: number, e: number, f: number) {\n  return a + b + c + d + e + f;\n}\n",
+    )
+    .unwrap();
+    cr006_git(root, &["add", "."]);
+    cr006_git(root, &["commit", "-m", "base"]);
+    repo
+}
+
+#[test]
+fn cr006_diff_reports_candidate_and_comparison_and_keeps_unchanged_debt_at_one() {
+    let repo = cr006_repo();
+    let root = repo.path();
+    let plain = run(root, &[".", "--config", STRICT], 1);
+    assert!(plain.get("mode").is_none() && plain.get("comparison").is_none());
+    for flag in ["--diff", "--diff=HEAD"] {
+        let diff = run(root, &[".", flag, "--config", STRICT], 1);
+        assert_eq!(diff["mode"], "diff");
+        assert_eq!(diff["candidate"], plain);
+        assert_eq!(diff["comparison"]["candidate_verdict"], "review");
+        assert_eq!(diff["comparison"]["verdict"], "continue");
+    }
+    assert_eq!(run(root, &[".", "--config", STRICT], 1), plain);
+    let status = Command::new("git")
+        .current_dir(root)
+        .args(["status", "--porcelain"])
+        .output()
+        .unwrap();
+    assert!(status.stdout.is_empty());
+}
+
+#[test]
+fn cr092_diff_preserves_the_file_path_and_suggests_its_folder() {
+    let dir = tempdir().unwrap();
+    let root = dir.path();
+    fs::create_dir(root.join("order items")).unwrap();
+    fs::write(root.join("order items/price.ts"), "").unwrap();
+
+    for (cwd, path, folder) in [
+        (root.to_owned(), "./order items/price.ts", "./order items"),
+        (root.join("order items"), "price.ts", "."),
+    ] {
+        let report = run(&cwd, &[path, "--diff=HEAD", "--ratchet"], 2);
+        assert_eq!(report["mode"], "ratchet");
+        assert_eq!(
+            report["errors"][0],
+            format!("--diff compares folders and `{path}` is a file. Compare `{folder}` instead.")
+        );
+    }
+}
+
+#[test]
+fn cr006_diff_invalid_base_returns_two() {
+    let repo = cr006_repo();
+    let root = repo.path();
+    let missing = run(root, &[".", "--diff=no-such-ref"], 2);
+    assert_eq!(missing["verdict"], "unverified");
+    assert!(missing["errors"][0].as_str().unwrap().contains("Git"));
+    run(root, &[".", "--diff=--help"], 2);
+}
+
+#[cfg(unix)]
+#[test]
+fn cr006_diff_invalid_base_never_contacts_a_remote() {
+    use std::os::unix::fs::PermissionsExt;
+    let repo = cr006_repo();
+    let root = repo.path();
+    let remote = tempdir().unwrap();
+    cr006_git(
+        root,
+        &["remote", "add", "origin", remote.path().to_str().unwrap()],
+    );
+    let shim = tempdir().unwrap();
+    let log = shim.path().join("calls.log");
+    let real = [
+        "/usr/bin/git",
+        "/usr/local/bin/git",
+        "/opt/homebrew/bin/git",
+    ]
+    .into_iter()
+    .find(|p| Path::new(p).exists())
+    .expect("real git");
+    let script = shim.path().join("git");
+    let body = format!(
+        "#!/bin/sh\necho \"$*\" >> '{}'\nexec '{real}' \"$@\"\n",
+        log.display()
+    );
+    fs::write(&script, body).unwrap();
+    fs::set_permissions(&script, fs::Permissions::from_mode(0o755)).unwrap();
+    let path = format!(
+        "{}:{}",
+        shim.path().display(),
+        std::env::var("PATH").unwrap()
+    );
+    let output = Command::new(env!("CARGO_BIN_EXE_crapy"))
+        .current_dir(root)
+        .env("PATH", path)
+        .args(["--json", ".", "--diff=origin/missing"])
+        .output()
+        .unwrap();
+    assert_eq!(output.status.code(), Some(2), "{output:?}");
+    let calls = fs::read_to_string(&log).expect("shim must observe git calls");
+    assert!(calls.contains("rev-parse"), "detector inactive: {calls}");
+    for word in ["fetch", "pull", "clone", "ls-remote", "remote update"] {
+        assert!(!calls.contains(word), "network git call {word}: {calls}");
+    }
+}
+
+fn cr007_cost(params: usize) -> String {
+    let names = ["a", "b", "c", "d", "e", "f"];
+    let list: Vec<String> = names[..params]
+        .iter()
+        .map(|n| format!("{n}: number"))
+        .collect();
+    format!(
+        "export function cost({}) {{\n  return {};\n}}\n",
+        list.join(", "),
+        names[..params].join(" + ")
+    )
+}
+
+fn cr007_repo() -> tempfile::TempDir {
+    let repo = tempdir().unwrap();
+    let root = repo.path();
+    cr006_git(root, &["init", "--template="]);
+    let shipping = Path::new(env!("CARGO_MANIFEST_DIR")).join("examples/review/shipping.ts");
+    fs::copy(&shipping, root.join("shipping.ts")).unwrap();
+    fs::write(root.join("cost.ts"), cr007_cost(5)).unwrap();
+    cr006_git(root, &["add", "."]);
+    cr006_git(root, &["commit", "-m", "base"]);
+    repo
+}
+
+fn cr007_exits(root: &Path, ratchet_exit: i32) -> [Value; 3] {
+    [
+        run(root, &[".", "--config", STRICT], 1),
+        run(root, &[".", "--config", STRICT, "--diff"], 1),
+        run(
+            root,
+            &[".", "--config", STRICT, "--diff=HEAD", "--ratchet"],
+            ratchet_exit,
+        ),
+    ]
+}
+
+#[test]
+fn cr007_ratchet_exits_one_for_a_new_breach_and_zero_after_the_revert() {
+    let repo = cr007_repo();
+    let root = repo.path();
+    fs::write(root.join("cost.ts"), cr007_cost(6)).unwrap();
+    let [plain, diff, ratchet] = cr007_exits(root, 1);
+    assert!(plain.get("mode").is_none());
+    assert_eq!(diff["mode"], "diff");
+    assert_eq!(ratchet["mode"], "ratchet");
+    assert_eq!(ratchet["verdict"], "review");
+    assert_eq!(ratchet["candidate"]["verdict"], "review");
+    fs::write(root.join("cost.ts"), cr007_cost(5)).unwrap();
+    let [_, diff, ratchet] = cr007_exits(root, 0);
+    assert_eq!(diff["verdict"], "review");
+    assert_eq!(ratchet["verdict"], "continue");
+    assert_eq!(ratchet["candidate"]["verdict"], "review");
+    assert_eq!(ratchet["comparison"]["verdict"], "continue");
+}
+
+#[test]
+fn cr007_ratchet_without_diff_is_a_usage_error() {
+    let repo = cr007_repo();
+    let output = Command::new(env!("CARGO_BIN_EXE_crapy"))
+        .current_dir(repo.path())
+        .args([".", "--ratchet", "--json"])
+        .output()
+        .unwrap();
+    assert_eq!(output.status.code(), Some(2));
+    assert!(String::from_utf8_lossy(&output.stderr).contains("--diff"));
+}
+
+#[test]
+fn cr007_ratchet_with_incomplete_inputs_is_unverified() {
+    let repo = cr007_repo();
+    let root = repo.path();
+    run(root, &[".", "--diff=no-such-ref", "--ratchet"], 2);
+    fs::write(root.join("broken.ts"), "export function (((\n").unwrap();
+    let broken = run(root, &[".", "--diff", "--ratchet"], 2);
+    assert_eq!(broken["mode"], "ratchet");
+    let plain = Command::new(env!("CARGO_BIN_EXE_crapy"))
+        .current_dir(tempdir().unwrap().path())
+        .args([".", "--diff", "--ratchet"])
+        .output()
+        .unwrap();
+    assert_eq!(plain.status.code(), Some(2));
+}
+
+const CR008_POLICY: &str = "max_crap = 6\n";
+
+fn cr008_repo() -> tempfile::TempDir {
+    let repo = tempdir().unwrap();
+    let root = repo.path();
+    cr006_git(root, &["init", "--template="]);
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("examples/pull-requests");
+    fs::copy(dir.join("discount.js"), root.join("discount.js")).unwrap();
+    fs::write(root.join("p.toml"), CR008_POLICY).unwrap();
+    cr006_git(root, &["add", "."]);
+    cr006_git(root, &["commit", "-m", "base"]);
+    let edited = fs::read_to_string(root.join("discount.js"))
+        .unwrap()
+        .replace("  return 0;", "  if (total > 50) return 5;\n  return 0;");
+    fs::write(root.join("discount.js"), edited).unwrap();
+    fs::write(
+        root.join("base.info"),
+        "SF:discount.js\nDA:2,3\nDA:3,2\nDA:4,1\nend_of_record\n",
+    )
+    .unwrap();
+    fs::write(
+        root.join("cand.info"),
+        "SF:discount.js\nDA:2,1\nDA:3,0\nDA:4,0\nDA:5,0\nend_of_record\n",
+    )
+    .unwrap();
+    repo
+}
+
+fn cr008_args<'a>(extra: &[&'a str]) -> Vec<&'a str> {
+    let mut args = vec![".", "--diff", "--config", "p.toml"];
+    args.extend_from_slice(extra);
+    args
+}
+
+#[test]
+fn cr008_base_and_candidate_coverage_stay_separate() {
+    let repo = cr008_repo();
+    let root = repo.path();
+    let mut args = cr008_args(&["--coverage", "cand.info", "--base-coverage", "base.info"]);
+    args.push("--ratchet");
+    let out = run(root, &args, 1);
+    let changes = out["comparison"]["changes"].as_array().unwrap();
+    let crap = changes.iter().find(|c| c["metric"] == "crap").unwrap();
+    assert_eq!(crap["before"], 3.0);
+    assert!(crap["after"].as_f64().unwrap() > 6.0);
+    assert_eq!(crap["worsened"], true);
+}
+
+#[test]
+fn cr008_negative_control_swapped_reports_move_the_values() {
+    let repo = cr008_repo();
+    let root = repo.path();
+    let mut args = cr008_args(&["--coverage", "base.info", "--base-coverage", "cand.info"]);
+    args.push("--ratchet");
+    let out = run(root, &args, 0);
+    assert_eq!(out["comparison"]["base_verdict"], "review");
+    assert_eq!(out["comparison"]["candidate_verdict"], "continue");
+    let changes = out["comparison"]["changes"].as_array().unwrap();
+    assert!(changes.iter().all(|c| c["worsened"] == false));
+}
+
+#[test]
+fn cr008_missing_evidence_on_either_side_is_unverified() {
+    let repo = cr008_repo();
+    let root = repo.path();
+    for extra in [
+        &["--coverage", "cand.info"][..],
+        &["--base-coverage", "base.info"][..],
+        &[][..],
+    ] {
+        let mut args = cr008_args(extra);
+        args.push("--ratchet");
+        run(root, &args, 2);
+    }
+    run(root, &[".", "--diff", "--ratchet"], 0);
+}
+
+#[test]
+fn cr008_repeated_base_reports_each_contribute_without_candidate_leaks() {
+    let repo = cr008_repo();
+    let root = repo.path();
+    let other = "export function other(a) {\n  if (a) return 1;\n  return 0;\n}\n";
+    fs::write(root.join("other.js"), other).unwrap();
+    cr006_git(root, &["add", "other.js"]);
+    cr006_git(root, &["commit", "-m", "other"]);
+    fs::write(
+        root.join("other.js"),
+        other.replace("return 0;", "return 0 + 0;"),
+    )
+    .unwrap();
+    let report = |name: &str, hits: &str| {
+        let text = format!("SF:other.js\nDA:2,1\nDA:3,{hits}\nend_of_record\n");
+        fs::write(root.join(name), text).unwrap();
+    };
+    report("base2.info", "1");
+    report("cand2.info", "0");
+    let mut args = cr008_args(&[
+        "--coverage",
+        "cand.info",
+        "--coverage",
+        "cand2.info",
+        "--base-coverage",
+        "base.info",
+        "--base-coverage",
+        "base2.info",
+    ]);
+    args.push("--ratchet");
+    let out = run(root, &args, 1);
+    let changes = out["comparison"]["changes"].as_array().unwrap();
+    let crap = |function: &str| {
+        changes
+            .iter()
+            .find(|c| c["metric"] == "crap" && c["function"] == function)
+            .unwrap_or_else(|| panic!("no crap change for {function}"))
+    };
+    // Both base reports apply; neither candidate report reaches the base.
+    assert_eq!(crap("discount")["before"], 3.0);
+    assert_eq!(crap("other")["before"], 2.0);
+    assert_eq!(crap("other")["after"], 2.5);
+}
+
+#[test]
+fn cr008_rejects_ambiguous_or_misplaced_reports() {
+    let repo = cr008_repo();
+    let root = repo.path();
+    let both = run(
+        root,
+        &cr008_args(&["--coverage", "cand.info", "--base-coverage", "./cand.info"]),
+        2,
+    );
+    assert!(both["errors"][0].as_str().unwrap().contains("both"));
+    fs::write(
+        root.join("dup.info"),
+        "SF:discount.js\nDA:2,1\nend_of_record\n",
+    )
+    .unwrap();
+    fs::write(
+        root.join("other.info"),
+        "SF:other.js\nDA:2,1\nend_of_record\n",
+    )
+    .unwrap();
+    for bad in ["dup.info", "other.info"] {
+        let args = cr008_args(&[
+            "--coverage",
+            "cand.info",
+            "--base-coverage",
+            "base.info",
+            "--base-coverage",
+            bad,
+        ]);
+        run(root, &args, 2);
+    }
+    let output = Command::new(env!("CARGO_BIN_EXE_crapy"))
+        .current_dir(root)
+        .args([".", "--base-coverage", "base.info", "--json"])
+        .output()
+        .unwrap();
+    assert_eq!(output.status.code(), Some(2));
+    assert!(String::from_utf8_lossy(&output.stderr).contains("--diff"));
+}
+
+#[test]
+fn cr064_v1_scores_use_configured_limits_and_fall_back_to_strict() {
+    let dir = tempdir().unwrap();
+    let root = dir.path();
+    fs::write(root.join("a.js"), "function f(a,b,c,d,e,f) { return a; }").unwrap();
+    let default = run(root, &["a.js", "--health-model", "v1"], 0);
+    assert_eq!(default["files"][0]["functions"][0]["structural_health"], 97);
+    assert_eq!(default["warnings"][0]["metric"], "parameters");
+
+    fs::write(
+        root.join("limits.toml"),
+        "parameters = 7\ncognitive = 14\ncyclomatic = 10\nmax_boolean_operators = 2",
+    )
+    .unwrap();
+    let custom = run(
+        root,
+        &["a.js", "--health-model", "v1", "--config", "limits.toml"],
+        0,
+    );
+    assert_eq!(custom["files"][0]["functions"][0]["structural_health"], 100);
+    assert_eq!(
+        custom["policy"]["warn"],
+        serde_json::json!({"parameters": 5})
+    );
+    assert_eq!(custom["warnings"], default["warnings"]);
+}
+
+#[test]
+fn cr064_ratchet_preserves_both_line_counts_when_the_exemption_ends() {
+    let repo = tempdir().unwrap();
+    let root = repo.path();
+    cr006_git(root, &["init", "--template="]);
+    let path = root.join("a.js");
+    let calls = "  b();\n".repeat(75);
+    let branches = "  if (a) b();\n".repeat(5);
+    let prefix = format!("function f(a) {{\n{calls}{branches}");
+    fs::write(&path, format!("{prefix}  b();\n  b();\n}}\n")).unwrap();
+    cr006_git(root, &["add", "a.js"]);
+    cr006_git(root, &["commit", "-m", "Record the exempt function"]);
+    fs::write(path, format!("{prefix}  if (a) b();\n}}\n")).unwrap();
+    let report = run(root, &[".", "--diff=HEAD", "--ratchet"], 1);
+    let comparison = &report["comparison"];
+    assert_eq!(comparison["base_verdict"], "continue");
+    assert_eq!(comparison["candidate_verdict"], "review");
+    assert_eq!(report["candidate"]["findings"][0]["metric"], "code_lines");
+    let mut worsened = Vec::new();
+    for change in comparison["changes"].as_array().unwrap() {
+        if change["worsened"] == true {
+            worsened.push(change);
+        }
+    }
+    assert_eq!(worsened.len(), 1);
+    assert_eq!(worsened[0]["metric"], "code_lines");
+    assert_eq!(worsened[0]["before"], 84);
+    assert_eq!(worsened[0]["after"], 83);
+}
+
+#[test]
+fn cr065_same_name_functions_keep_their_own_metrics_and_evidence() {
+    let dir = tempdir().unwrap();
+    let code = "class A { cost(a,b,c,d,e,f) {
+  return a && b && c && d && e;
+} }
+class B { cost(a,b,c,d,e,f,g) { return a; } }
+";
+    fs::write(dir.path().join("cost.js"), code).unwrap();
+    let out = Command::new(env!("CARGO_BIN_EXE_crapy"))
+        .current_dir(dir.path())
+        .arg(".")
+        .output()
+        .unwrap();
+    let text = String::from_utf8(out.stdout).unwrap();
+    assert_eq!(text.matches("Warning  cost.js:").count(), 2, "{text}");
+    assert!(text.contains("Warning  cost.js:1 cost  parameters 6.00 (max 5)  max_boolean_operators 4.00 (max 3) at line 2"), "{text}");
+    assert!(
+        text.contains("Warning  cost.js:4 cost  parameters 7.00 (max 5)\n"),
+        "{text}"
+    );
+}
+
+#[test]
+fn cr065_diff_points_to_the_worsened_condition() {
+    let repo = cr006_repo();
+    let root = repo.path();
+    let code = "export function cost(a: number) {
+  if (a) { return a; } else { return a; }
+}
+";
+    fs::write(root.join("cost.ts"), code).unwrap();
+    let out = Command::new(env!("CARGO_BIN_EXE_crapy"))
+        .current_dir(root)
+        .args([".", "--diff=HEAD", "--ratchet"])
+        .output()
+        .unwrap();
+    let text = String::from_utf8(out.stdout).unwrap();
+    assert_eq!(out.status.code(), Some(1), "{text}");
+    assert_eq!(text.matches("cost.ts:").count(), 1, "{text}");
+    assert!(text.contains("cost.ts:2 cost"), "{text}");
+    assert!(
+        text.contains("identical_branches 0 -> 1 (limit 0)"),
+        "{text}"
+    );
+}
+
+#[test]
+fn orphan_candidates_need_real_exports_and_leave_review_unchanged() {
+    let dir = tempdir().unwrap();
+    let root = dir.path();
+    for (name, code) in [
+        ("read.js", "const value = module.exports;"),
+        ("empty.ts", "export { /* empty */ };"),
+        (
+            "literal.js",
+            "const text = 'exports.x = 1'; // export default x",
+        ),
+        ("named.ts", "const x = 1; export { x };"),
+        (
+            "fn.cjs",
+            "exports.run = function run(a, b) { return a + b; };",
+        ),
+    ] {
+        fs::write(root.join(name), code).unwrap();
+    }
+    fs::write(root.join("p.toml"), "parameters = 1").unwrap();
+    let plain = run(root, &[".", "--config", "p.toml"], 1);
+    let context = run(root, &[".", "--config", "p.toml", "--context"], 1);
+    assert_eq!(
+        context["modules"]["possible_orphans"],
+        serde_json::json!(["fn.cjs", "named.ts"])
+    );
+    for field in ["files", "verdict", "findings", "warnings", "errors"] {
+        assert_eq!(context[field], plain[field]);
+    }
+}
+
+#[test]
+fn orphan_search_respects_ignore_rules_size_binary_content_and_name_boundaries() {
+    let dir = tempdir().unwrap();
+    let root = dir.path();
+    fs::write(root.join("café.ts"), "export function run() {}").unwrap();
+    fs::write(root.join("old.name.ts"), "export default 1;").unwrap();
+    fs::write(
+        root.join("page.html"),
+        "écafé café2 café$ $café café- café_ old.nameX",
+    )
+    .unwrap();
+    fs::write(root.join(".gitignore"), "ignored.txt").unwrap();
+    fs::write(root.join("ignored.txt"), "café").unwrap();
+    fs::write(root.join("README.md"), "Use import() or require().").unwrap();
+    fs::write(root.join("binary.dat"), "café\0").unwrap();
+    fs::write(
+        root.join("large.txt"),
+        format!("café{}", " ".repeat(2 * 1024 * 1024)),
+    )
+    .unwrap();
+    let report = run(root, &[".", "--context"], 0);
+    assert_eq!(
+        report["modules"]["possible_orphans"],
+        serde_json::json!(["café.ts", "old.name.ts"])
+    );
+    fs::write(root.join("page.html"), "src/old.name.js café").unwrap();
+    let report = run(root, &[".", "--context"], 0);
+    assert!(report["modules"].get("possible_orphans").is_none());
+}
+
+#[test]
+fn computed_paths_outside_the_scan_resolve_from_the_caller() {
+    let dir = tempdir().unwrap();
+    let root = dir.path();
+    fs::write(root.join(".git"), "gitdir: elsewhere").unwrap();
+    fs::create_dir(root.join("ui")).unwrap();
+    fs::write(
+        root.join("ui/View.vue"),
+        "import(/* chunk */ '../src/parts/' + id)",
+    )
+    .unwrap();
+    for folder in ["parts/deep", "parts-old", "app"] {
+        let path = root.join("src").join(folder);
+        fs::create_dir_all(&path).unwrap();
+        fs::write(path.join("item.js"), "export function render() {}").unwrap();
+    }
+    let report = run(root, &["src", "--context"], 0);
+    assert_eq!(
+        report["modules"]["possible_orphans"],
+        serde_json::json!([format!("parts-old{}item.js", std::path::MAIN_SEPARATOR)])
+    );
+}
+
+#[test]
+fn unavailable_source_keeps_the_same_unverified_verdict_with_context() {
+    let dir = tempdir().unwrap();
+    let root = dir.path();
+    fs::write(root.join("broken.ts"), "function bad( {").unwrap();
+    fs::write(root.join("old.js"), "export function run() {}").unwrap();
+    let plain = run(root, &["."], 2);
+    let context = run(root, &[".", "--context"], 2);
+    assert_eq!(context["errors"], plain["errors"]);
+    assert_eq!(context["files"], plain["files"]);
+    assert_eq!(
+        context["modules"]["possible_orphans"],
+        serde_json::json!(["old.js"])
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn unreadable_project_text_suppresses_every_orphan() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let dir = tempdir().unwrap();
+    let root = dir.path();
+    fs::write(root.join("old.js"), "export function run() {}").unwrap();
+    fs::write(root.join("other.ts"), "export default 1;").unwrap();
+    let reference = root.join("references.html");
+    fs::write(&reference, "").unwrap();
+    let before = run(root, &[".", "--context"], 0);
+    assert_eq!(
+        before["modules"]["possible_orphans"],
+        serde_json::json!(["old.js", "other.ts"])
+    );
+    fs::set_permissions(&reference, fs::Permissions::from_mode(0o000)).unwrap();
+    if fs::read(&reference).is_err() {
+        let after = run(root, &[".", "--context"], 0);
+        assert!(after["modules"].get("possible_orphans").is_none());
+        assert_eq!(before["errors"], after["errors"]);
     }
 }

@@ -2,6 +2,8 @@
 
 CRAPy tells a caller such as Devflow whether the supplied code meets fixed structural limits. A developer can run the same check on a single file before the first commit. Tests still need to verify the intended behavior.
 
+[ADR-0001](adr/0001-change-review.md) proposes an opt-in comparison between revisions. The [v0.3 plan](plans/v0.3.md) covers the CLI and agent integration. The [1.0 ticket index](plans/tickets.md) lists dependencies and acceptance tests. The sections below describe the current scanner.
+
 ## Runtime boundaries
 
 The Rust library owns the decision. The CLI reads options and renders the result. The normal scan uses the source, one effective policy and any coverage report the caller supplies. It never trains a model or looks up a benchmark.
@@ -39,11 +41,16 @@ CRAPy checks for missing or error nodes before it accepts the engine's metrics. 
 
 ### Grammar compatibility
 
-The [compatibility pass](../src/engine/compat.rs) runs only after a failed TypeScript, TSX or Rust parse. It tries one in-memory copy with edits of exactly the same byte length. It accepts that tree only if every edit lands in the expected syntax context and the entire tree passes validation. A normal parse never takes this path. The file report lists the adaptations in `syntax_adaptations`.
+The [compatibility pass](../src/engine/compat.rs) can retry Go, JavaScript, JSX, TypeScript, TSX and Rust. It checks rejected syntax and a few TypeScript expressions that the grammar can mistake for comparisons. It tries one in-memory copy with edits of exactly the same byte length. It accepts that tree only if every edit lands in the expected syntax context and the entire tree passes validation. The file report lists the adaptations in `syntax_adaptations`. In TSX, `<any>x` opens an unclosed JSX element and fails validation. In TypeScript it remains a type assertion.
+
+When a retry replaces code with spaces, CRAPy keeps the [original token and comment ranges](../src/engine/compat/erased.rs). The body walk counts each recovered token at its original position and skips nested functions. These counts determine which bodies qualify for duplicate detection. Fingerprints for branches, statements, bodies and signatures include the recovered tokens in source order. Whitespace between tokens and comments do not affect the comparison. Comment-only lines stay out of the code line count, and the file counts TODO markers once per comment.
 
 | Adaptation | Input | What the parser sees |
 | --- | --- | --- |
+| `typescript_import_type` | The grammar misreads `import("x")` in a type | An identifier spans the `import` keyword. Spaces replace the arguments and preserve line breaks. |
 | `typescript_type_export` | The grammar rejects `type` between `export` and `*` | Four spaces inside a re-export with a source |
+| `typescript_variance` | `in`, `out` or `in out` before a type parameter of a class, interface or type alias | Spaces replace each modifier. The parameter name must start at its original byte offset. |
+| `typescript_using_name` | TypeScript or TSX uses `using` as a name | A five-byte identifier absent from the file replaces the name. The retry leaves declarations such as `using x = open()` intact. CRAPy restores the original text before measuring the tree. |
 | `typescript_call_signatures` | Adjacent generic overloads in a type or interface | A semicolon replaces one indentation byte immediately before a call signature |
 | `rust_macro_punctuation` | The grammar rejects a tilde or a trailing dollar sign inside a macro token tree | An at sign as a single punctuation token |
 | `rust_macro_spacing` | The grammar rejects a dollar sign separated from an identifier by spaces or tabs in a macro repetition | Move the dollar sign next to the identifier within the same byte range and require a metavariable in a binding or repetition |

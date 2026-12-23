@@ -1,9 +1,14 @@
+//! Purpose: Break down v3 structural health by dimension.
+//! Invariants: Functions without experimental measurements fall back to v2.
+//! Verify: cargo test --locked --lib dimensions::tests
+
 use crate::{Contribution, Function, HealthModel};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::sync::LazyLock;
 
 #[derive(Debug, Serialize)]
+#[non_exhaustive]
 pub struct Dimension {
     pub name: &'static str,
     pub health: f64,
