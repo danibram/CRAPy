@@ -96,7 +96,7 @@ For an advisory rollout, handle exit 1 as a successful job after saving the find
 
 ## Check the same change locally and in CI
 
-`action-v1.1.0` is unchanged and does not run these options. Add a separate CLI step. Check out the PR head and fetch enough history to find the merge base. CRAPy never guesses `origin/main`, fetches or reads the last comment.
+`action-v1.2.0` does not run these options. Add a separate CLI step. Check out the PR head and fetch enough history to find the merge base. CRAPy never guesses `origin/main`, fetches or reads the last comment.
 
 If Git cannot find a merge base, the script passes `missing merge base` to CRAPy. Git forbids spaces in ref names, so CRAPy reports `unverified` even when a shallow clone contains both branch tips.
 

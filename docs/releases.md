@@ -79,4 +79,4 @@ After publishing to crates.io, the workflow uploads the binaries and `SHA256SUMS
 
 A version published to crates.io cannot be overwritten or deleted. If the release has a bug, publish a fix under a new version number. `cargo yank` keeps Cargo from selecting the faulty version for new projects. Existing lockfiles can still use it.
 
-Workflows that use the [GitHub Action](action.md) pin a separate tag such as `action-v1.1.0`. Publishing the CLI leaves that tag in place. Update the Action tag separately.
+Workflows that use the [GitHub Action](action.md) pin a separate tag such as `action-v1.2.0`. Publishing the CLI leaves that tag in place. Update the Action tag separately.
