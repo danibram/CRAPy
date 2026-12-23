@@ -1,8 +1,10 @@
 # CRAPy
 
-CRAPy checks the structure of each function in a source file or directory. It reports the location, measured value and limit for every violation. Analysis runs locally without executing the source or reading Git history. With a coverage report, it also calculates the CRAP score.
+Your agent's tests pass. CRAPy tells it when the code is crap.
 
-[Documentation](https://github.com/danibram/CRAPy#run-it) · [Live examples](https://github.com/danibram/CRAPy#live-pull-requests) · [Migration from crap4ts](https://github.com/danibram/CRAPy/blob/main/docs/migration.md)
+CRAPy measures each function in a source file or directory and reports the location, value and limit for every violation. Analysis runs locally without executing the source. With a coverage report, it also calculates the CRAP score.
+
+[Documentation](https://github.com/danibram/CRAPy#run-it) · [Use it with a coding agent](https://github.com/danibram/CRAPy#give-it-to-your-agent) · [Live examples](https://github.com/danibram/CRAPy#live-pull-requests) · [Migration from crap4ts](https://github.com/danibram/CRAPy/blob/main/docs/migration.md)
 
 ## Install the CLI
 
@@ -17,6 +19,8 @@ crapy src --json > crapy-report.json
 ```
 
 The same installation provides `cargo crapy`. Run `cargo crapy src` to check a source directory or `cargo crapy` for the current directory. Both commands accept the same flags and return the same exit codes. The project you check can use any supported language.
+
+To check only what you changed since the last commit, run `crapy . --diff=HEAD --ratchet`.
 
 Use `--coverage` for LCOV, Istanbul JSON, Go coverprofiles or coverage.py JSON.
 
