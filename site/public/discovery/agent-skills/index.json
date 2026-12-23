@@ -6,7 +6,7 @@
       "type": "skill-md",
       "description": "Review Git changes with CRAPy before committing. Catch identical branches, deep nesting and overly complex functions. Show which lines need attention and check the fix without flagging unchanged code.",
       "url": "https://crapy.konae.app/discovery/agent-skills/crapy/SKILL.md",
-      "digest": "sha256:e3d6da76d215ff9ce4387ac24cb88c4665e4f722ceaf031fd090cbda4a645bd2"
+      "digest": "sha256:e4f41fc6293c8fdb41006da53e82106a2f7dc30a53db04043ccad9ffbe971c57"
     }
   ]
 }
