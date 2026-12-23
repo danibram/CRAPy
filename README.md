@@ -105,7 +105,7 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha }}
           persist-credentials: false
-      - uses: danibram/CRAPy@action-v1.1.0
+      - uses: danibram/CRAPy@action-v1.2.0
         with:
           path: src
           comment: per-commit
