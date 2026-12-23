@@ -71,7 +71,7 @@ fn cr030_a_module_nobody_imports_or_names_is_a_possible_orphan() {
     }
     let text = crapy(dir.path(), &[".", "--context"]);
     assert!(
-        text.contains("Possible orphan  src/old-parser.ts"),
+        text.contains(&native("Possible orphan  src/old-parser.ts")),
         "{text}"
     );
     assert!(!crapy(dir.path(), &["."]).contains("Possible orphan"));
