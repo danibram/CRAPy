@@ -1,0 +1,8 @@
+---
+description: Check a Git diff with CRAPy when reviewing edits for complexity, deep nesting or identical branches.
+alwaysApply: false
+---
+
+Use the crapy skill to compare the edited code before and after each change.
+Run `crapy . --diff=HEAD --ratchet` at the Git root. Keep the same base commit for both checks.
+Report new or worsened findings with the rule, file and line. If the CLI is missing or exits with code 2, say what prevented verification.

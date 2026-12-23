@@ -34,6 +34,13 @@ These were small files that we wrote for the test, and each one started with a f
 npx skills add danibram/CRAPy
 ```
 
+In Claude Code, you can install the [plugin](docs/agents.md#claude-code) instead of the standalone Skill.
+
+```text
+/plugin marketplace add danibram/CRAPy
+/plugin install crapy@crapy
+```
+
 No Skills support? Paste [these instructions](examples/agents/AGENTS.md) into your `AGENTS.md` or `CLAUDE.md`. Either way, your agent runs one command before and after each edit.
 
 ```sh
@@ -47,7 +54,13 @@ crapy . --diff=HEAD --ratchet
 
 ## Run it
 
-On macOS or Linux with glibc, this installs the latest release in `$HOME/.local/bin` after checking its SHA-256 checksum. On Windows, follow the [PowerShell instructions](docs/releases.md#windows-x64).
+On macOS or Linux with glibc, install CRAPy from the [Homebrew tap](https://github.com/danibram/homebrew-tap).
+
+```sh
+brew install danibram/tap/crapy
+```
+
+The shell installer puts the latest release in `$HOME/.local/bin` after checking its SHA-256 checksum. On Windows, follow the [PowerShell instructions](docs/releases.md#windows-x64).
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/danibram/CRAPy/main/install.sh | sh

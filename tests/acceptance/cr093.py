@@ -22,7 +22,7 @@ def read(name):
 class Site(unittest.TestCase):
     def test_the_published_skill_is_the_one_in_the_repository(self):
         skill = (PUBLIC / "discovery/agent-skills/crapy/SKILL.md").read_bytes()
-        self.assertEqual(skill, (ROOT / "examples/agents/SKILL.md").read_bytes())
+        self.assertEqual(skill, (ROOT / "skills/crapy/SKILL.md").read_bytes())
         entry, = json.loads(read("discovery/agent-skills/index.json"))["skills"]
         self.assertEqual(entry["digest"], "sha256:" + hashlib.sha256(skill).hexdigest())
         self.assertIn(f"description: {entry['description']}\n", skill.decode())

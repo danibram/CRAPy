@@ -8,6 +8,12 @@ Install the [published crate](https://crates.io/crates/crapy) with `cargo instal
 
 ## macOS and Linux
 
+The [Homebrew tap](https://github.com/danibram/homebrew-tap) installs both commands on macOS and Linux with glibc.
+
+```sh
+brew install danibram/tap/crapy
+```
+
 The [installer](../install.sh) uses curl, tar and the system SHA-256 utility. Linux binaries target glibc. For Alpine Linux, use the [source build](reference.md#run-it).
 
 ```sh

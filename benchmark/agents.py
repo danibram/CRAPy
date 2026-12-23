@@ -95,7 +95,7 @@ def agent_paths(work):
 def install_skill(work, crapy):
     skill = work / ".claude/skills/crapy"
     skill.mkdir(parents=True)
-    shutil.copyfile(ROOT / "examples/agents/SKILL.md", skill / "SKILL.md")
+    shutil.copyfile(ROOT / "skills/crapy/SKILL.md", skill / "SKILL.md")
     wrapper = work / ".e1/crapy"
     command = shlex.join(suites.crapy_command(crapy))
     wrapper.write_text(f'#!/bin/sh\nexec {command} "$@"\n')

@@ -1,0 +1,12 @@
+{
+  "name": "crapy",
+  "metadata": { "description": "Review Git changes with the CRAPy CLI." },
+  "owner": { "name": "Daniel Biedma" },
+  "plugins": [
+    {
+      "name": "crapy",
+      "source": "./",
+      "description": "Check a Git diff for new or worsening code quality issues with the CRAPy CLI."
+    }
+  ]
+}

@@ -1,0 +1,4 @@
+interface:
+  display_name: "CRAPy"
+  short_description: "Check Git diffs for new code quality issues"
+  default_prompt: "Use $crapy to compare my changes with HEAD and explain the first new or worsened violation."
