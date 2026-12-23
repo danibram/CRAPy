@@ -4,7 +4,7 @@
 
 Un agente para cuando las pruebas pasan. La función de 60 líneas que acaba de empeorar se queda ahí hasta que la encuentras tú al revisar. CRAPy se la señala antes al agente, con archivo, línea, medida y límite, y termina con código 1 hasta que la arregla.
 
-[README en inglés](../README.md) · [Todo lo que hace, en inglés](features.md) · [Referencia técnica](reference.md) · [Migración desde crap4ts](migration.md)
+[Web, en inglés](https://crapy.konae.app) · [README en inglés](../README.md) · [Todo lo que hace, en inglés](features.md) · [Referencia técnica](reference.md) · [Migración desde crap4ts](migration.md)
 
 ## ¿Funciona?
 
