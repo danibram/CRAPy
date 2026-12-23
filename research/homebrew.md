@@ -10,4 +10,4 @@ CRAPy flagged identical branches in `shipping.ts` and returned `review` with exi
 
 Run `python3 -I tests/acceptance/cr019.py -v` from the repository root to verify the [capture](homebrew.json) and recompute the decision offline.
 
-We published no tap. Publishing one is the next step and requires separate approval. The README and installation guides will omit Homebrew instructions until the tap is public.
+This trial published no tap. The [public tap](https://github.com/danibram/homebrew-tap) opened on 2026-12-23 with CRAPy 1.0.0.

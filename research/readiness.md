@@ -1,6 +1,6 @@
 # Release readiness
 
-We published [CRAPy 1.0.0](https://github.com/danibram/CRAPy/releases/tag/v1.0.0) on 2026-12-23. It includes the work planned for v0.3 and v0.4, which had no releases of their own. We have not published an npm package or a Homebrew tap.
+We published [CRAPy 1.0.0](https://github.com/danibram/CRAPy/releases/tag/v1.0.0) on 2026-12-23. It includes the work planned for v0.3 and v0.4, which had no releases of their own. The [Homebrew tap](https://github.com/danibram/homebrew-tap) installs it too. We have not published an npm package.
 
 | Ticket | Decision | Evidence |
 | --- | --- | --- |
