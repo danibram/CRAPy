@@ -1,0 +1,42 @@
+name: Spike base revision
+on:
+  pull_request:
+    branches: ['spike/**']
+permissions:
+  contents: read
+jobs:
+  base:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        checkout: [merge, head]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ matrix.checkout == 'head' && github.event.pull_request.head.sha || '' }}
+          persist-credentials: false
+      - name: Find the base
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -eu
+          echo "HEAD $(git rev-parse HEAD) GITHUB_SHA $GITHUB_SHA shallow $(git rev-parse --is-shallow-repository)"
+          git cat-file -p HEAD | grep ^parent || true
+          parents=$(git cat-file -p HEAD | grep -c ^parent || true)
+          if [ "$(git rev-parse HEAD)" = "$GITHUB_SHA" ] && [ "$parents" = 2 ]; then
+            base=$(git cat-file -p HEAD | awk '/^parent/{print $2; exit}')
+          else
+            base=$(gh api "repos/$REPO/compare/$EVENT_BASE...$HEAD_SHA" --jq .merge_base_commit.sha)
+          fi
+          echo "event base $EVENT_BASE chosen $base"
+          auth=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)
+          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" fetch -q --no-tags --depth=1 origin "$base"
+          export CRAPY_BIN_DIR="$RUNNER_TEMP/bin"
+          sh install.sh v1.0.0 >/dev/null
+          "$CRAPY_BIN_DIR/crapy" spike --diff="$base" --ratchet && code=0 || code=$?
+          echo "exit $code"
