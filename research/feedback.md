@@ -23,6 +23,19 @@ We scored each judge's decision as +1 for the first arm, -1 for the second or 0 
 
 Before collecting votes, we required at least eight task wins, at most two losses and at least as many trials passing both test suites as the other arm. Both `crapy` and `hints` cleared that bar against `none`. To show an added gain, `hints` also had to clear it against `crapy`.
 
+## Complexity left behind
+
+We measured the most complex function in each trial's final code. Every task started with a function above the default cognitive complexity limit of 20, at 22 to 29.
+
+| Arm | Above 20 | Median |
+| --- | ---: | ---: |
+| none | 33 of 36 | 29.5 |
+| sentence | 13 of 36 | 13 |
+| crapy | 0 of 36 | 9 |
+| hints | 0 of 36 | 11 |
+
+In `crapy` and `hints`, `./check` failed while a function stayed above the limit. These counts show that the agent acted on the findings. The blind comparisons show whether the result was better.
+
 ## Trial totals
 
 All 144 trials passed the original and hidden tests. In 13 sessions the runner stopped the process group after the agent's final reply, causing exit code 143. No trial hit the 900-second or $1 limit. The service never interrupted the study.

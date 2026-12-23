@@ -1,21 +1,15 @@
 //! Purpose: Proof of CR-018, written from the ticket before the guide changes: the English and Spanish
 //!   guides lead with the installer that needs no Rust, offer a pinned option for CI, keep Cargo and Windows,
-//!   show the real PR #2 review with alt text and a source link, and replay the shipping examples they cite.
+//!   link the demo pull requests and replay the shipping examples they cite.
 //! Invariants: Every check is a pure function over guide text with a negative control on a changed copy.
-//!   The screenshot is pinned by its BLAKE3 digest, so only the captured image passes.
 //! Verify: cargo test --locked --test guide cr018_
-//! Verify: cargo test --locked --test guide cr065_ checks how both guides enable extraction hints.
+//! Verify: cargo test --locked --test guide cr065_ checks how the guides enable extraction hints.
 
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-const SCREENSHOT_BLAKE3: &str = "28bd0d6c592c44558fd77e551673c6f9271fca934ee9a521ef5a166375a398e6";
-const COMMENT: &str = "https://github.com/danibram/CRAPy/pull/2#issuecomment-7838296875";
-const GUIDES: [(&str, &str); 2] = [
-    ("README.md", "docs/images/discount.png"),
-    ("docs/es.md", "images/discount.png"),
-];
+const GUIDES: [&str; 2] = ["README.md", "docs/es.md"];
 const RAW: &str = "https://raw.githubusercontent.com/danibram/CRAPy/";
 
 fn root() -> &'static Path {
@@ -84,26 +78,6 @@ fn pinned_ci(text: &str) -> Result<String, String> {
     Err("no code block downloads install.sh from a 40-character commit, keeps it as a file and passes a vX.Y.Z version".into())
 }
 
-/// The section with the screenshot has alt text naming the change and links the source comment.
-fn screenshot(text: &str, image: &str) -> Result<(), String> {
-    let target = format!("]({image})");
-    let at = text.find(&target).ok_or(format!("no image {image}"))?;
-    let open = text[..at].rfind("![").ok_or("the image has no alt text")?;
-    let alt = &text[open + 2..at];
-    for word in ["discount", "12", "3"] {
-        if !alt.contains(word) {
-            return Err(format!("alt text {alt:?} does not mention {word}"));
-        }
-    }
-    let begin = text[..at].rfind("\n## ").unwrap_or(0);
-    let end = text[at..].find("\n## ").map_or(text.len(), |n| at + n);
-    if text[begin..end].contains(COMMENT) {
-        Ok(())
-    } else {
-        Err("the screenshot's section does not link the PR #2 comment".into())
-    }
-}
-
 /// Relative links and images that point to no file, resolved from the guide's folder.
 fn broken(guide: &str, text: &str) -> Vec<String> {
     let dir: PathBuf = root().join(guide).parent().unwrap().into();
@@ -118,7 +92,7 @@ fn broken(guide: &str, text: &str) -> Vec<String> {
 
 #[test]
 fn cr018_both_guides_lead_with_the_installer() {
-    for (guide, _) in GUIDES {
+    for guide in GUIDES {
         let text = read(guide);
         installer_first(&text).unwrap_or_else(|e| panic!("{guide}: {e}"));
         let control = format!("```sh\ncargo install crapy --locked\n```\n{text}");
@@ -133,7 +107,7 @@ fn cr018_both_guides_lead_with_the_installer() {
 fn cr018_both_guides_offer_the_same_pinned_ci_install() {
     let shas: Vec<String> = GUIDES
         .iter()
-        .map(|(g, _)| pinned_ci(&read(g)).unwrap_or_else(|e| panic!("{g}: {e}")))
+        .map(|g| pinned_ci(&read(g)).unwrap_or_else(|e| panic!("{g}: {e}")))
         .collect();
     assert_eq!(shas[0], shas[1], "both guides pin the same reviewed commit");
     let text = read("README.md");
@@ -152,38 +126,22 @@ fn cr018_both_guides_offer_the_same_pinned_ci_install() {
 }
 
 #[test]
-fn cr018_guides_show_the_real_review_with_alt_text_and_source() {
-    let png = fs::read(root().join("docs/images/discount.png")).expect("docs/images/discount.png");
-    assert!(
-        png.starts_with(b"\x89PNG\r\n\x1a\n"),
-        "the screenshot is a PNG"
-    );
-    assert_eq!(
-        blake3::hash(&png).to_hex().as_str(),
-        SCREENSHOT_BLAKE3,
-        "only the captured PR #2 screenshot passes"
-    );
-    for (guide, image) in GUIDES {
-        let text = read(guide);
-        screenshot(&text, image).unwrap_or_else(|e| panic!("{guide}: {e}"));
-        assert!(
-            screenshot(&text.replace(COMMENT, "https://example.com"), image).is_err(),
-            "{guide}: the link is required"
-        );
+fn cr092_the_readme_links_the_demo_pull_requests() {
+    let text = read("README.md");
+    for link in [
+        "/pull/1)",
+        "/pull/2)",
+        "/pull/6)",
+        "/pulls?q=is%3Apr+label%3Ademo)",
+    ] {
+        let link = format!("](https://github.com/danibram/CRAPy{link}");
+        assert!(text.contains(&link), "README links {link}");
     }
-    assert!(
-        screenshot(
-            "## A\n![](docs/images/discount.png)\n",
-            "docs/images/discount.png"
-        )
-        .is_err(),
-        "empty alt text fails"
-    );
 }
 
 #[test]
 fn cr018_relative_links_and_images_resolve() {
-    for (guide, _) in GUIDES {
+    for guide in GUIDES {
         let text = read(guide);
         assert_eq!(
             broken(guide, &text),
@@ -270,9 +228,9 @@ fn explains_optional_hints(text: &str, study: &str) -> bool {
 }
 
 #[test]
-fn cr065_both_guides_explain_how_to_enable_hints_without_quoting_one() {
+fn cr065_the_guides_explain_how_to_enable_hints_without_quoting_one() {
     for (guide, study) in [
-        ("README.md", "research/feedback.md"),
+        ("docs/features.md", "../research/feedback.md"),
         ("docs/es.md", "../research/feedback.md"),
     ] {
         let text = read(guide);

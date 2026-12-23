@@ -7,6 +7,8 @@ description: Use the CRAPy CLI to check whether a working tree edit introduces o
 
 Check the edited path against the base before and after your edit. Explain the first new violation at its evidence line. Fix the behavior, run the relevant tests and compare again. If the check is unverified, report the missing evidence. Do not relax the policy to pass.
 
+If `crapy` is not installed, ask the user to [install it](https://github.com/danibram/CRAPy#run-it) and stop here.
+
 Run this from the Git root. If `HEAD` might change, use the same `--diff=<sha>` for both checks.
 
 ```sh

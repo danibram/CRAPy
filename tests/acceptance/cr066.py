@@ -4,9 +4,11 @@
 """Recompute whether CRAPy's feedback improved the code in the E8 study."""
 
 import json
+import re
 import unittest
 from collections import Counter
 from pathlib import Path
+from statistics import median
 
 BASE = Path(__file__).resolve().parents[2]
 ARMS = ("none", "sentence", "crapy", "hints")
@@ -80,6 +82,32 @@ class Study(unittest.TestCase):
         missing.popitem()
         with self.assertRaises(KeyError):
             [scores(self.trials, missing, *pair) for pair in PAIRS]
+
+    def test_the_guides_quote_the_complexity_and_cost_in_the_record(self):
+        left = {arm: [trial["cognitive_after"] for trial in self.trials if trial["arm"] == arm] for arm in ARMS}
+        self.assertEqual({arm: (sum(value > 20 for value in values), median(values)) for arm, values in left.items()},
+                         {"none": (33, 29.5), "sentence": (13, 13), "crapy": (0, 9), "hints": (0, 11)})
+        self.assertEqual({min(t["cognitive_before"] for t in self.trials), max(t["cognitive_before"] for t in self.trials)}, {22, 29})
+        cost = {arm: sum(t["usd"] for t in self.trials if t["arm"] == arm) / 36 for arm in ("none", "crapy")}
+        self.assertEqual((f"{cost['none']:.2f}", f"{cost['crapy']:.2f}"), ("0.08", "0.10"))
+        note = (BASE / "research/feedback.md").read_text()
+        for row in ("| none | 33 of 36 | 29.5 |", "| sentence | 13 of 36 | 13 |", "| crapy | 0 of 36 | 9 |", "| hints | 0 of 36 | 11 |"):
+            self.assertIn(row, note)
+        for name, of in (("README.md", "of"), ("docs/es.md", "de")):
+            text = (BASE / name).read_text()
+            for number in (f"33 {of} 36", f"0 {of} 36", f"12 {of} 12", f"13 {of} 36"):
+                self.assertIn(number, text, name)
+
+    def test_the_landing_page_draws_the_recorded_runs(self):
+        script = (BASE / "site/main.js").read_text()
+        for name, arm in (("a", "none"), ("b", "crapy")):
+            drawn = [int(value) for value in re.search(rf"\b{name}=\[([\d,]+)\]", script)[1].split(",")]
+            recorded = sorted((t["task"], t["repeat"], t["cognitive_after"]) for t in self.trials if t["arm"] == arm)
+            self.assertEqual(drawn, [value for *_, value in recorded])
+        page = (BASE / "site/index.html").read_text()
+        for number in ("0 of 36", "12 of 12", "33 did", "13 of 36", "$0.08 to $0.10"):
+            self.assertIn(number, page)
+        self.assertNotRegex(page, r'(?:src|href)="https?://[^"]*\.(?:css|js|woff2?)"')
 
     def test_the_note_reports_the_losses_and_the_limits(self):
         note = (BASE / "research/feedback.md").read_text()
