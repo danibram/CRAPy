@@ -110,11 +110,21 @@ fn run(script: &str, dir: &Path) -> (Output, tempfile::TempDir) {
         .parent()
         .unwrap()
         .into();
-    let out = Command::new("bash")
+    let mut bash;
+    if cfg!(windows) {
+        // Plain `bash` can start the Windows Subsystem for Linux, which has no crapy.
+        bash = Command::new(r"C:\Program Files\Git\bin\bash.exe");
+        let path = std::env::var_os("PATH").unwrap();
+        let path = std::iter::once(bin).chain(std::env::split_paths(&path));
+        bash.env("PATH", std::env::join_paths(path).unwrap());
+    } else {
+        bash = Command::new("bash");
+        bash.env_clear()
+            .env("PATH", format!("{}:/usr/bin:/bin", bin.display()));
+    }
+    let out = bash
         .current_dir(dir)
         .args(["-c", script])
-        .env_clear()
-        .env("PATH", format!("{}:/usr/bin:/bin", bin.display()))
         .env("HOME", home.path())
         .env("XDG_CONFIG_HOME", home.path().join(".config"))
         .output()

@@ -1,6 +1,8 @@
 //! Purpose: Test pull request comments and demo scans for the GitHub Action.
 //! Invariants: Tests read the repository's Action and run its comment script with a stand-in for gh.
+//! The Action supports Linux and macOS runners, so Windows skips this file.
 //! Verify: cargo test --locked --test git_action
+#![cfg(unix)]
 
 use std::fs;
 use std::path::Path;
