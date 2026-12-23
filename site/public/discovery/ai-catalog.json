@@ -9,7 +9,7 @@
       "identifier": "urn:air:crapy.konae.app:crapy:skill",
       "type": "text/markdown",
       "displayName": "CRAPy Skill",
-      "description": "Use the CRAPy CLI to check whether a working tree edit introduces or worsens a policy violation against a Git base.",
+      "description": "Review Git changes with CRAPy before committing. Catch identical branches, deep nesting and overly complex functions. Show which lines need attention and check the fix without flagging unchanged code.",
       "url": "https://crapy.konae.app/discovery/agent-skills/crapy/SKILL.md",
       "representativeQueries": [
         "Did my edit make any function harder to maintain?",

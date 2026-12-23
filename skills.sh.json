@@ -1,0 +1,10 @@
+{
+  "$schema": "https://skills.sh/schemas/skills.sh.schema.json",
+  "groupings": [
+    {
+      "title": "Code review",
+      "description": "CRAPy shows your agent where a change made code harder to read, even when the tests pass. It checks the fix against the same Git commit.",
+      "skills": ["crapy"]
+    }
+  ]
+}
