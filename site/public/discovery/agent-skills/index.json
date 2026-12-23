@@ -4,9 +4,9 @@
     {
       "name": "crapy",
       "type": "skill-md",
-      "description": "Use the CRAPy CLI to check whether a working tree edit introduces or worsens a policy violation against a Git base.",
+      "description": "Review Git changes with CRAPy before committing. Catch identical branches, deep nesting and overly complex functions. Show which lines need attention and check the fix without flagging unchanged code.",
       "url": "https://crapy.konae.app/discovery/agent-skills/crapy/SKILL.md",
-      "digest": "sha256:6a4e612d324d33b4a378c07b2aa10bc4998d33141eaf9955a7f56ee9ad8df456"
+      "digest": "sha256:e3d6da76d215ff9ce4387ac24cb88c4665e4f722ceaf031fd090cbda4a645bd2"
     }
   ]
 }

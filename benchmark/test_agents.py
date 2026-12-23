@@ -100,7 +100,7 @@ class FakeRuns(unittest.TestCase):
                     server = json.loads(mcp.read_text())["mcpServers"]["crapy"]
                     self.assertEqual(server["args"], ["mcp"])
                 if record["mode"] == "skill":
-                    self.assertEqual(skill.read_text(), (ROOT / "examples" / "agents" / "SKILL.md").read_text())
+                    self.assertEqual(skill.read_text(), (ROOT / "skills" / "crapy" / "SKILL.md").read_text())
                 if record["mode"] == "hook":
                     (entry,) = hooks["PostToolUse"]
                     self.assertIn("Edit", entry["matcher"])
